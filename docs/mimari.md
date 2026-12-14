@@ -1,0 +1,168 @@
+# Mimari ve kararlar (M1)
+
+Bu belge neyin neden öyle yapıldığını anlatır. Mesaj biçimi için [protocol/PROTOCOL.md](../protocol/PROTOCOL.md).
+
+```
+ tarayıcı A ──┐                          ┌─> WAL (fsync)  ─> snapshot
+ tarayıcı B ──┼─ WebSocket ─> ws ─> inbox ─> pano actor (tek goroutine) ─> yayın ─> A, B, C
+ tarayıcı C ──┘                          └─> bellekteki durum (doc.State)
+```
+
+## 1. Pano başına tek yazıcı
+
+"Herkes tek bir instance'a mı yazıyor?" Evet, ama tek sunucu değil, **pano başına tek yazıcı**: her pano için
+bir goroutine (actor) var. Bütün istemcilerin işlemleri onun gelen kutusuna (inbox) düşer; actor sırayla
+
+1. doğrular,
+2. `seq` verir,
+3. WAL'a yazıp `fsync` eder,
+4. durumu günceller,
+5. herkese yayınlar.
+
+Neden böyle:
+
+- **Total order tek yerde karar verilir.** `seq` panonun tek gerçek sırasıdır. Resync ("son gördüğüm 41, gerisini ver"),
+  WAL yeniden oynatma ve yedekleme hep buna dayanır. Dağıtık sıra uzlaşması (consensus) gerekmez.
+- **Kilit yok.** Durum yalnız actor'a ait; paylaşılan bellek, mutex ve yarış (race) yok. `go test -race` bunu doğrular.
+- **Ölçek birimi pano.** İki pano birbirinden bağımsız; ileride panoları süreçlere dağıtmak (shard) için tek şart
+  "bir pano aynı anda tek süreçte yaşar".
+- Bedeli: bir panonun yazma hızı tek çekirdeğe ve diskin fsync hızına bağlı. Bunu **group commit** hafifletir:
+  actor gelen kutusunda biriken işlemleri bir turda alır, hepsini tek `write` + tek `fsync` ile yazar, sonra yayınlar.
+  İsmail'in "buffer + tick" sorusunun cevabı: sabit tick yok, tampon "diskin meşgul olduğu süre" kadar kendiliğinden birikir
+  (en çok 256 olay/tur). Yük yoksa gecikme tek fsync, yük varsa fsync maliyeti işlemlere bölüşülür.
+- Yavaş okuyucu yazıcıyı geciktirmez: her istemcinin sınırlı bir giden kuyruğu var; dolarsa istemci kesilir ve resync ister.
+
+İmleç ve varlık (presence) de aynı actor'dan geçer ama `seq` almaz ve diske yazılmaz.
+
+## 2. Çakışma: alan bazlı LWW
+
+Mevcut (Supabase) sistemde kart bazında last-write-wins vardı: biri kartı taşırken öbürü yazıyı değiştirirse
+sonradan gelen **bütün kartı** ezerdi. Burada birleştirme birimi **alan**:
+
+- Kartın her alanı (`pos`, `text`, `title`, `items`, `color`, `size`) ayrı bir LWW kaydı: `{değer, damga}`.
+- İşlem içindeki her alan kendi damgasıyla yalnızca **aynı alandaki daha eski** yazıyı geçer.
+- Böylece "A taşıdı, B yazıyı düzenledi" iki yazı da kalır. "A ve B aynı yazıyı düzenledi" ise damgası büyük olan kalır.
+
+**Damga = hybrid logical clock** (duvar saati ms, sayaç, istemci id'si):
+
+- Duvar saati insanın "sonra yaptım"ına yakın sonuç verir; sayaç aynı milisaniyedeki yazıları ayırır.
+- İstemci gördüğü her damgayı `observe` eder; böylece bir şeyi gördükten sonra yaptığı düzenleme, o şeyin damgasından büyük olur
+  (nedensellik korunur) ve saati yavaş bir istemci sürekli kaybetmez.
+- Eşitlikte istemci id'si karar verir, yani sonuç her yerde aynıdır (deterministik).
+- Saati ileri duran ya da kötü niyetli istemci herkesin yazısını ezebilir; bu yüzden sunucu şimdiki zamandan 5 dakikadan
+  fazla ileri damgayı reddeder.
+
+Birleştirme işlemi **idempotent** (aynı op iki kez uygulanırsa fark yok) ve nedensel sırada gelen op'lar için
+**değişmeli** (concurrent op'ların uygulanma sırası sonucu değiştirmez). Bu, `merge-vectors.json` testinde her
+permütasyon denenerek sınanıyor.
+
+Bilinen sınır: `items` (to-do maddeleri) tek alan. İki kişi aynı anda farklı maddeleri işaretlerse biri kaybolur.
+Madde başına alan ya da CRDT sonraki iş (yol haritası M4/M5). Aynı şekilde yazı alanları tek LWW değeri;
+aynı notu iki kişi aynı anda yazarsa biri kazanır (zengin metin için CRDT M4).
+
+## 3. Silme: tombstone
+
+Mevcut sistemdeki hata: biri silerken öbürü düzenleyince silinen kart geri geliyordu (düzenleme "kartı upsert ediyordu").
+Burada:
+
+- `card.delete` kartın üzerine bir **tombstone** koyar ve alanlarını atar. Kart sonradan hiçbir op ile canlanmaz:
+  ne eski ne yeni damgalı düzenleme, ne aynı id ile `card.create`.
+- Tombstone'a gelen `card.set` hata değil, **etkisiz** op'tur (işlem kabul edilir, durum değişmez). Böylece bağlantısı
+  kopuk istemcinin sonradan gelen düzenlemesi sessizce yutulur ve istemci silmeyi delta ile öğrenir.
+- Silinen kartın kenarları otomatik gizlenir (görünürlük kuralı: kenar canlı ve iki ucu canlı). Sunucu ayrıca kenar
+  silme op'u üretmez; bu hem basit hem yakınsar.
+- Kenar oluştururken uçlardan biri silinmişse işlem reddedilir (A silinmiş karta bağlantı çizmeye çalışırsa kart + kenar
+  birlikte geri alınır).
+
+Neden "silme her zaman kazanır" ve damgaya bakmıyoruz: "silme ile sonraki düzenleme" için iki makul davranış var,
+(a) damgası büyük olan kazanır (silmeyi düzenleme geri alabilir), (b) silme kalıcı. (a)'da kartın canlı/ölü durumu
+op sırasına bağlı kalır ve silinen kartın alanlarını tutmak gerekir. (b) basit, yakınsaması ispatlı ve istenen hatayı
+kökten kapatır. "Silmeyi geri al" gerekirse istemci aynı içerikle **yeni id'li** kart oluşturur (ya da M2'de versiyonlamadan geri döner).
+
+Bedel: tombstone'lar şimdilik silinmiyor (kart başına birkaç yüz bayt). Sıkıştırma (GC), tüm istemcilerin belli bir
+`seq`'i geçtiği bilindiğinde yapılabilir; M2 ile birlikte düşünülecek.
+
+## 4. Transaction
+
+Bir `txn` mesajındaki op'lar atomik:
+
+- **Doğrulama önce, hepsi için.** `doc.Validator` işlemi, o ana kadar uygulanmış durum ve aynı group-commit turunda daha önce
+  kabul edilmiş işlemlerin etkisi üzerinde baştan sona dener (aynı işlemde yaratılan kart sonraki op'ta görülür). Bir op
+  başarısızsa işlemin hiçbir etkisi hatırlanmaz.
+- **Uygulama hata veremez.** Doğrulanmış işlem `State.Apply` ile koşulsuz uygulanır; yarım uygulama yolu yok.
+- **Reddedilen işlem `seq` tüketmez** ve WAL'a girmez.
+- WAL'a bir işlem tek kayıt olarak yazılır; yarım yazılmış kayıt CRC'den geçemez, yani işlemin yarısı asla geri yüklenmez.
+
+Sınır: işlem tek panoyla sınırlı (çok panolu işlem yok).
+
+## 5. Write-ahead log
+
+Sıra katıdır: **önce diske, sonra bellek, sonra yayın.** İstemci bir `commit` görüyorsa o değişiklik `fsync` edilmiştir.
+
+Pano başına dizin (`-data/<pano-id>/`):
+
+| Dosya | İçerik |
+| --- | --- |
+| `wal.log` | 8 bayt sihirli sayı `PANOWAL1`, sonra kayıtlar |
+| `snapshot.json` | `seq` anındaki tüm durum (atomik: `.tmp` yaz, fsync, `rename`, dizini fsync) |
+| `wal.corrupt-<ns>` | WAL kuyruğundan kesilip atılan bozuk baytlar (inceleme için saklanır) |
+
+Kayıt biçimi:
+
+```
+uint32 LE  payload uzunluğu
+uint32 LE  CRC-32C(payload)
+payload    JSON: doc.Commit {seq, client, cs, at, ops}
+```
+
+Yeniden oynatma (recovery):
+
+1. `snapshot.json` varsa yükle (`seq = S`).
+2. `wal.log`'u baştan oku. Kayıt eksik, uzunluk saçma (> 16 MiB), CRC yanlış ya da JSON çözülemiyorsa **log orada biter**.
+   `seq ≤ S` olan kayıtlar atlanır (snapshot zaten kapsıyor); sıradaki `seq` tam `S+1` değilse log orada biter (boşluk = hasar).
+3. Geçerli son bayttan sonrası kesilir (önce `wal.corrupt-*` dosyasına kopyalanır), `fsync`, ve log tekrar eklemeye hazır.
+
+Snapshot: her `-snapshot-every` (varsayılan 1000) commit'te. Önce snapshot atomik yazılır, sonra log kırpılır.
+İkisinin arasında çökme zararsız: log'da snapshot'ın kapsadığı kayıtlar kalır, oynatma bunları atlar. Test: `TestCrashBetweenSnapshotAndTrim`.
+
+Neden CRC-32C ve "ilk bozukta dur": çökmede yalnızca **kuyruk** yarım kalabilir (yazma sırayla yapılır). Ortadaki bozulma disk arızasıdır;
+yine de ilk bozuk kayıttan sonrasını güvenle yorumlayamayız (sıra bağımlı), o yüzden durup baytları saklıyoruz.
+
+Doğrulama: `server/e2e` testi gerçek ikili dosyayı başlatıp işlem sürerken `SIGKILL` gönderir, yeniden başlatır ve
+(a) onaylanan her işlemin durumda olduğunu, (b) uçuştaki işlemin ya bütün ya hiç olduğunu kontrol eder; 5 çökme turu, snapshot'lar araya girerek.
+
+Sınır: `fsync` yalnız dosya sistemi ve disk yalan söylemiyorsa dayanıklılık verir. Snapshot şu an actor içinde eşzamanlı yazılıyor
+(büyük panolarda yazıcıyı kısa süre durdurur); arka plana almak sonraki iş.
+
+## 6. İstemci
+
+`web/src/sync/client.ts` arayüzden bağımsız (React yok):
+
+- **confirmed**: sunucunun söylediği durum (snapshot + `seq` sırasıyla commit'ler).
+- **pending**: henüz cevaplanmamış kendi işlemlerimiz (`cs` numaralı).
+- **view**: ekranda görünen = confirmed + pending (iyimser, optimistic).
+
+Her alan yazısı kendi damgasını taşıdığı için uzaktan gelen op **doğrudan görünüme birleştirilir**; bekleyen yazılarımızı
+yeniden sıraya dizmek (rebase) gerekmez, damgası büyük olan kazanmaya devam eder. Görünüm yalnız bir bekleyen işlem
+uygulanmadan ortadan kalkınca (reddedildi, ya da `ack dup`) `confirmed + pending`'den yeniden kurulur.
+
+Bağlantı kopunca üstel geri çekilmeyle (400 ms .. 5 sn) yeniden bağlanır: `hello(since = confirmed.seq)`. Sunucu bellekteki son
+5000 commit'ten delta verir; yetmezse ya da `since` sunucunun ilerisindeyse snapshot. Bekleyen işlemler aynı `cs`'lerle tekrar
+gönderilir; sunucu `cs`'yi tanıyıp çift uygulamaz.
+
+**Throttle**: sürüklerken konum ve yazı yazarken metin `update()` ile görünüme anında uygulanır, ağa en çok 60 ms'de bir
+(o sırada dokunulan tüm kartların son değeriyle tek işlemde) gider. Bırakınca (`flush`) kesin değer hemen gönderilir. Eski
+350 ms debounce'un yerine: sürüklerken diğerleri de hareketi görür, ama WAL'a saniyede ~16 yerine yüzlerce yazı gitmez.
+
+## Bilinen sınırlar
+
+- Kimlik doğrulama, yetki, hız sınırı yok. `-origins` yalnız tarayıcı kökenini sınırlar. Bir istemci başkasının adına yazamaz
+  (damga `client` kontrolü) ama bağlantı kimliği rastgele bir dizedir.
+- Panolar bellekte yaşar ve süreç kapanana dek kapanmaz (boşta pano boşaltma yok).
+- `cs` işaretleri 24 saat tutulur; daha eski bir yeniden gönderim çift uygulanabilir (kart yaratma yine "id kullanılmış" ile reddedilir,
+  `set` ise zararsız).
+- Sayfa yenilenince bekleyen (gönderilmemiş) işlemler kaybolur; yalnız bağlantı kopmaları korunur.
+- Yalnız `note`, `heading`, `todo` kartları ve kenarlar; kenar uç noktası (handle) bilgisi saklanmaz.
+- Boyutlandırma arayüzde yok (`size` alanı protokolde var).
+- Tombstone ve `clients` işaretleri dışında GC yok.
+- gRPC, versiyonlama, CRDT: [yol-haritasi.md](yol-haritasi.md).

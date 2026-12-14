@@ -1,0 +1,99 @@
+# pano-playground
+
+Milanote benzeri ortak pano ve gerçek zamanlı ortak düzenlemenin küçük, test edilmiş bir
+playground'u. Go sunucusu, React + React Flow ön yüzü, aralarında WebSocket üzerinden JSON op'ları.
+
+Şu an (M1) çalışan: not, başlık ve to-do kartları, kartları bağlayan kenarlar (edges), imleç ve
+varlık (presence). Yol haritası: [docs/yol-haritasi.md](docs/yol-haritasi.md).
+
+## Neyi kanıtlıyor
+
+| Soru | Cevap | Nerede |
+| --- | --- | --- |
+| Herkes tek bir instance'a mı yazıyor? | Pano başına tek yazıcı (actor); sıra numarasını (seq) o verir | [docs/mimari.md](docs/mimari.md#1-pano-basina-tek-yazici) |
+| Aynı anda yazanlar çakışınca ne olur? | Alan bazlı last-writer-wins, hybrid logical clock | [docs/mimari.md](docs/mimari.md#2-cakisma-alan-bazli-lww) |
+| Biri silerken öbürü düzenlerse? | Silme kalıcıdır (tombstone), kart geri gelmez | [docs/mimari.md](docs/mimari.md#3-silme-tombstone) |
+| Yarım kalan işlem? | Transaction: ya hep ya hiç | [docs/mimari.md](docs/mimari.md#4-transaction) |
+| Sunucu çökerse? | Write-ahead log + snapshot, CRC, `kill -9` testi | [docs/mimari.md](docs/mimari.md#5-write-ahead-log) |
+| Bağlantı koparsa? | Optimistic istemci, seq ile eksik op'ları ister | [docs/mimari.md](docs/mimari.md#6-istemci) |
+
+Mesaj biçimi: [protocol/PROTOCOL.md](protocol/PROTOCOL.md).
+
+## Gerekenler
+
+- Go 1.26 veya üstü
+- Node 22 veya üstü, npm
+- Tarayıcı testleri için Chrome ya da Playwright'ın Chromium'u
+
+## Çalıştırma
+
+İki terminal:
+
+```sh
+# 1. sunucu (WebSocket + sağlık kontrolü), port 8787, veri ./data altında
+cd server
+go run ./cmd/panod
+
+# 2. ön yüz (Vite dev sunucusu), port 5173
+cd web
+npm install
+npm run dev
+```
+
+Sonra iki sekmede aynı panoyu aç: <http://localhost:5173/?board=demo&name=Ayla> ve
+<http://localhost:5173/?board=demo&name=Berk>. Adres çubuğuna `board` ve `name` yazmazsan giriş formu çıkar.
+
+Tek süreçte (derlenmiş ön yüzü sunucu sunar):
+
+```sh
+cd web && npm run build
+cd ../server && go run ./cmd/panod -static ../web/dist   # http://127.0.0.1:8787
+```
+
+Sunucu bayrakları: `-addr` (127.0.0.1:8787), `-data` (./data), `-static`, `-origins`
+(izin verilen WebSocket origin kalıpları), `-snapshot-every` (1000 commit).
+Kimlik doğrulama yok: istemci rastgele bir id ve görünen ad gönderir.
+
+## Testler
+
+```sh
+# sunucu: birim, simülasyon, WebSocket ve kill -9 testleri (race detector açık)
+cd server && go test -race ./...
+
+# ön yüz: birleştirme kuralları, istemci motoru, rastgele yakınsama
+cd web && npm test
+
+# iki tarayıcı sekmesiyle uçtan uca (sunucuları kendisi başlatır; 5173 ve 8787 boş olmalı)
+cd web && PW_CHANNEL=chrome npm run e2e     # sistem Chrome'u ile
+cd web && npm run e2e                       # Playwright'ın kendi Chromium'u ile (npx playwright install chromium)
+```
+
+Birleştirme kuralları iki dilde yazıldı ve aynı test dosyasıyla sınanıyor:
+[protocol/testdata/merge-vectors.json](protocol/testdata/merge-vectors.json).
+
+## Düzen
+
+```
+server/     Go modülü
+  cmd/panod        sunucu programı
+  internal/doc     veri modeli, doğrulama, birleştirme kuralları (I/O yok)
+  internal/wal     write-ahead log + snapshot
+  internal/board   pano başına actor, yayın, resync
+  internal/ws      WebSocket kapısı
+  e2e              gerçek ikili dosyayla kill -9 testi
+web/        Vite + React + TypeScript
+  src/sync         istemci motoru (arayüzsüz) ve testleri
+  src/ui           React Flow arayüzü
+  e2e              Playwright testleri
+protocol/   mesaj şeması belgesi ve ortak test vektörleri
+docs/       mimari, kararlar, yol haritası
+```
+
+## Sınırlar (M1)
+
+Kimlik doğrulama, yetkilendirme ve hız sınırı yok; yalnız yerel denemeler için. Ayrıntı:
+[docs/mimari.md](docs/mimari.md#bilinen-sinirlar).
+
+## Lisans
+
+MIT, bkz. [LICENSE](LICENSE).

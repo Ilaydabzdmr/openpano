@@ -1,0 +1,132 @@
+# Protokol, sürüm 1
+
+Tarayıcı (ya da herhangi bir istemci) ile sunucu arasında tek bir WebSocket üzerinden
+JSON metin çerçeveleri (text frame) gider. İkili çerçeve kullanılmaz. Sürüm numarası `v` alanında
+taşınır; bu belge `v: 1` içindir. Uyumsuz değişiklik sürümü artırır.
+
+Adres: `GET /ws?board=<pano-id>`. Pano id: `[A-Za-z0-9_-]{1,64}`. Pano ilk bağlantıda kendiliğinden oluşur.
+
+## Kavramlar
+
+**Stamp** (hybrid logical clock değeri), her alan yazısının damgası:
+
+```json
+{ "w": 1797255515982, "c": 0, "n": "u8f3a" }
+```
+
+`w` milisaniye cinsinden duvar saati, `c` aynı `w` içindeki sayaç, `n` yazan istemcinin id'si.
+Sıralama: önce `w`, sonra `c`, sonra `n` (metin sırasıyla). Büyük olan kazanır. İstemci her yazısında
+`tick` eder (saat geri gitmez, aynı milisaniyede sayaç artar) ve sunucudan gördüğü her damgayı
+`observe` eder, yani bir sonraki damgası gördüğü hepsinden büyük olur.
+
+**Op**, tek bir değişiklik:
+
+| `type` | alanlar | anlamı |
+| --- | --- | --- |
+| `card.create` | `id`, `kind`, `fields`, `stamp` | Yeni kart. `kind`: `note`, `heading`, `todo`. |
+| `card.set` | `id`, `fields`, `stamp` | Verilen alanları yazar; her alan ayrı birleşir. |
+| `card.delete` | `id`, `stamp` | Kartı siler (kalıcı, bkz. mimari belgesi). |
+| `edge.create` | `id`, `from`, `to`, `fields`, `stamp` | İki kart arasında kenar. İki uç da canlı olmalı. |
+| `edge.set` | `id`, `fields`, `stamp` | Kenar alanları. |
+| `edge.delete` | `id`, `stamp` | Kenarı siler. |
+
+`id`: `[A-Za-z0-9_-]{1,64}`, istemci üretir, panoda tekil olmalı (silinmiş kartın id'si de bir daha kullanılamaz).
+Op'taki `stamp.n`, bağlantının `hello`'daki `client` değerine eşit olmalı.
+
+**Alanlar** (`fields`, değerler JSON; sunucu türünü doğrular, tanınmayan alan reddedilir):
+
+| Nesne | Alan | Biçim |
+| --- | --- | --- |
+| kart | `pos` | `{"x": sayı, "y": sayı}` |
+| kart | `size` | `{"w": sayı > 0, "h": sayı > 0}` |
+| kart | `text`, `title`, `color` | dize |
+| kart | `items` | `[{"id": dize, "text": dize, "done": bool}]`, en çok 500 |
+| kenar | `label`, `color` | dize |
+
+Bir alan değeri en çok 64 KiB. Bir işlemde en çok 500 op. Bir çerçeve en çok 1 MiB (istemciden sunucuya).
+
+**Transaction** (işlem): bir `txn` mesajındaki op'lar ya hep birlikte uygulanır ya hiç. Örnek: kart + kenar.
+Bir op bile geçersizse işlemin tamamı reddedilir, panoda iz kalmaz, `seq` tüketilmez.
+
+**Commit**: sunucunun kabul ettiği işlem. Panoya özel, boşluksuz artan bir `seq` (1'den başlar) alır.
+Bütün istemciler commit'leri aynı sırayla görür. `at` sunucu saatidir (ms), yalnız bilgi içindir.
+
+```json
+{ "seq": 42, "client": "u8f3a", "cs": 7, "at": 1797255515990, "ops": [ ... ] }
+```
+
+`cs` (client sequence) istemcinin kendi işlem sayacıdır (1'den başlar, işlem başına artar). Sunucu her
+istemci için kabul ettiği en yüksek `cs`'yi hatırlar (24 saat), tekrar gelen işlemi uygulamaz.
+
+## İstemciden sunucuya
+
+```json
+{ "t": "hello", "v": 1, "client": "u8f3a", "name": "Ayla", "since": 41 }
+```
+Bağlantıdan sonraki ilk çerçeve (10 sn içinde). `since`: istemcinin elindeki son `seq`, hiç yoksa `null`.
+`name` en çok 40 karakter.
+
+```json
+{ "t": "txn", "cs": 7, "ops": [ ... ] }
+```
+Bir işlem. Cevap: aynı `cs` için `commit` (kendi işlemimizin yankısı onaydır), `reject` ya da `ack`.
+
+```json
+{ "t": "cursor", "x": 120.5, "y": 80 }
+```
+İmleç konumu, pano koordinatında. İmleç panodan çıkınca `x` ve `y` `null`. Saklanmaz.
+
+`{ "t": "ping" }` sayfa tarafı canlı tutma için; sunucu yok sayar.
+
+## Sunucudan istemciye
+
+```json
+{ "t": "sync", "v": 1, "mode": "snapshot", "seq": 42, "you": "u8f3a", "state": { ... } }
+{ "t": "sync", "v": 1, "mode": "delta",    "seq": 42, "you": "u8f3a", "commits": [ ... ] }
+```
+`hello`'ya cevap, her bağlantıda tam bir kez, başka her şeyden önce.
+- `delta`: `since` sunucunun bellekteki geçmişi içindeyse `since+1 .. seq` arası commit'ler (boş olabilir).
+- `snapshot`: aksi halde (ilk bağlantı, geçmiş çok eski, `since` sunucunun önünde) tüm durum.
+  `state` biçimi: `{ "seq", "cards": {id: kart}, "edges": {id: kenar}, "clients": {id: {cs, seq, at}} }`.
+  Silinmiş (tombstone) kart ve kenarlar da gelir; istemci aynı birleştirme kurallarını çalıştırır.
+
+```json
+{ "t": "commit", "commit": { ... } }
+```
+Her kabul edilen işlem, gönderen dahil herkese, `seq` sırasıyla.
+
+```json
+{ "t": "reject", "cs": 7, "reason": "op 1 (edge.create): edge end is missing or deleted" }
+```
+İşlem hiç uygulanmadı. İstemci işlemi bekleyenlerden çıkarır ve görünümü (view) yeniden kurar.
+
+```json
+{ "t": "ack", "cs": 7, "dup": true }
+```
+İşlem daha önce görülmüş (`cs` ≤ bilinen en yüksek). Ya zaten uygulanmıştı (commit'i `sync`'te geldi)
+ya da daha önce reddedilmişti ve `reject` bağlantıyla birlikte kayboldu. İstemci işlemi bekleyenlerden
+çıkarır ve görünümü yeniden kurar; ikisinde de doğru sonuç çıkar.
+
+```json
+{ "t": "presence", "peers": [ { "id": "u8f3a", "name": "Ayla" } ] }
+{ "t": "cursor", "id": "u8f3a", "x": 120.5, "y": 80 }
+```
+Varlık ve imleç. WAL'a yazılmaz, `seq` almaz, kaybolması önemsizdir. İmleç gönderene geri gönderilmez.
+
+Sunucu bir istemcinin gönderim tamponu (512 mesaj) dolarsa onu bekletmez, bağlantıyı `1013` koduyla
+keser; istemci yeniden bağlanıp `since` ile eksiklerini ister.
+
+## İstemci kuralları (özet)
+
+1. Yerel yazıyı hemen görünüme uygula, `cs` ver, `pending` listesine koy, gönder.
+2. `commit` gelince `confirmed` durumuna `seq` sırasıyla uygula. Kendi `cs`'imizse `pending`'den çıkar.
+   Başkasınınsa görünüme de uygula (damgalar sayesinde kendi yeni yazılarımız kazanmaya devam eder).
+3. `seq` boşluğu görürsen bağlantıyı kapat, yeniden bağlan, `since` ile iste.
+4. `reject`, `ack` ya da snapshot ile bir bekleyen işlem elenirse görünümü `confirmed + pending`'den yeniden kur.
+5. Yeniden bağlanınca `hello` + bekleyen tüm işlemleri (aynı `cs`'lerle) tekrar gönder.
+6. Sık yazıları (sürükleme, yazı yazma) ağda `throttle` et (varsayılan 60 ms); bırakınca son değeri hemen gönder.
+
+## Test vektörleri
+
+`protocol/testdata/merge-vectors.json`: kurulum op'ları, "eşzamanlı" op kümesi (her sırayla uygulanır)
+ve beklenen son görünüm. Go (`server/internal/doc`) ve TypeScript (`web/src/sync`) aynı dosyayı çalıştırır.
