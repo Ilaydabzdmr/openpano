@@ -1,0 +1,36 @@
+package doc
+
+import "encoding/json"
+
+// Operation types. The first word is the object kind, the second the action.
+const (
+	OpCardCreate = "card.create"
+	OpCardSet    = "card.set"
+	OpCardDelete = "card.delete"
+	OpEdgeCreate = "edge.create"
+	OpEdgeSet    = "edge.set"
+	OpEdgeDelete = "edge.delete"
+)
+
+// Op is one change. A transaction is a list of ops that is applied
+// all-or-nothing. Fields maps a field name to its new JSON value; each field
+// is merged independently of the others.
+type Op struct {
+	Type   string                     `json:"type"`
+	ID     string                     `json:"id"`
+	Stamp  Stamp                      `json:"stamp"`
+	Kind   string                     `json:"kind,omitempty"` // card.create
+	From   string                     `json:"from,omitempty"` // edge.create
+	To     string                     `json:"to,omitempty"`   // edge.create
+	Fields map[string]json.RawMessage `json:"fields,omitempty"`
+}
+
+// Commit is a transaction after the server accepted it: it has a sequence
+// number and is what the write-ahead log stores and what clients receive.
+type Commit struct {
+	Seq    uint64 `json:"seq"`
+	Client string `json:"client"`
+	CS     uint64 `json:"cs"` // client's own transaction counter, for de-duplication
+	At     int64  `json:"at"` // server wall clock, ms; informational and for pruning
+	Ops    []Op   `json:"ops"`
+}
