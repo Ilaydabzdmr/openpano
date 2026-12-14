@@ -61,27 +61,30 @@ func (v *Validator) cardExists(id string, cards, gone map[string]bool) (exists, 
 
 // Check validates a whole transaction. On success its effects are remembered
 // for the rest of the batch; on failure nothing is remembered, so a rejected
-// transaction leaves no trace (atomicity). Field values are compacted in place.
-func (v *Validator) Check(client string, cs uint64, ops []Op) error {
+// transaction leaves no trace (atomicity). The returned ops are a normalised
+// copy (field values compacted); the caller's slice and maps are not touched.
+func (v *Validator) Check(client string, cs uint64, in []Op) ([]Op, error) {
 	last := v.st.Clients[client].CS
 	if b, ok := v.clients[client]; ok {
 		last = b
 	}
 	if cs != 0 && cs <= last {
-		return ErrDuplicate
+		return nil, ErrDuplicate
 	}
-	if len(ops) == 0 {
-		return errors.New("empty transaction")
+	if len(in) == 0 {
+		return nil, errors.New("empty transaction")
 	}
-	if len(ops) > v.lim.MaxOps {
-		return fmt.Errorf("too many ops (%d > %d)", len(ops), v.lim.MaxOps)
+	if len(in) > v.lim.MaxOps {
+		return nil, fmt.Errorf("too many ops (%d > %d)", len(in), v.lim.MaxOps)
 	}
+	ops := make([]Op, len(in))
+	copy(ops, in)
 	cards := map[string]bool{}
 	edges := map[string]bool{}
 	gone := map[string]bool{}
 	for i := range ops {
 		if err := v.checkOp(client, &ops[i], cards, edges, gone); err != nil {
-			return fmt.Errorf("op %d (%s): %w", i, ops[i].Type, err)
+			return nil, fmt.Errorf("op %d (%s): %w", i, ops[i].Type, err)
 		}
 	}
 	for k := range cards {
@@ -96,7 +99,7 @@ func (v *Validator) Check(client string, cs uint64, ops []Op) error {
 	if cs != 0 {
 		v.clients[client] = cs
 	}
-	return nil
+	return ops, nil
 }
 
 func (v *Validator) checkOp(client string, op *Op, cards, edges, gone map[string]bool) error {
@@ -117,9 +120,11 @@ func (v *Validator) checkOp(client string, op *Op, cards, edges, gone map[string
 		if ex, _ := v.cardExists(op.ID, cards, gone); ex {
 			return errors.New("card id already used")
 		}
-		if err := v.checkFields(op.Fields, cardFields); err != nil {
+		f, err := v.checkFields(op.Fields, cardFields)
+		if err != nil {
 			return err
 		}
+		op.Fields = f
 		cards[op.ID] = true
 	case OpCardSet:
 		if ex, _ := v.cardExists(op.ID, cards, gone); !ex {
@@ -128,7 +133,9 @@ func (v *Validator) checkOp(client string, op *Op, cards, edges, gone map[string
 		if len(op.Fields) == 0 {
 			return errors.New("no fields")
 		}
-		return v.checkFields(op.Fields, cardFields)
+		f, err := v.checkFields(op.Fields, cardFields)
+		op.Fields = f
+		return err
 	case OpCardDelete:
 		if ex, _ := v.cardExists(op.ID, cards, gone); !ex {
 			return errors.New("unknown card")
@@ -146,9 +153,11 @@ func (v *Validator) checkOp(client string, op *Op, cards, edges, gone map[string
 				return errors.New("edge end is missing or deleted")
 			}
 		}
-		if err := v.checkFields(op.Fields, edgeFields); err != nil {
+		f, err := v.checkFields(op.Fields, edgeFields)
+		if err != nil {
 			return err
 		}
+		op.Fields = f
 		edges[op.ID] = true
 	case OpEdgeSet:
 		if !(edges[op.ID] || v.edges[op.ID] || v.st.Edges[op.ID] != nil) {
@@ -157,7 +166,9 @@ func (v *Validator) checkOp(client string, op *Op, cards, edges, gone map[string
 		if len(op.Fields) == 0 {
 			return errors.New("no fields")
 		}
-		return v.checkFields(op.Fields, edgeFields)
+		f, err := v.checkFields(op.Fields, edgeFields)
+		op.Fields = f
+		return err
 	case OpEdgeDelete:
 		if !(edges[op.ID] || v.edges[op.ID] || v.st.Edges[op.ID] != nil) {
 			return errors.New("unknown edge")
@@ -168,24 +179,29 @@ func (v *Validator) checkOp(client string, op *Op, cards, edges, gone map[string
 	return nil
 }
 
-func (v *Validator) checkFields(fields map[string]json.RawMessage, allowed map[string]bool) error {
+// checkFields validates the fields and returns a compacted copy of the map.
+func (v *Validator) checkFields(fields map[string]json.RawMessage, allowed map[string]bool) (map[string]json.RawMessage, error) {
+	if fields == nil {
+		return nil, nil
+	}
+	out := make(map[string]json.RawMessage, len(fields))
 	for name, raw := range fields {
 		if !allowed[name] {
-			return fmt.Errorf("field %q not allowed", name)
+			return nil, fmt.Errorf("field %q not allowed", name)
 		}
 		if len(raw) > v.lim.MaxFieldBytes {
-			return fmt.Errorf("field %q too large", name)
+			return nil, fmt.Errorf("field %q too large", name)
 		}
 		var buf bytes.Buffer
 		if err := json.Compact(&buf, raw); err != nil {
-			return fmt.Errorf("field %q: invalid json", name)
+			return nil, fmt.Errorf("field %q: invalid json", name)
 		}
-		fields[name] = json.RawMessage(buf.Bytes())
+		out[name] = json.RawMessage(buf.Bytes())
 		if err := checkFieldType(name, buf.Bytes()); err != nil {
-			return fmt.Errorf("field %q: %w", name, err)
+			return nil, fmt.Errorf("field %q: %w", name, err)
 		}
 	}
-	return nil
+	return out, nil
 }
 
 func finite(p *float64) bool { return p != nil && !math.IsNaN(*p) && !math.IsInf(*p, 0) }

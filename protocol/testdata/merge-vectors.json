@@ -1,0 +1,704 @@
+{
+ "version": 1,
+ "cases": [
+  {
+   "name": "different fields do not clobber each other (move vs edit)",
+   "setup": [
+    {
+     "type": "card.create",
+     "id": "c1",
+     "kind": "note",
+     "stamp": {
+      "w": 1,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "text": "hello",
+      "pos": {
+       "x": 0,
+       "y": 0
+      }
+     }
+    }
+   ],
+   "concurrent": [
+    {
+     "type": "card.set",
+     "id": "c1",
+     "stamp": {
+      "w": 10,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "pos": {
+       "x": 5,
+       "y": 6
+      }
+     }
+    },
+    {
+     "type": "card.set",
+     "id": "c1",
+     "stamp": {
+      "w": 11,
+      "c": 0,
+      "n": "B"
+     },
+     "fields": {
+      "text": "edited"
+     }
+    }
+   ],
+   "expect": {
+    "cards": {
+     "c1": {
+      "kind": "note",
+      "fields": {
+       "text": "edited",
+       "pos": {
+        "x": 5,
+        "y": 6
+       }
+      }
+     }
+    },
+    "edges": {}
+   }
+  },
+  {
+   "name": "same field: higher wall wins in any order",
+   "setup": [
+    {
+     "type": "card.create",
+     "id": "c1",
+     "kind": "note",
+     "stamp": {
+      "w": 1,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "text": "hello",
+      "pos": {
+       "x": 0,
+       "y": 0
+      }
+     }
+    }
+   ],
+   "concurrent": [
+    {
+     "type": "card.set",
+     "id": "c1",
+     "stamp": {
+      "w": 10,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "text": "from A"
+     }
+    },
+    {
+     "type": "card.set",
+     "id": "c1",
+     "stamp": {
+      "w": 12,
+      "c": 0,
+      "n": "B"
+     },
+     "fields": {
+      "text": "from B"
+     }
+    },
+    {
+     "type": "card.set",
+     "id": "c1",
+     "stamp": {
+      "w": 11,
+      "c": 0,
+      "n": "C"
+     },
+     "fields": {
+      "text": "from C"
+     }
+    }
+   ],
+   "expect": {
+    "cards": {
+     "c1": {
+      "kind": "note",
+      "fields": {
+       "text": "from B",
+       "pos": {
+        "x": 0,
+        "y": 0
+       }
+      }
+     }
+    },
+    "edges": {}
+   }
+  },
+  {
+   "name": "same wall: counter then client id break the tie",
+   "setup": [
+    {
+     "type": "card.create",
+     "id": "c1",
+     "kind": "note",
+     "stamp": {
+      "w": 1,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "text": "hello",
+      "pos": {
+       "x": 0,
+       "y": 0
+      }
+     }
+    }
+   ],
+   "concurrent": [
+    {
+     "type": "card.set",
+     "id": "c1",
+     "stamp": {
+      "w": 10,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "text": "a0"
+     }
+    },
+    {
+     "type": "card.set",
+     "id": "c1",
+     "stamp": {
+      "w": 10,
+      "c": 0,
+      "n": "B"
+     },
+     "fields": {
+      "text": "b0"
+     }
+    },
+    {
+     "type": "card.set",
+     "id": "c1",
+     "stamp": {
+      "w": 10,
+      "c": 1,
+      "n": "A"
+     },
+     "fields": {
+      "text": "a1"
+     }
+    }
+   ],
+   "expect": {
+    "cards": {
+     "c1": {
+      "kind": "note",
+      "fields": {
+       "text": "a1",
+       "pos": {
+        "x": 0,
+        "y": 0
+       }
+      }
+     }
+    },
+    "edges": {}
+   }
+  },
+  {
+   "name": "same wall and counter: client id decides",
+   "setup": [
+    {
+     "type": "card.create",
+     "id": "c1",
+     "kind": "note",
+     "stamp": {
+      "w": 1,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "text": "hello",
+      "pos": {
+       "x": 0,
+       "y": 0
+      }
+     }
+    }
+   ],
+   "concurrent": [
+    {
+     "type": "card.set",
+     "id": "c1",
+     "stamp": {
+      "w": 10,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "text": "a"
+     }
+    },
+    {
+     "type": "card.set",
+     "id": "c1",
+     "stamp": {
+      "w": 10,
+      "c": 0,
+      "n": "B"
+     },
+     "fields": {
+      "text": "b"
+     }
+    }
+   ],
+   "expect": {
+    "cards": {
+     "c1": {
+      "kind": "note",
+      "fields": {
+       "text": "b",
+       "pos": {
+        "x": 0,
+        "y": 0
+       }
+      }
+     }
+    },
+    "edges": {}
+   }
+  },
+  {
+   "name": "delete vs older edit: card stays deleted",
+   "setup": [
+    {
+     "type": "card.create",
+     "id": "c1",
+     "kind": "note",
+     "stamp": {
+      "w": 1,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "text": "hello",
+      "pos": {
+       "x": 0,
+       "y": 0
+      }
+     }
+    }
+   ],
+   "concurrent": [
+    {
+     "type": "card.delete",
+     "id": "c1",
+     "stamp": {
+      "w": 20,
+      "c": 0,
+      "n": "A"
+     }
+    },
+    {
+     "type": "card.set",
+     "id": "c1",
+     "stamp": {
+      "w": 10,
+      "c": 0,
+      "n": "B"
+     },
+     "fields": {
+      "text": "late arrival of old edit"
+     }
+    }
+   ],
+   "expect": {
+    "cards": {},
+    "edges": {}
+   }
+  },
+  {
+   "name": "delete vs newer edit: delete is final (no resurrection)",
+   "setup": [
+    {
+     "type": "card.create",
+     "id": "c1",
+     "kind": "note",
+     "stamp": {
+      "w": 1,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "text": "hello",
+      "pos": {
+       "x": 0,
+       "y": 0
+      }
+     }
+    }
+   ],
+   "concurrent": [
+    {
+     "type": "card.delete",
+     "id": "c1",
+     "stamp": {
+      "w": 10,
+      "c": 0,
+      "n": "A"
+     }
+    },
+    {
+     "type": "card.set",
+     "id": "c1",
+     "stamp": {
+      "w": 30,
+      "c": 0,
+      "n": "B"
+     },
+     "fields": {
+      "text": "newer edit"
+     }
+    }
+   ],
+   "expect": {
+    "cards": {},
+    "edges": {}
+   }
+  },
+  {
+   "name": "two deletes are idempotent",
+   "setup": [
+    {
+     "type": "card.create",
+     "id": "c1",
+     "kind": "note",
+     "stamp": {
+      "w": 1,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "text": "hello",
+      "pos": {
+       "x": 0,
+       "y": 0
+      }
+     }
+    }
+   ],
+   "concurrent": [
+    {
+     "type": "card.delete",
+     "id": "c1",
+     "stamp": {
+      "w": 10,
+      "c": 0,
+      "n": "A"
+     }
+    },
+    {
+     "type": "card.delete",
+     "id": "c1",
+     "stamp": {
+      "w": 11,
+      "c": 0,
+      "n": "B"
+     }
+    }
+   ],
+   "expect": {
+    "cards": {},
+    "edges": {}
+   }
+  },
+  {
+   "name": "deleting a card hides its edges",
+   "setup": [
+    {
+     "type": "card.create",
+     "id": "c1",
+     "kind": "note",
+     "stamp": {
+      "w": 1,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "text": "hello",
+      "pos": {
+       "x": 0,
+       "y": 0
+      }
+     }
+    },
+    {
+     "type": "card.create",
+     "id": "c2",
+     "kind": "heading",
+     "stamp": {
+      "w": 2,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "text": "h"
+     }
+    },
+    {
+     "type": "edge.create",
+     "id": "e1",
+     "from": "c1",
+     "to": "c2",
+     "stamp": {
+      "w": 3,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {}
+    }
+   ],
+   "concurrent": [
+    {
+     "type": "card.delete",
+     "id": "c2",
+     "stamp": {
+      "w": 10,
+      "c": 0,
+      "n": "B"
+     }
+    },
+    {
+     "type": "edge.set",
+     "id": "e1",
+     "stamp": {
+      "w": 11,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "label": "x"
+     }
+    }
+   ],
+   "expect": {
+    "cards": {
+     "c1": {
+      "kind": "note",
+      "fields": {
+       "text": "hello",
+       "pos": {
+        "x": 0,
+        "y": 0
+       }
+      }
+     }
+    },
+    "edges": {}
+   }
+  },
+  {
+   "name": "edge label and delete race",
+   "setup": [
+    {
+     "type": "card.create",
+     "id": "c1",
+     "kind": "note",
+     "stamp": {
+      "w": 1,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "text": "hello",
+      "pos": {
+       "x": 0,
+       "y": 0
+      }
+     }
+    },
+    {
+     "type": "card.create",
+     "id": "c2",
+     "kind": "note",
+     "stamp": {
+      "w": 2,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {}
+    },
+    {
+     "type": "edge.create",
+     "id": "e1",
+     "from": "c1",
+     "to": "c2",
+     "stamp": {
+      "w": 3,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "label": "l0"
+     }
+    }
+   ],
+   "concurrent": [
+    {
+     "type": "edge.set",
+     "id": "e1",
+     "stamp": {
+      "w": 10,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "label": "l1"
+     }
+    },
+    {
+     "type": "edge.delete",
+     "id": "e1",
+     "stamp": {
+      "w": 9,
+      "c": 0,
+      "n": "B"
+     }
+    }
+   ],
+   "expect": {
+    "cards": {
+     "c1": {
+      "kind": "note",
+      "fields": {
+       "text": "hello",
+       "pos": {
+        "x": 0,
+        "y": 0
+       }
+      }
+     },
+     "c2": {
+      "kind": "note",
+      "fields": {}
+     }
+    },
+    "edges": {}
+   }
+  },
+  {
+   "name": "edge survives when only a field changes",
+   "setup": [
+    {
+     "type": "card.create",
+     "id": "c1",
+     "kind": "note",
+     "stamp": {
+      "w": 1,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "text": "hello",
+      "pos": {
+       "x": 0,
+       "y": 0
+      }
+     }
+    },
+    {
+     "type": "card.create",
+     "id": "c2",
+     "kind": "note",
+     "stamp": {
+      "w": 2,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {}
+    },
+    {
+     "type": "edge.create",
+     "id": "e1",
+     "from": "c1",
+     "to": "c2",
+     "stamp": {
+      "w": 3,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "label": "l0"
+     }
+    }
+   ],
+   "concurrent": [
+    {
+     "type": "edge.set",
+     "id": "e1",
+     "stamp": {
+      "w": 10,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "label": "l1"
+     }
+    },
+    {
+     "type": "card.set",
+     "id": "c2",
+     "stamp": {
+      "w": 11,
+      "c": 0,
+      "n": "B"
+     },
+     "fields": {
+      "title": "t"
+     }
+    }
+   ],
+   "expect": {
+    "cards": {
+     "c1": {
+      "kind": "note",
+      "fields": {
+       "text": "hello",
+       "pos": {
+        "x": 0,
+        "y": 0
+       }
+      }
+     },
+     "c2": {
+      "kind": "note",
+      "fields": {
+       "title": "t"
+      }
+     }
+    },
+    "edges": {
+     "e1": {
+      "from": "c1",
+      "to": "c2",
+      "fields": {
+       "label": "l1"
+      }
+     }
+    }
+   }
+  }
+ ]
+}

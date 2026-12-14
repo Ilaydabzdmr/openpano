@@ -336,13 +336,13 @@ func (b *Board) commitBatch(txns []event) {
 		if !ev.c.open {
 			continue // sender is gone; nothing to answer, nothing to apply
 		}
-		err := v.Check(ev.c.ID, ev.cs, ev.ops)
+		ops, err := v.Check(ev.c.ID, ev.cs, ev.ops)
 		if err != nil {
 			rejected = append(rejected, outcome{ev, err})
 			continue
 		}
 		next++
-		commits = append(commits, doc.Commit{Seq: next, Client: ev.c.ID, CS: ev.cs, At: now.UnixMilli(), Ops: ev.ops})
+		commits = append(commits, doc.Commit{Seq: next, Client: ev.c.ID, CS: ev.cs, At: now.UnixMilli(), Ops: ops})
 	}
 
 	// 1. durable first
