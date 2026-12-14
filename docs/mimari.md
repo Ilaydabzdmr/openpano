@@ -28,7 +28,7 @@ Neden böyle:
   "bir pano aynı anda tek süreçte yaşar".
 - Bedeli: bir panonun yazma hızı tek çekirdeğe ve diskin fsync hızına bağlı. Bunu **group commit** hafifletir:
   actor gelen kutusunda biriken işlemleri bir turda alır, hepsini tek `write` + tek `fsync` ile yazar, sonra yayınlar.
-  İsmail'in "buffer + tick" sorusunun cevabı: sabit tick yok, tampon "diskin meşgul olduğu süre" kadar kendiliğinden birikir
+  "Tampon + sabit tick mi?" sorusunun cevabı: sabit tick yok, tampon "diskin meşgul olduğu süre" kadar kendiliğinden birikir
   (en çok 256 olay/tur). Yük yoksa gecikme tek fsync, yük varsa fsync maliyeti işlemlere bölüşülür.
 - Yavaş okuyucu yazıcıyı geciktirmez: her istemcinin sınırlı bir giden kuyruğu var; dolarsa istemci kesilir ve resync ister.
 
@@ -36,7 +36,7 @@ Neden böyle:
 
 ## 2. Çakışma: alan bazlı LWW
 
-Mevcut (Supabase) sistemde kart bazında last-write-wins vardı: biri kartı taşırken öbürü yazıyı değiştirirse
+Her istemcinin doğrudan veritabanına yazdığı ilk tasarımda kart bazında last-write-wins vardı: biri kartı taşırken öbürü yazıyı değiştirirse
 sonradan gelen **bütün kartı** ezerdi. Burada birleştirme birimi **alan**:
 
 - Kartın her alanı (`pos`, `text`, `title`, `items`, `color`, `size`) ayrı bir LWW kaydı: `{değer, damga}`.
@@ -62,7 +62,7 @@ aynı notu iki kişi aynı anda yazarsa biri kazanır (zengin metin için CRDT M
 
 ## 3. Silme: tombstone
 
-Mevcut sistemdeki hata: biri silerken öbürü düzenleyince silinen kart geri geliyordu (düzenleme "kartı upsert ediyordu").
+İlk tasarımdaki hata: biri silerken öbürü düzenleyince silinen kart geri geliyordu (düzenleme "kartı upsert ediyordu").
 Burada:
 
 - `card.delete` kartın üzerine bir **tombstone** koyar ve alanlarını atar. Kart sonradan hiçbir op ile canlanmaz:
@@ -151,8 +151,9 @@ Bağlantı kopunca üstel geri çekilmeyle (400 ms .. 5 sn) yeniden bağlanır: 
 gönderilir; sunucu `cs`'yi tanıyıp çift uygulamaz.
 
 **Throttle**: sürüklerken konum ve yazı yazarken metin `update()` ile görünüme anında uygulanır, ağa en çok 60 ms'de bir
-(o sırada dokunulan tüm kartların son değeriyle tek işlemde) gider. Bırakınca (`flush`) kesin değer hemen gönderilir. Eski
-350 ms debounce'un yerine: sürüklerken diğerleri de hareketi görür, ama WAL'a saniyede ~16 yerine yüzlerce yazı gitmez.
+(o sırada dokunulan tüm kartların son değeriyle tek işlemde) gider. Bırakınca (`flush`) kesin değer hemen gönderilir. Değişiklikten
+sonra sabit bir süre bekleyip tek yazan debounce yerine bu: sürüklerken diğerleri de hareketi canlı görür, ama WAL'a olay başına değil
+en çok 60 ms'de bir işlem gider.
 
 ## Bilinen sınırlar
 
