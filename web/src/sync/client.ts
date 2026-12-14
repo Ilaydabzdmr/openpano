@@ -1,0 +1,384 @@
+// BoardClient: the whole client side of the sync protocol, without any UI.
+//
+//   confirmed  what the server has told us (snapshot + commits, in seq order)
+//   pending    our transactions the server has not answered yet
+//   view       confirmed + pending, what the user sees (optimistic)
+//
+// Because every field write carries its own stamp and merges by last-writer-wins,
+// a remote op can be merged straight into the view without re-basing our pending
+// work: our newer writes keep winning. The view is only rebuilt from scratch in
+// the rare cases where a pending transaction disappears without being applied
+// (rejected, or recognised as a duplicate after a reconnect).
+import { applyCommit, applyOp, cloneState, emptyState } from './doc';
+import { Clock } from './hlc';
+import type { Commit, Op, Peer, ServerMsg, Stamp, State } from './types';
+
+export const PROTOCOL_VERSION = 1;
+
+export type SocketLike = {
+  readyState: number;
+  send(data: string): void;
+  close(): void;
+  onopen: ((ev?: unknown) => void) | null;
+  onmessage: ((ev: { data: unknown }) => void) | null;
+  onclose: ((ev?: unknown) => void) | null;
+  onerror: ((ev?: unknown) => void) | null;
+};
+
+export type OpDraft = Omit<Op, 'stamp'>;
+export type Status = 'connecting' | 'online' | 'offline';
+export type Cursor = { x: number; y: number };
+
+export type ClientOptions = {
+  url: string;
+  clientId: string;
+  name: string;
+  now?: () => number;
+  socketFactory?: (url: string) => SocketLike;
+  /** Minimum gap between two coalesced writes (dragging, typing). */
+  throttleMs?: number;
+  cursorMs?: number;
+  reconnectBaseMs?: number;
+  reconnectMaxMs?: number;
+  onReject?: (reason: string) => void;
+};
+
+type Pending = { cs: number; ops: Op[]; sentGen: number };
+
+export const randomId = (prefix = ''): string => prefix + crypto.randomUUID().replace(/-/g, '').slice(0, 20);
+
+export class BoardClient {
+  readonly clientId: string;
+  readonly name: string;
+  status: Status = 'connecting';
+  peers: Peer[] = [];
+  cursors = new Map<string, Cursor>();
+  docVersion = 0;
+  ephVersion = 0;
+  lastReject: string | null = null;
+
+  private opt: Required<Omit<ClientOptions, 'onReject'>> & Pick<ClientOptions, 'onReject'>;
+  private clock: Clock;
+  private confirmed: State = emptyState();
+  private view: State = emptyState();
+  private pending: Pending[] = [];
+  private nextCS = 1;
+  private ws: SocketLike | null = null;
+  private gen = 0;
+  private hasSynced = false;
+  private stopped = false;
+  private retry = 0;
+  private retryTimer: ReturnType<typeof setTimeout> | null = null;
+  private docSubs = new Set<() => void>();
+  private ephSubs = new Set<() => void>();
+  private coalesced = new Map<string, Record<string, unknown>>();
+  private flushTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastFlush = 0;
+  private cursorTimer: ReturnType<typeof setTimeout> | null = null;
+  private lastCursor = 0;
+  private cursorPending: Cursor | null | undefined;
+
+  constructor(o: ClientOptions) {
+    this.opt = {
+      now: Date.now,
+      socketFactory: (url) => new WebSocket(url) as unknown as SocketLike,
+      throttleMs: 60,
+      cursorMs: 50,
+      reconnectBaseMs: 400,
+      reconnectMaxMs: 5000,
+      ...o,
+    };
+    this.clientId = o.clientId;
+    this.name = o.name;
+    this.clock = new Clock(o.clientId, this.opt.now);
+  }
+
+  // ---- subscriptions (for useSyncExternalStore) ----
+
+  subscribeDoc = (fn: () => void) => {
+    this.docSubs.add(fn);
+    return () => void this.docSubs.delete(fn);
+  };
+  subscribeEphemeral = (fn: () => void) => {
+    this.ephSubs.add(fn);
+    return () => void this.ephSubs.delete(fn);
+  };
+  getDocVersion = () => this.docVersion;
+  getEphVersion = () => this.ephVersion;
+  private bumpDoc() {
+    this.docVersion++;
+    this.docSubs.forEach((f) => f());
+  }
+  private bumpEph() {
+    this.ephVersion++;
+    this.ephSubs.forEach((f) => f());
+  }
+
+  // ---- reading ----
+
+  /** The optimistic state. Mutated in place: re-read it when docVersion changes. */
+  getView(): State {
+    return this.view;
+  }
+  getConfirmed(): State {
+    return this.confirmed;
+  }
+  get pendingCount(): number {
+    return this.pending.length;
+  }
+
+  // ---- connection ----
+
+  connect(): void {
+    this.stopped = false;
+    this.setStatus('connecting');
+    const ws = this.opt.socketFactory(this.opt.url);
+    this.ws = ws;
+    const myGen = ++this.gen;
+    ws.onopen = () => {
+      if (this.ws !== ws) return;
+      this.rawSend({ t: 'hello', v: PROTOCOL_VERSION, client: this.clientId, name: this.name, since: this.hasSynced ? this.confirmed.seq : null });
+      // The server handles our hello before these, so duplicates are recognised.
+      for (const p of this.pending) this.sendPending(p, myGen);
+    };
+    ws.onmessage = (ev) => {
+      if (this.ws !== ws) return;
+      this.handle(JSON.parse(String(ev.data)) as ServerMsg);
+    };
+    ws.onclose = () => {
+      if (this.ws !== ws) return;
+      this.ws = null;
+      this.setStatus('offline');
+      this.peers = [];
+      this.cursors.clear();
+      this.bumpEph();
+      if (!this.stopped) this.scheduleReconnect();
+    };
+    ws.onerror = () => {};
+  }
+
+  close(): void {
+    this.stopped = true;
+    if (this.retryTimer) clearTimeout(this.retryTimer);
+    if (this.flushTimer) clearTimeout(this.flushTimer);
+    if (this.cursorTimer) clearTimeout(this.cursorTimer);
+    this.flushTimer = this.cursorTimer = this.retryTimer = null;
+    const ws = this.ws;
+    this.ws = null;
+    ws?.close();
+    this.setStatus('offline');
+  }
+
+  private scheduleReconnect() {
+    const wait = Math.min(this.opt.reconnectMaxMs, this.opt.reconnectBaseMs * 2 ** this.retry++);
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null;
+      if (!this.stopped) this.connect();
+    }, wait * (0.7 + Math.random() * 0.6));
+  }
+
+  private setStatus(s: Status) {
+    if (this.status === s) return;
+    this.status = s;
+    this.bumpEph();
+  }
+
+  private rawSend(o: unknown) {
+    if (this.ws && this.ws.readyState === 1) this.ws.send(JSON.stringify(o));
+  }
+
+  private sendPending(p: Pending, gen: number) {
+    if (this.ws && this.ws.readyState === 1 && p.sentGen !== gen) {
+      p.sentGen = gen;
+      this.rawSend({ t: 'txn', cs: p.cs, ops: p.ops });
+    }
+  }
+
+  // ---- server messages ----
+
+  private handle(m: ServerMsg) {
+    switch (m.t) {
+      case 'sync':
+        if (m.mode === 'snapshot') {
+          const st = m.state;
+          st.cards ??= {};
+          st.edges ??= {};
+          st.clients ??= {};
+          this.confirmed = st;
+          this.observeState(st);
+          const mine = st.clients[this.clientId]?.cs ?? 0;
+          this.pending = this.pending.filter((p) => p.cs > mine);
+          this.rebuildView();
+        } else {
+          for (const c of m.commits ?? []) this.applyConfirmed(c);
+        }
+        this.hasSynced = true;
+        this.retry = 0;
+        this.setStatus('online');
+        this.bumpDoc();
+        return;
+      case 'commit':
+        this.applyConfirmed(m.commit);
+        this.bumpDoc();
+        return;
+      case 'reject':
+        this.lastReject = m.reason;
+        this.opt.onReject?.(m.reason);
+        this.pending = this.pending.filter((p) => p.cs !== m.cs);
+        this.rebuildView();
+        this.bumpDoc();
+        return;
+      case 'ack':
+        // Duplicate: either already applied (it reached `confirmed` in the sync that
+        // preceded this ack) or rejected earlier with the answer lost in a reconnect.
+        this.pending = this.pending.filter((p) => p.cs !== m.cs);
+        this.rebuildView();
+        this.bumpDoc();
+        return;
+      case 'presence':
+        this.peers = m.peers;
+        if (!this.peers.some((p) => p.id !== this.clientId)) this.cursors.clear();
+        this.bumpEph();
+        return;
+      case 'cursor':
+        if (m.x === null || m.y === null) this.cursors.delete(m.id);
+        else this.cursors.set(m.id, { x: m.x, y: m.y });
+        this.bumpEph();
+        return;
+    }
+  }
+
+  private applyConfirmed(c: Commit) {
+    if (c.seq <= this.confirmed.seq) return;
+    if (c.seq !== this.confirmed.seq + 1) {
+      this.ws?.close(); // gap: reconnect and ask again from our seq
+      return;
+    }
+    applyCommit(this.confirmed, c);
+    for (const op of c.ops) this.clock.observe(op.stamp);
+    if (c.client === this.clientId) {
+      this.pending = this.pending.filter((p) => p.cs !== c.cs); // the echo is our acknowledgement
+    } else {
+      for (const op of c.ops) applyOp(this.view, op);
+    }
+  }
+
+  private observeState(st: State) {
+    const seen = (s?: Stamp) => s && this.clock.observe(s);
+    for (const c of Object.values(st.cards)) {
+      seen(c.created);
+      seen(c.deleted);
+      for (const f of Object.values(c.fields ?? {})) seen(f.s);
+    }
+    for (const e of Object.values(st.edges)) {
+      seen(e.created);
+      seen(e.deleted);
+      for (const f of Object.values(e.fields ?? {})) seen(f.s);
+    }
+  }
+
+  private rebuildView() {
+    this.view = cloneState(this.confirmed);
+    for (const p of this.pending) for (const op of p.ops) applyOp(this.view, op);
+  }
+
+  // ---- writing ----
+
+  /** Stamps the drafts, applies them to the view at once and sends them as one atomic transaction. */
+  submit(drafts: OpDraft[]): void {
+    this.flushCoalesced(); // keep our own writes in the order they were made
+    const ops: Op[] = drafts.map((d) => ({ ...d, stamp: this.clock.tick() }));
+    this.send(ops);
+  }
+
+  private send(ops: Op[]) {
+    for (const op of ops) applyOp(this.view, op);
+    const p: Pending = { cs: this.nextCS++, ops, sentGen: -1 };
+    this.pending.push(p);
+    this.sendPending(p, this.gen);
+    this.bumpDoc();
+  }
+
+  createCard(kind: string, fields: Record<string, unknown>, extra: OpDraft[] = []): string {
+    const id = randomId('c');
+    this.submit([{ type: 'card.create', id, kind, fields }, ...extra]);
+    return id;
+  }
+
+  /** Card + edge in one transaction: both appear or neither does. */
+  createCardLinked(kind: string, fields: Record<string, unknown>, otherId: string): { card: string; edge: string } {
+    const card = randomId('c');
+    const edge = randomId('e');
+    this.submit([
+      { type: 'card.create', id: card, kind, fields },
+      { type: 'edge.create', id: edge, from: otherId, to: card },
+    ]);
+    return { card, edge };
+  }
+
+  setFields(id: string, fields: Record<string, unknown>): void {
+    this.submit([{ type: 'card.set', id, fields }]);
+  }
+
+  deleteCard(id: string): void {
+    this.submit([{ type: 'card.delete', id }]);
+  }
+
+  createEdge(from: string, to: string): string {
+    const id = randomId('e');
+    this.submit([{ type: 'edge.create', id, from, to }]);
+    return id;
+  }
+
+  deleteEdge(id: string): void {
+    this.submit([{ type: 'edge.delete', id }]);
+  }
+
+  /**
+   * High-rate update (dragging, typing). The view changes immediately; the
+   * network gets at most one transaction per throttleMs carrying the latest
+   * value of everything touched. Call flush() when the gesture ends so the
+   * final value is sent without waiting.
+   */
+  update(id: string, fields: Record<string, unknown>): void {
+    const st = this.clock.tick();
+    applyOp(this.view, { type: 'card.set', id, fields, stamp: st });
+    this.coalesced.set(id, { ...this.coalesced.get(id), ...fields });
+    this.bumpDoc();
+    if (this.flushTimer) return;
+    const wait = Math.max(0, this.opt.throttleMs - (this.opt.now() - this.lastFlush));
+    this.flushTimer = setTimeout(() => this.flushCoalesced(), wait);
+  }
+
+  flush(): void {
+    this.flushCoalesced();
+  }
+
+  private flushCoalesced() {
+    if (this.flushTimer) clearTimeout(this.flushTimer);
+    this.flushTimer = null;
+    if (this.coalesced.size === 0) return;
+    const ops: Op[] = [...this.coalesced].map(([id, fields]) => ({ type: 'card.set', id, fields, stamp: this.clock.tick() }));
+    this.coalesced.clear();
+    this.lastFlush = this.opt.now();
+    this.send(ops);
+  }
+
+  // ---- ephemeral ----
+
+  /** Pointer position in board coordinates; null = pointer left. Never stored by the server. */
+  sendCursor(pos: Cursor | null): void {
+    if (this.status !== 'online' || !this.peers.some((p) => p.id !== this.clientId)) return;
+    this.cursorPending = pos;
+    if (this.cursorTimer) return;
+    const wait = Math.max(0, this.opt.cursorMs - (this.opt.now() - this.lastCursor));
+    this.cursorTimer = setTimeout(() => {
+      this.cursorTimer = null;
+      const p = this.cursorPending;
+      this.cursorPending = undefined;
+      if (p === undefined) return;
+      this.lastCursor = this.opt.now();
+      this.rawSend({ t: 'cursor', x: p ? p.x : null, y: p ? p.y : null });
+    }, wait);
+  }
+}
