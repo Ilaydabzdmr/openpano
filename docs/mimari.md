@@ -181,6 +181,41 @@ Kurallar:
 6. Eski bir istemci `card.restore`'u tanımaz. Bu yüzden sync mesajı `caps: ["vc"]` bildirir ve versiyonlamaya
    yönelik her şey bu yeteneğe bağlıdır (PROTOCOL.md).
 
+## 8. Versiyonlama: depo, dal, merge (M2)
+
+**Depo** (`server/internal/vcs`), panonun dizininde `objects/` ve `refs/` olarak durur. Nesne dosyası
+`<tür> <uzunluk>\0<içerik>` biçimindedir, SHA-256 ile adreslenir (`objects/ab/cdef...`); okurken hash yeniden
+doğrulanır. Üç tür: `blob` (bir kartın ya da kenarın içeriği, görsel baytları için de aynı API: `PutBlob/GetBlob`),
+`tree` (sıralı blob hash listesi, tombstone dahil), `commit` (`tree`, `parents`, `author`, `message`, `time`, `seq`).
+İstemci işaretleri ve `seq` ağaca girmez; durum değişmediyse ağaç hash'i de değişmez, aynı nesne ikinci kez yazılmaz.
+
+**Yazma sırası ve çökme.** Nesne dosyası önce geçici dosyaya yazılır, `fsync`, `rename`, sonra dizin `fsync`.
+Sıra: önce bütün nesneler, **en son ref**. Süreç arada ölürse ref eski commit'i gösterir, yetim nesne zararsızdır.
+`Repo.Fsck` bütün commit zincirini ve nesnelerini okuyup hash'lerini doğrular; `kill -9` testi bunu çalıştırır.
+
+**Ref ve CAS.** `refs/<ad>` bir dosyadır, içinde commit hash'i. Taşıma compare-and-swap ile: beklenen eski değer
+(`""` = "olmamalı") tutmuyorsa temiz bir `ref_moved` hatası döner. CAS tek süreç içinde mutex ile korunur; aynı veri
+dizinini iki süreç açarsa korunmaz (sınır, aşağıya bakın). 30 eşzamanlı commit testi hiçbirini kaybetmez.
+
+**Nesneleri kim yazar.** Panonun durumu actor içinde `Inspect` ile okunup yalnız ağaca çevrilir (`Prepare`, saf CPU).
+Dosyaya yazma (fsync'li) actor'ün **dışında** yapılır, böylece commit almak canlı düzenlemeyi bekletmez.
+
+**Revert.** Hedef içeriğe göre şimdiki durumdan op listesi üretilir (`Reconcile`) ve tek bir sunucu transaction'ı
+olarak `Board.Exec` ile actor'e verilir; herkes onu normal bir `commit` mesajı olarak görür. Sonra bu hâl yeni bir
+commit olarak kaydedilir (ebeveyni önceki uç). Aynı hedefe ikinci revert 0 op üretir.
+
+**Dal.** Ana dal panonun kendisidir (`<veri>/<pano>`). Başka bir dal `<veri>/<pano>/branches/<ad>` altında ayrı bir
+canlı panodur (kendi actor'ü, WAL'ı, snapshot'ı); depo (nesneler, ref'ler) ortaktır. Dal açılırken dizin geçici
+yerde snapshot ile kurulup `rename` edilir, ref **en son** yaratılır; ref'siz kalan dizin çökme artığıdır ve yeniden kurulur.
+Kaynak commit hash'i ise dal tam oradan başlar; kaynak dal adı ise kaynağın **canlı** hâlinden, ve o hâl yeni dalda
+bir commit olarak kaydedilir (kaynak ref ilerlemez).
+
+**Merge.** `doc.Merge3(base, ours, theirs)`: ortak ata, iki uç. Her alan için: yalnız bir yan değiştirdiyse o alınır
+(bir yan taşıyıp öbürü yazıyı değiştirdiyse ikisi de kalır), ikisi aynı değeri yazdıysa o, ikisi farklı yazdıysa
+**çakışma**. Bir yan sildi öbürü değiştirdiyse de çakışma. Strateji boşsa çakışma listesi döner ve hiçbir şey
+uygulanmaz; `ours`, `theirs` ya da `lww` (damgası yeni olan) seçilirse sonuç tek transaction ile uygulanır ve iki
+ebeveynli bir merge commit'i yazılır. Ortak ata: ortak atalar arasında başkasının atası olmayanlardan en yeni olan.
+
 ## Bilinen sınırlar
 
 - Kimlik doğrulama, yetki, hız sınırı yok. `-origins` yalnız tarayıcı kökenini sınırlar. Bir istemci başkasının adına yazamaz
@@ -192,4 +227,7 @@ Kurallar:
 - Yalnız `note`, `heading`, `todo` kartları ve kenarlar; kenar uç noktası (handle) bilgisi saklanmaz.
 - Boyutlandırma arayüzde yok (`size` alanı protokolde var).
 - Tombstone ve `clients` işaretleri dışında GC yok.
-- gRPC, versiyonlama, CRDT: [yol-haritasi.md](yol-haritasi.md).
+- Versiyonlama: ref CAS'ı yalnız süreç içi (bir veri dizini = bir süreç). Merge'de ortak ata, ortak atalar içinden en
+  yenisidir (criss-cross tarihçede en iyi birleştirme değil). Eski istemciler `restore` işlemlerini tanımaz; sunucu ve
+  istemci birlikte güncellenmeli. Tombstone GC ve delta saklama açık.
+- gRPC, CRDT, görsel kartları: [yol-haritasi.md](yol-haritasi.md).

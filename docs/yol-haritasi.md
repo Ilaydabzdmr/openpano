@@ -1,6 +1,6 @@
 # Yol haritası
 
-Durum: **M1 bitti** (çekirdek senkron motoru). Sıradakiler bağımsız; sıra bir öneridir.
+Durum: **M1 ve M2 bitti** (çekirdek senkron motoru, versiyonlama). Sıradakiler bağımsız; sıra bir öneridir.
 
 ## M1 çekirdek senkron motoru (bitti)
 
@@ -8,24 +8,27 @@ Go sunucu, WebSocket + JSON op protokolü (sürümlü), pano başına tek yazıc
 tombstone, atomik işlemler, WAL + snapshot + CRC, çökme kurtarma, iyimser istemci + resync, throttle, imleç/presence.
 Kartlar: not, başlık, to-do; kenarlar. Ayrıntı: [mimari.md](mimari.md).
 
-## M2 versiyonlama (git benzeri)
+## M2 versiyonlama (git benzeri, bitti)
 
-Hedef: panoya commit atılır, pano dallanır (branch), eski hâle dönülür (revert).
+Yapılanlar (ayrıntı: [mimari.md](mimari.md#7-geri-getirme-restore-karari-m2), [mimari.md](mimari.md#8-versiyonlama-depo-dal-merge-m2)):
 
-- **Content-addressed nesne deposu.** Bir pano hâli, kartların ve kenarların içeriklerinin hash'inden (SHA-256) kurulan
-  bir ağaç: `blob` (kart alanları, görsel baytları), `tree` (kart listesi), `commit` (tree + üst commit + yazar + mesaj).
-  Aynı içerik aynı hash'e düşer, bu yüzden **yeni sürüm değişmeyen kartı ve aynı görseli tekrar saklamaz** (dedup).
-- **Canlı oturum ile sürüm ilişkisi.** WAL'daki `seq` canlı düzenleme geçmişidir; "commit" ise kullanıcının koyduğu işaret:
-  o anki durumun ağacı depoya yazılır. Snapshot'lar aynı depoyu kullanabilir (snapshot = örtük commit).
-- **Dal.** Dal = bir commit'e işaret eden ad. Yeni dalda canlı düzenleme ayrı bir pano gibi yaşar (kendi actor'ü ve WAL'ı),
-  başlangıcı dalın kaynak commit'i.
-- **Revert.** Eski bir commit'in ağacına göre şimdiki duruma fark (diff) üretilip tek bir işlem olarak uygulanır
-  (geçmiş silinmez, geri alma da bir commit'tir). Tombstone kuralıyla uyum: geri getirilen kart yeni id alır ya da
-  tombstone'sız bir "durum yükleme" işlemi tanımlanır; bu karar M2'nin ilk işi.
-- **Merge** (dalları birleştirme): alan bazlı üç yönlü birleştirme (ortak ata, iki uç); aynı alan iki yanda değiştiyse
-  çakışma olarak kullanıcıya sorulur ya da LWW. Önce `diff` ve `revert`, merge sonra.
-- Soru işaretleri: görsel baytları için dosya deposu mu nesne deposu mu (M5'te görsel kartlarıyla birlikte), tombstone GC ile
-  commit geçmişinin etkileşimi, "tam saklamak yerine delta" ne zaman gerekir.
+- İçeriğe göre adreslenen nesne deposu (blob, tree, commit; SHA-256), atomik yazım, `fsck`.
+- Ref'ler ve compare-and-swap; önce nesne, en son ref (çökmeye dayanıklı).
+- Commit, log, alan bazlı diff, revert (geri alma da bir commit). Geri getirme kararı: kart aynı id ile döner,
+  yalnız sunucunun ürettiği `card.restore`/`edge.restore` işlemleriyle.
+- Dallar (her biri ayrı canlı pano) ve alan bazlı üç yönlü merge (`ours`, `theirs`, `lww` ya da çakışma listesi).
+- WebSocket `vc` komutları ([PROTOCOL.md](../protocol/PROTOCOL.md)), arayüzde "Geçmiş" paneli.
+- Testler: birim, `-race`, WebSocket, `kill -9` sonrası commit ve ref, tarayıcı e2e.
+
+Kalanlar:
+
+- Görsel baytları için HTTP uç noktası (`/api/blobs`): depo API'si (`PutBlob/GetBlob`) hazır, uç nokta M5 ile birlikte.
+- Yeni bir commit'in açık diğer sekmelere canlı bildirimi (şimdilik panel kendi işlemlerinde ve açılırken tazelenir).
+- Çapraz (criss-cross) tarihçelerde tek ortak ata seçimi; birden çok aday için özyinelemeli birleştirme.
+- Merge canlı `ours` ile `from` dalının **commit'lenmiş** ucunu karşılaştırır.
+- Alan alan çakışma çözme arayüzü (panelde yalnız `lww` merge var; çakışma listesi protokolde hazır).
+- Tombstone GC ile commit geçmişinin etkileşimi; "tam saklamak yerine delta" ne zaman gerekir.
+- CAS yalnız süreç içi: aynı veri dizinini iki süreç açamaz.
 
 ## M3 gRPC
 

@@ -12,10 +12,13 @@ varlık (presence). Yol haritası: [docs/yol-haritasi.md](docs/yol-haritasi.md).
 | --- | --- | --- |
 | Herkes tek bir instance'a mı yazıyor? | Pano başına tek yazıcı (actor); sıra numarasını (seq) o verir | [docs/mimari.md](docs/mimari.md#1-pano-basina-tek-yazici) |
 | Aynı anda yazanlar çakışınca ne olur? | Alan bazlı last-writer-wins, hybrid logical clock | [docs/mimari.md](docs/mimari.md#2-cakisma-alan-bazli-lww) |
-| Biri silerken öbürü düzenlerse? | Silme kalıcıdır (tombstone), kart geri gelmez | [docs/mimari.md](docs/mimari.md#3-silme-tombstone) |
+| Biri silerken öbürü düzenlerse? | Silme kalıcıdır (tombstone); normal bir işlem kartı geri getiremez | [docs/mimari.md](docs/mimari.md#3-silme-tombstone) |
 | Yarım kalan işlem? | Transaction: ya hep ya hiç | [docs/mimari.md](docs/mimari.md#4-transaction) |
 | Sunucu çökerse? | Write-ahead log + snapshot, CRC, `kill -9` testi | [docs/mimari.md](docs/mimari.md#5-write-ahead-log) |
 | Bağlantı koparsa? | Optimistic istemci, seq ile eksik op'ları ister | [docs/mimari.md](docs/mimari.md#6-istemci) |
+| Eski bir hâle dönülebilir mi? | Commit, log, alan bazlı diff, revert (tek transaction, geri alma da bir commit); silinen kart aynı id ile döner | [docs/mimari.md](docs/mimari.md#7-geri-getirme-restore-karari-m2) |
+| Pano dallanabilir mi? | Dal ayrı bir canlı pano (kendi actor ve WAL'ı); alan bazlı üç yönlü merge, çakışma listesi ya da LWW | [docs/mimari.md](docs/mimari.md#8-versiyonlama-depo-dal-merge-m2) |
+| Commit ve dallar çökmeye dayanır mı? | İçeriğe göre adreslenen nesne deposu (SHA-256), önce nesne sonra ref, atomik yazım; `kill -9` + `fsck` testi | [docs/mimari.md](docs/mimari.md#8-versiyonlama-depo-dal-merge-m2) |
 
 Mesaj biçimi: [protocol/PROTOCOL.md](protocol/PROTOCOL.md).
 
