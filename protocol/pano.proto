@@ -99,6 +99,7 @@ message SubscribeRequest {
   string board = 1;
   string branch = 2; // "" = main
   uint64 since = 3;  // last seq the caller holds; 0 = nothing
+  bool full = 4;     // always start with a Snapshot (ignores since); for export and bootstrap
 }
 
 message Update {

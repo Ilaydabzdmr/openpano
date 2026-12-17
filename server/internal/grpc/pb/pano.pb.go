@@ -621,6 +621,7 @@ type SubscribeRequest struct {
 	Board         string                 `protobuf:"bytes,1,opt,name=board,proto3" json:"board,omitempty"`
 	Branch        string                 `protobuf:"bytes,2,opt,name=branch,proto3" json:"branch,omitempty"` // "" = main
 	Since         uint64                 `protobuf:"varint,3,opt,name=since,proto3" json:"since,omitempty"`  // last seq the caller holds; 0 = nothing
+	Full          bool                   `protobuf:"varint,4,opt,name=full,proto3" json:"full,omitempty"`    // always start with a Snapshot (ignores since); for export and bootstrap
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -674,6 +675,13 @@ func (x *SubscribeRequest) GetSince() uint64 {
 		return x.Since
 	}
 	return 0
+}
+
+func (x *SubscribeRequest) GetFull() bool {
+	if x != nil {
+		return x.Full
+	}
+	return false
 }
 
 type Update struct {
@@ -2274,11 +2282,12 @@ const file_pano_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2\r.pano.v1.EdgeR\x05value:\x028\x01\x1aI\n" +
 	"\fClientsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12#\n" +
-	"\x05value\x18\x02 \x01(\v2\r.pano.v1.MarkR\x05value:\x028\x01\"V\n" +
+	"\x05value\x18\x02 \x01(\v2\r.pano.v1.MarkR\x05value:\x028\x01\"j\n" +
 	"\x10SubscribeRequest\x12\x14\n" +
 	"\x05board\x18\x01 \x01(\tR\x05board\x12\x16\n" +
 	"\x06branch\x18\x02 \x01(\tR\x06branch\x12\x14\n" +
-	"\x05since\x18\x03 \x01(\x04R\x05since\"\x97\x01\n" +
+	"\x05since\x18\x03 \x01(\x04R\x05since\x12\x12\n" +
+	"\x04full\x18\x04 \x01(\bR\x04full\"\x97\x01\n" +
 	"\x06Update\x12/\n" +
 	"\bsnapshot\x18\x01 \x01(\v2\x11.pano.v1.SnapshotH\x00R\bsnapshot\x12)\n" +
 	"\x06commit\x18\x02 \x01(\v2\x0f.pano.v1.CommitH\x00R\x06commit\x12)\n" +

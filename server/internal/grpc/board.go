@@ -118,7 +118,11 @@ func (s *Server) Subscribe(req *pb.SubscribeRequest, stream grpc.ServerStreaming
 	}
 	cl := board.NewClient(fmt.Sprintf("grpc-sub-%d", s.n.Add(1)), "grpc", s.buf())
 	cl.Hidden = true
-	bd.Join(cl, int64(req.GetSince()))
+	since := int64(req.GetSince())
+	if req.GetFull() || req.GetSince() > uint64(1<<62) {
+		since = -1 // -1 means "no history": the board answers with a snapshot
+	}
+	bd.Join(cl, since)
 	defer bd.Leave(cl)
 	ctx := stream.Context()
 	for {
