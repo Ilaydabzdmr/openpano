@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/pano-playground/server/internal/board"
+	"github.com/pano-playground/server/internal/vcs"
 	"github.com/pano-playground/server/internal/ws"
 )
 
@@ -25,11 +26,11 @@ func main() {
 	flag.Parse()
 
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	hub := board.NewHub(board.Config{Dir: *data, SnapshotEvery: *snapEvery, Log: log})
+	hub := board.NewHub(board.Config{Dir: *data, SnapshotEvery: *snapEvery, Caps: []string{"vc"}, Log: log})
 	defer hub.Close()
 
 	mux := http.NewServeMux()
-	mux.Handle("/ws", &ws.Handler{Hub: hub, OriginPatterns: strings.Split(*origins, ","), Log: log})
+	mux.Handle("/ws", &ws.Handler{Hub: hub, Svc: vcs.NewService(hub, false), OriginPatterns: strings.Split(*origins, ","), Log: log})
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
 	if *static != "" {
 		mux.Handle("/", http.FileServer(http.Dir(*static)))

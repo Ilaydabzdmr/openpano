@@ -25,6 +25,7 @@ type Config struct {
 	HistoryMax    int           // commits kept in memory for delta resync (default 5000)
 	MaxSkew       time.Duration // refuse stamps this far ahead of the server clock (default 5m)
 	NoSync        bool          // skip fsync (tests only)
+	Caps          []string      // optional features announced in the sync message (e.g. "vc")
 	Now           func() time.Time
 	Log           *slog.Logger
 }
@@ -275,6 +276,7 @@ type syncMsg struct {
 	You     string       `json:"you"`
 	State   *doc.State   `json:"state,omitempty"`
 	Commits []doc.Commit `json:"commits,omitempty"`
+	Caps    []string     `json:"caps,omitempty"`
 }
 
 type peer struct {
@@ -348,9 +350,9 @@ func (b *Board) join(c *Client, since int64) {
 		if len(b.history) > 0 {
 			tail = b.history[uint64(since)+1-first:]
 		}
-		b.push(c, mustJSON(syncMsg{T: "sync", V: ProtocolVersion, Mode: "delta", Seq: head, You: c.ID, Commits: tail}))
+		b.push(c, mustJSON(syncMsg{T: "sync", V: ProtocolVersion, Mode: "delta", Seq: head, You: c.ID, Commits: tail, Caps: b.cfg.Caps}))
 	} else {
-		b.push(c, mustJSON(syncMsg{T: "sync", V: ProtocolVersion, Mode: "snapshot", Seq: head, You: c.ID, State: b.st}))
+		b.push(c, mustJSON(syncMsg{T: "sync", V: ProtocolVersion, Mode: "snapshot", Seq: head, You: c.ID, State: b.st, Caps: b.cfg.Caps}))
 	}
 	b.presence()
 }

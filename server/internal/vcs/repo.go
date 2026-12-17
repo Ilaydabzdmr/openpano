@@ -83,7 +83,7 @@ func (r *Repo) Resolve(ref string) (Hash, error) {
 		return "", err
 	}
 	if h == "" {
-		return "", fmt.Errorf("no such branch or commit %q", ref)
+		return "", fmt.Errorf("no such branch or commit %q: %w", ref, ErrNotFound)
 	}
 	return h, nil
 }

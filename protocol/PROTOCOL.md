@@ -4,7 +4,8 @@ Tarayıcı (ya da herhangi bir istemci) ile sunucu arasında tek bir WebSocket �
 JSON metin çerçeveleri (text frame) gider. İkili çerçeve kullanılmaz. Sürüm numarası `v` alanında
 taşınır; bu belge `v: 1` içindir. Uyumsuz değişiklik sürümü artırır.
 
-Adres: `GET /ws?board=<pano-id>`. Pano id: `[A-Za-z0-9_-]{1,64}`. Pano ilk bağlantıda kendiliğinden oluşur.
+Adres: `GET /ws?board=<pano-id>[&branch=<dal-adı>]`. Pano id: `[A-Za-z0-9_-]{1,64}`. Pano ilk bağlantıda kendiliğinden oluşur.
+`branch` verilmezse `main` (panonun kendisi). Dal adı da aynı biçimde; olmayan dal `404` ile reddedilir, sessizce yeni pano açılmaz.
 
 ## Kavramlar
 
@@ -115,6 +116,41 @@ Varlık ve imleç. WAL'a yazılmaz, `seq` almaz, kaybolması önemsizdir. İmle�
 
 Sunucu bir istemcinin gönderim tamponu (512 mesaj) dolarsa onu bekletmez, bağlantıyı `1013` koduyla
 keser; istemci yeniden bağlanıp `since` ile eksiklerini ister.
+
+## Sürüm kontrolü (version control), eklenti
+
+Eski istemciler bu bölümü hiç bilmeden çalışmaya devam eder; `v` 1 kalır. Sunucu özelliği `sync`
+mesajında `"caps": ["vc"]` ile duyurur; alan yoksa özellik yoktur. İstemci `vc` göndermeden önce bakar.
+
+İstek/cevap, tek bir bağlantı üzerinden. `rid` istemcinin seçtiği, cevapta aynen dönen dizedir.
+
+```json
+{ "t": "vc", "rid": "7", "cmd": "commit", "args": { "message": "ilk taslak", "expect": "<hash>" } }
+{ "t": "vc.ok",  "rid": "7", "data": { ... } }
+{ "t": "vc.err", "rid": "7", "code": "ref_moved", "reason": "..." }
+```
+
+Komutlar, bağlantının dalı üzerinde çalışır (`?branch=`; yoksa `main`). Yazar adı `hello.name`'dir.
+
+| `cmd` | `args` | `data` |
+|---|---|---|
+| `commit` | `message?`, `expect?` | `{hash, commit}`. `expect`: istemcinin son gördüğü dal ucu; dal ilerlemişse `ref_moved`. |
+| `log` | `ref?` (dal adı ya da hash, varsayılan bağlantının dalı), `limit?` (en çok 200, varsayılan 50) | `[{hash, commit}]`, yeniden eskiye. Henüz commit'i olmayan dal için boş liste. |
+| `diff` | `from`, `to?` | Alan düzeyinde değişiklik listesi `[{kind, id, type: added/removed/changed, fields: [{name, old, new}]}]`. Uçlar: commit hash'i, dal adı ya da `live` (panonun şimdiki hâli). `to` yoksa `live`. |
+| `revert` | `to` (hash ya da dal), `message?` | `{commit, ops, seq}`. Pano `to` sürümünün içeriğine **tek bir transaction** ile döner; herkes bunu normal bir `commit` mesajı olarak görür. Geçmiş silinmez, geri dönüş de yeni bir commit'tir. |
+| `branch.create` | `name`, `from?` | `{name, head}`. `from` bir hash ise dal o commit'ten, dal adı (ya da boş = `main`) ise o dalın **canlı** hâlinden başlar. Kaynak dal ilerlemez. Yeni dal ayrı bir canlı panodur (kendi WAL'ı). |
+| `branch.list` | yok | `[{name, head}]`, `main` önce. |
+| `merge` | `from`, `strategy?`, `message?` | `{merged, upToDate, conflicts, commit, ops}`. `from` dalının ucu, bağlantının dalının canlı hâline alan düzeyinde üç yönlü birleştirilir. `strategy`: boş (çakışma varsa `conflicts` döner, hiçbir şey uygulanmaz), `ours`, `theirs`, `lww` (damgası yeni olan kazanır). Sonuç iki ebeveynli bir commit. |
+
+Hata kodları: `bad_request`, `not_found`, `ref_moved`, `conflict` (aynı adlı dal), `unsupported`, `storage`.
+Hata sonrası bağlantı açık kalır.
+
+**Geri getirme op'ları.** `revert` ve `merge`, silinmiş bir kartı geri getirmek için `card.restore` ve
+`edge.restore` op'larını kullanır. Bunları yalnız sunucu üretir (damga istemcisi `$server`); istemciden
+gelen `txn` içinde `unknown op type` ile reddedilir. Bunlar normal `commit` mesajlarında, diğer op'larla
+aynı biçimde gelir. `fields` içindeki `null` "bu alan yok" demektir. Bu op'ları bilmeyen eski bir
+istemci birleştirme kuralını yanlış çalıştırır; sürüm kontrolünü açan sunucu ile istemci birlikte güncellenmelidir.
+Karar ve gerekçe: `docs/mimari.md`, bölüm 7.
 
 ## İstemci kuralları (özet)
 

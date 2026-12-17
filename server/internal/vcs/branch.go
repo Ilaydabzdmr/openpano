@@ -189,12 +189,31 @@ func (r *Repo) mergeBase(a, b Hash) (Hash, error) {
 	if err != nil {
 		return "", err
 	}
-	var best Hash
-	var bestC Commit
+	// Keep only the maximal common ancestors: drop every common commit that is
+	// an ancestor of another common commit. Then take the newest of those.
+	common := map[Hash]Commit{}
 	for h, c := range aa {
-		if _, ok := bb[h]; !ok {
+		if _, ok := bb[h]; ok {
+			common[h] = c
+		}
+	}
+	for h := range common {
+		if _, still := common[h]; !still {
 			continue
 		}
+		anc, err := r.Ancestors(h)
+		if err != nil {
+			return "", err
+		}
+		for x := range anc {
+			if x != h {
+				delete(common, x)
+			}
+		}
+	}
+	var best Hash
+	var bestC Commit
+	for h, c := range common {
 		if best == "" || c.Time > bestC.Time || (c.Time == bestC.Time && h > best) {
 			best, bestC = h, c
 		}
