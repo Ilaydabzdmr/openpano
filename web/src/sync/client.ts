@@ -11,7 +11,7 @@
 // (rejected, or recognised as a duplicate after a reconnect).
 import { applyCommit, applyOp, cloneState, emptyState } from './doc';
 import { Clock } from './hlc';
-import type { Commit, Op, Peer, ServerMsg, Stamp, State } from './types';
+import { VcError, type Commit, type Op, type Peer, type ServerMsg, type Stamp, type State } from './types';
 
 export const PROTOCOL_VERSION = 1;
 
@@ -56,6 +56,8 @@ export class BoardClient {
   docVersion = 0;
   ephVersion = 0;
   lastReject: string | null = null;
+  /** Optional server features from the last sync message (e.g. 'vc'). */
+  caps: string[] = [];
 
   private opt: Required<Omit<ClientOptions, 'onReject'>> & Pick<ClientOptions, 'onReject'>;
   private clock: Clock;
@@ -77,6 +79,8 @@ export class BoardClient {
   private cursorTimer: ReturnType<typeof setTimeout> | null = null;
   private lastCursor = 0;
   private cursorPending: Cursor | null | undefined;
+  private vcWaiting = new Map<string, { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
+  private nextRid = 1;
 
   constructor(o: ClientOptions) {
     this.opt = {
@@ -148,6 +152,7 @@ export class BoardClient {
     ws.onclose = () => {
       if (this.ws !== ws) return;
       this.ws = null;
+      this.failVc('offline', 'connection lost');
       this.setStatus('offline');
       this.peers = [];
       this.cursors.clear();
@@ -166,6 +171,7 @@ export class BoardClient {
     const ws = this.ws;
     this.ws = null;
     ws?.close();
+    this.failVc('offline', 'connection closed');
     this.setStatus('offline');
   }
 
@@ -199,6 +205,7 @@ export class BoardClient {
   private handle(m: ServerMsg) {
     switch (m.t) {
       case 'sync':
+        this.caps = m.caps ?? [];
         if (m.mode === 'snapshot') {
           const st = m.state;
           st.cards ??= {};
@@ -235,6 +242,16 @@ export class BoardClient {
         this.rebuildView();
         this.bumpDoc();
         return;
+      case 'vc.ok':
+      case 'vc.err': {
+        const w = this.vcWaiting.get(m.rid);
+        if (!w) return;
+        this.vcWaiting.delete(m.rid);
+        clearTimeout(w.timer);
+        if (m.t === 'vc.ok') w.resolve(m.data);
+        else w.reject(new VcError(m.code, m.reason));
+        return;
+      }
       case 'presence':
         this.peers = m.peers;
         if (!this.peers.some((p) => p.id !== this.clientId)) this.cursors.clear();
@@ -362,6 +379,38 @@ export class BoardClient {
     this.coalesced.clear();
     this.lastFlush = this.opt.now();
     this.send(ops);
+  }
+
+  // ---- version control ----
+
+  get canVersion(): boolean {
+    return this.caps.includes('vc');
+  }
+
+  /**
+   * Sends one version command (commit, log, diff, revert, branch.*, merge) on the
+   * branch this connection belongs to. Resolves with the server's `data`; rejects
+   * with a VcError (code from the protocol, or 'offline' / 'timeout').
+   */
+  vc<T = unknown>(cmd: string, args: Record<string, unknown> = {}, timeoutMs = 15000): Promise<T> {
+    if (!this.ws || this.ws.readyState !== 1) return Promise.reject(new VcError('offline', 'not connected'));
+    const rid = String(this.nextRid++);
+    return new Promise<T>((resolve, reject) => {
+      const timer = setTimeout(() => {
+        this.vcWaiting.delete(rid);
+        reject(new VcError('timeout', 'the server did not answer'));
+      }, timeoutMs);
+      this.vcWaiting.set(rid, { resolve: resolve as (v: unknown) => void, reject, timer });
+      this.rawSend({ t: 'vc', rid, cmd, args });
+    });
+  }
+
+  private failVc(code: string, reason: string) {
+    for (const w of this.vcWaiting.values()) {
+      clearTimeout(w.timer);
+      w.reject(new VcError(code, reason));
+    }
+    this.vcWaiting.clear();
   }
 
   // ---- ephemeral ----

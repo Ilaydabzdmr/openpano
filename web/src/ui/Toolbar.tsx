@@ -1,10 +1,12 @@
-import { useSyncExternalStore } from 'react';
+import { useState, useSyncExternalStore } from 'react';
 import { useReactFlow } from '@xyflow/react';
 import { useClient, colorFor } from './context';
+import { HistoryPanel } from './HistoryPanel';
 
 const initials = (name: string) => name.trim().slice(0, 2).toUpperCase();
 
-export const Toolbar = ({ board }: { board: string }) => {
+export const Toolbar = ({ board, branch, onBranch }: { board: string; branch: string; onBranch: (name: string) => void }) => {
+  const [historyOpen, setHistoryOpen] = useState(false);
   const client = useClient();
   useSyncExternalStore(client.subscribeEphemeral, client.getEphVersion);
   useSyncExternalStore(client.subscribeDoc, client.getDocVersion);
@@ -22,8 +24,10 @@ export const Toolbar = ({ board }: { board: string }) => {
 
   const waiting = client.pendingCount;
   return (
+    <>
     <div className="toolbar">
       <strong>{board}</strong>
+      {branch !== 'main' && <span className="branch-tag" data-testid="branch-tag" title="You are on a branch">{branch}</span>}
       <button data-testid="add-note" onClick={() => add('note')}>+ Note</button>
       <button data-testid="add-heading" onClick={() => add('heading')}>+ Heading</button>
       <button data-testid="add-linked" title="New note connected to the selected card (one atomic transaction)" onClick={() => {
@@ -32,6 +36,11 @@ export const Toolbar = ({ board }: { board: string }) => {
         client.createCardLinked('note', { pos: { x: Math.round(from.position.x) + 260, y: Math.round(from.position.y) }, text: '' }, from.id);
       }}>+ Linked note</button>
       <button data-testid="add-todo" onClick={() => add('todo')}>+ To-do</button>
+      {client.canVersion && (
+        <button data-testid="history-toggle" aria-pressed={historyOpen} onClick={() => setHistoryOpen((o) => !o)}>
+          Geçmiş
+        </button>
+      )}
       <span className={`status ${client.status}`} data-testid="status" data-status={client.status}>
         {client.status}
         {waiting > 0 ? ` · ${waiting} unsent` : ''}
@@ -44,5 +53,7 @@ export const Toolbar = ({ board }: { board: string }) => {
         ))}
       </span>
     </div>
+    {historyOpen && client.canVersion && <HistoryPanel branch={branch} onBranch={onBranch} onClose={() => setHistoryOpen(false)} />}
+    </>
   );
 };

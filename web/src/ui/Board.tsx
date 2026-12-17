@@ -20,7 +20,7 @@ const nodeTypes = { card: CardNode };
 
 type CardNodeT = Node<CardData, 'card'>;
 
-export const Board = ({ board }: { board: string }) => {
+export const Board = ({ board, branch, onBranch }: { board: string; branch: string; onBranch: (name: string) => void }) => {
   const client = useClient();
   const version = useSyncExternalStore(client.subscribeDoc, client.getDocVersion);
   const { screenToFlowPosition } = useReactFlow();
@@ -100,7 +100,7 @@ export const Board = ({ board }: { board: string }) => {
         <Controls showInteractive={false} />
         <Cursors />
       </ReactFlow>
-      <Toolbar board={board} />
+      <Toolbar board={board} branch={branch} onBranch={onBranch} />
     </div>
   );
 };

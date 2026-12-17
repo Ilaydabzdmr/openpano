@@ -100,6 +100,8 @@ export class FakeServer {
       case 'edge.set':
       case 'edge.delete':
         return st.edges[op.id] ? null : 'unknown edge';
+      default:
+        return 'unknown op type'; // restore ops are server-only
     }
   }
 }

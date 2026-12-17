@@ -42,3 +42,28 @@ button, input, textarea { font: inherit; }
 
 .cursor { position: absolute; top: 0; left: 0; pointer-events: none; z-index: 50; transition: transform 60ms linear; }
 .cursor span { position: absolute; left: 14px; top: 14px; color: #fff; font-size: 11px; padding: 1px 6px; border-radius: 4px; white-space: nowrap; }
+
+.branch-tag { font-size: 12px; padding: 2px 8px; border-radius: 99px; background: #e8f0fe; color: #1a56b8; }
+.toolbar button[aria-pressed='true'] { background: #e8f0fe; border-color: #1a73e8; }
+
+.history { position: absolute; top: 64px; right: 12px; bottom: 12px; width: 320px; z-index: 10; display: flex; flex-direction: column; gap: 8px; padding: 10px; overflow-y: auto; background: #fff; border: 1px solid #dfe2e6; border-radius: 10px; box-shadow: 0 1px 4px rgb(0 0 0 / 8%); font-size: 13px; }
+.history header { display: flex; gap: 8px; align-items: center; }
+.history .close { margin-left: auto; border: 0; background: none; cursor: pointer; color: #8a9199; }
+.history .row { display: flex; gap: 6px; }
+.history input, .history select { flex: 1; min-width: 0; padding: 5px 8px; border: 1px solid #c8ccd1; border-radius: 6px; background: #fff; }
+.history button { padding: 5px 10px; border: 1px solid #c8ccd1; background: #fff; border-radius: 6px; cursor: pointer; }
+.history button:hover:not(:disabled) { background: #f0f2f4; }
+.history button:disabled { opacity: 0.5; cursor: default; }
+.history .note { margin: 0; padding: 6px 8px; border-radius: 6px; background: #dff5e3; color: #17692b; }
+.history .note.bad { background: #fde2e0; color: #a1261b; }
+.history .log { list-style: none; margin: 0; padding: 0; flex: 1; overflow-y: auto; border-top: 1px solid #eceef0; }
+.history .log > li { border-bottom: 1px solid #eceef0; }
+.history .log > li.picked { background: #f6f8ff; }
+.history .empty { padding: 10px 0; color: #8a9199; }
+.history .entry { display: grid; gap: 2px; width: 100%; text-align: left; border: 0; border-radius: 0; padding: 7px 4px; background: none; }
+.history .entry .meta { font-size: 11px; color: #8a9199; }
+.history .detail { padding: 0 4px 8px; }
+.history .detail p { margin: 0 0 4px; color: #4a5260; }
+.history .detail ul { margin: 0 0 6px; padding-left: 16px; color: #4a5260; }
+.history .field { color: #8a9199; }
+.history .branches { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid #eceef0; }

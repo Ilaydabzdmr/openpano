@@ -134,10 +134,10 @@ Komutlar, bağlantının dalı üzerinde çalışır (`?branch=`; yoksa `main`).
 
 | `cmd` | `args` | `data` |
 |---|---|---|
-| `commit` | `message?`, `expect?` | `{hash, commit}`. `expect`: istemcinin son gördüğü dal ucu; dal ilerlemişse `ref_moved`. |
-| `log` | `ref?` (dal adı ya da hash, varsayılan bağlantının dalı), `limit?` (en çok 200, varsayılan 50) | `[{hash, commit}]`, yeniden eskiye. Henüz commit'i olmayan dal için boş liste. |
+| `commit` | `message?`, `expect?` | `{hash, tree, parents, author, message, time, seq}`. `expect`: istemcinin son gördüğü dal ucu; dal ilerlemişse `ref_moved`. |
+| `log` | `ref?` (dal adı ya da hash, varsayılan bağlantının dalı), `limit?` (en çok 200, varsayılan 50) | `[{hash, tree, parents, author, message, time, seq}]`, yeniden eskiye. Henüz commit'i olmayan dal için boş liste. |
 | `diff` | `from`, `to?` | Alan düzeyinde değişiklik listesi `[{kind, id, type: added/removed/changed, fields: [{name, old, new}]}]`. Uçlar: commit hash'i, dal adı ya da `live` (panonun şimdiki hâli). `to` yoksa `live`. |
-| `revert` | `to` (hash ya da dal), `message?` | `{commit, ops, seq}`. Pano `to` sürümünün içeriğine **tek bir transaction** ile döner; herkes bunu normal bir `commit` mesajı olarak görür. Geçmiş silinmez, geri dönüş de yeni bir commit'tir. |
+| `revert` | `to` (hash ya da dal), `message?` | `{commit: {hash, ...}, ops, seq}`. Pano `to` sürümünün içeriğine **tek bir transaction** ile döner; herkes bunu normal bir `commit` mesajı olarak görür. Geçmiş silinmez, geri dönüş de yeni bir commit'tir. |
 | `branch.create` | `name`, `from?` | `{name, head}`. `from` bir hash ise dal o commit'ten, dal adı (ya da boş = `main`) ise o dalın **canlı** hâlinden başlar. Kaynak dal ilerlemez. Yeni dal ayrı bir canlı panodur (kendi WAL'ı). |
 | `branch.list` | yok | `[{name, head}]`, `main` önce. |
 | `merge` | `from`, `strategy?`, `message?` | `{merged, upToDate, conflicts, commit, ops}`. `from` dalının ucu, bağlantının dalının canlı hâline alan düzeyinde üç yönlü birleştirilir. `strategy`: boş (çakışma varsa `conflicts` döner, hiçbir şey uygulanmaz), `ours`, `theirs`, `lww` (damgası yeni olan kazanır). Sonuç iki ebeveynli bir commit. |
