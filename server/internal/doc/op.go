@@ -10,7 +10,16 @@ const (
 	OpEdgeCreate = "edge.create"
 	OpEdgeSet    = "edge.set"
 	OpEdgeDelete = "edge.delete"
+
+	// Server-only ops. A client that sends one is rejected as "unknown op type".
+	// They are produced by revert, checkout and merge (docs/mimari.md, "geri getirme").
+	OpCardRestore = "card.restore"
+	OpEdgeRestore = "edge.restore"
 )
+
+// ServerClient is the stamp client id of ops the server makes itself. It does
+// not match the client id pattern, so no connection can ever claim it.
+const ServerClient = "$server"
 
 // Op is one change. A transaction is a list of ops that is applied
 // all-or-nothing. Fields maps a field name to its new JSON value; each field

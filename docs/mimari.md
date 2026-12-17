@@ -77,7 +77,7 @@ Burada:
 Neden "silme her zaman kazanır" ve damgaya bakmıyoruz: "silme ile sonraki düzenleme" için iki makul davranış var,
 (a) damgası büyük olan kazanır (silmeyi düzenleme geri alabilir), (b) silme kalıcı. (a)'da kartın canlı/ölü durumu
 op sırasına bağlı kalır ve silinen kartın alanlarını tutmak gerekir. (b) basit, yakınsaması ispatlı ve istenen hatayı
-kökten kapatır. "Silmeyi geri al" gerekirse istemci aynı içerikle **yeni id'li** kart oluşturur (ya da M2'de versiyonlamadan geri döner).
+kökten kapatır. Eski commit'e dönünce silinmiş bir kartın nasıl geri geldiği M2 kararıdır, bölüm 7.
 
 Bedel: tombstone'lar şimdilik silinmiyor (kart başına birkaç yüz bayt). Sıkıştırma (GC), tüm istemcilerin belli bir
 `seq`'i geçtiği bilindiğinde yapılabilir; M2 ile birlikte düşünülecek.
@@ -154,6 +154,32 @@ gönderilir; sunucu `cs`'yi tanıyıp çift uygulamaz.
 (o sırada dokunulan tüm kartların son değeriyle tek işlemde) gider. Bırakınca (`flush`) kesin değer hemen gönderilir. Değişiklikten
 sonra sabit bir süre bekleyip tek yazan debounce yerine bu: sürüklerken diğerleri de hareketi canlı görür, ama WAL'a olay başına değil
 en çok 60 ms'de bir işlem gider.
+
+## 7. Geri getirme (restore) kararı, M2
+
+Soru: revert ya da bir commit'e dönüş, tombstone'lu bir kartı nasıl geri getirir?
+
+- **Yeni id** seçeneği: kart başka kimlikle yeniden yaratılır. Basit, ama kenarlar eski id'ye bağlı kalır (yeniden
+  bağlamak gerekir), kartı ve geçmişteki halini kimse "aynı kart" diye izleyemez, iki dal aynı kartı geri getirirse
+  birleşirken iki ayrı kart çıkar (merge'de aynı kart olduğu bilgisi kaybolur).
+- **Id korunur, yalnız sunucunun üretebildiği `card.restore` / `edge.restore` işlemi** seçeneği: bu seçildi.
+
+Kurallar:
+
+1. Normal op'lar (`card.set`, `card.create`) tombstone'u asla kaldırmaz; yukarıdaki "silinen kart canlanmaz" garantisi
+   istemciler için aynen geçerli.
+2. `card.restore` yalnız sunucu kodunun (revert, checkout, merge) ürettiği bir op'tur. Doğrulayıcı (`Validator`) normal
+   istemci modunda onu "unknown op type" diye reddeder. Sunucu op'larının damgası `$server`, `$` işareti istemci id
+   desenine uymaz, yani hiçbir bağlantı bu kimliği taşıyamaz.
+3. Restore, silme damgasından büyük bir damga taşır ve kartın **tüm alanlarını** getirir (silme alanları attığı için
+   eski değerler tombstone'da yoktur). Kartta `revived` damgası tutulur; restore'dan eski damgalı bir `card.delete`
+   artık kazanamaz. Sıra yine tektir (`seq`), yani istemciler aynı sonuca varır.
+4. Revert'in ürettiği damga, durumdaki en büyük damgadan büyüktür (sunucu saati ile durumun en büyüğünden hangisi
+   büyükse onun üstü), bu yüzden revert o anda durumda olan her yazıyı geçer.
+5. `null` değerli alan (yalnız sunucu op'larında) "alanı kaldır" demektir: eski commit'te olmayan bir alan (sonradan
+   eklenen renk gibi) revert ile gerçekten kalkar. İstemci görünümü `null`'ı yok sayar.
+6. Eski bir istemci `card.restore`'u tanımaz. Bu yüzden sync mesajı `caps: ["vc"]` bildirir ve versiyonlamaya
+   yönelik her şey bu yeteneğe bağlıdır (PROTOCOL.md).
 
 ## Bilinen sınırlar
 

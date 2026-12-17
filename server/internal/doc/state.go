@@ -19,6 +19,7 @@ type Card struct {
 	Created Stamp            `json:"created"`
 	Fields  map[string]Field `json:"fields,omitempty"`
 	Deleted *Stamp           `json:"deleted,omitempty"`
+	Revived *Stamp           `json:"revived,omitempty"` // stamp of the last card.restore; older deletes are ignored
 }
 
 // Edge connects two cards. It is shown only while both cards are alive.
@@ -29,6 +30,7 @@ type Edge struct {
 	Created Stamp            `json:"created"`
 	Fields  map[string]Field `json:"fields,omitempty"`
 	Deleted *Stamp           `json:"deleted,omitempty"`
+	Revived *Stamp           `json:"revived,omitempty"`
 }
 
 // Mark remembers the last transaction accepted from a client so a resend after
@@ -97,10 +99,24 @@ func (s *State) Apply(op Op) {
 			c.Fields = mergeFields(c.Fields, op.Fields, op.Stamp)
 		}
 	case OpCardDelete:
-		if c := s.Cards[op.ID]; c != nil && (c.Deleted == nil || c.Deleted.Less(op.Stamp)) {
+		if c := s.Cards[op.ID]; c != nil && (c.Deleted == nil || c.Deleted.Less(op.Stamp)) && !(c.Revived != nil && op.Stamp.Less(*c.Revived)) {
 			st := op.Stamp
 			c.Deleted = &st
 			c.Fields = nil
+		}
+	case OpCardRestore:
+		// Brings a tombstoned card back with the op's fields. Only the server
+		// makes this op; a delete older than the restore can no longer win.
+		if c := s.Cards[op.ID]; c != nil && c.Deleted != nil && c.Deleted.Less(op.Stamp) {
+			st := op.Stamp
+			c.Deleted, c.Revived = nil, &st
+			c.Fields = mergeFields(nil, op.Fields, st)
+		}
+	case OpEdgeRestore:
+		if e := s.Edges[op.ID]; e != nil && e.Deleted != nil && e.Deleted.Less(op.Stamp) {
+			st := op.Stamp
+			e.Deleted, e.Revived = nil, &st
+			e.Fields = mergeFields(nil, op.Fields, st)
 		}
 	case OpEdgeCreate:
 		if _, ok := s.Edges[op.ID]; ok {
@@ -112,7 +128,7 @@ func (s *State) Apply(op Op) {
 			e.Fields = mergeFields(e.Fields, op.Fields, op.Stamp)
 		}
 	case OpEdgeDelete:
-		if e := s.Edges[op.ID]; e != nil && (e.Deleted == nil || e.Deleted.Less(op.Stamp)) {
+		if e := s.Edges[op.ID]; e != nil && (e.Deleted == nil || e.Deleted.Less(op.Stamp)) && !(e.Revived != nil && op.Stamp.Less(*e.Revived)) {
 			st := op.Stamp
 			e.Deleted = &st
 			e.Fields = nil

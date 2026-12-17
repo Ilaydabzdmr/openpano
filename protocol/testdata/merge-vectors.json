@@ -699,6 +699,220 @@
      }
     }
    }
+  },
+  {
+   "name": "restore brings a deleted card back with the restore's fields only",
+   "setup": [
+    {
+     "type": "card.create",
+     "id": "c1",
+     "kind": "note",
+     "stamp": {
+      "w": 1,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "text": "old",
+      "color": "red"
+     }
+    },
+    {
+     "type": "card.delete",
+     "id": "c1",
+     "stamp": {
+      "w": 5,
+      "c": 0,
+      "n": "A"
+     }
+    }
+   ],
+   "concurrent": [
+    {
+     "type": "card.restore",
+     "id": "c1",
+     "stamp": {
+      "w": 10,
+      "c": 0,
+      "n": "$server"
+     },
+     "fields": {
+      "text": "back"
+     }
+    }
+   ],
+   "expect": {
+    "cards": {
+     "c1": {
+      "kind": "note",
+      "fields": {
+       "text": "back"
+      }
+     }
+    },
+    "edges": {}
+   }
+  },
+  {
+   "name": "a delete older than the restore cannot win, in any order",
+   "setup": [
+    {
+     "type": "card.create",
+     "id": "c1",
+     "kind": "note",
+     "stamp": {
+      "w": 1,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "text": "old",
+      "color": "red"
+     }
+    },
+    {
+     "type": "card.delete",
+     "id": "c1",
+     "stamp": {
+      "w": 5,
+      "c": 0,
+      "n": "A"
+     }
+    }
+   ],
+   "concurrent": [
+    {
+     "type": "card.restore",
+     "id": "c1",
+     "stamp": {
+      "w": 10,
+      "c": 0,
+      "n": "$server"
+     },
+     "fields": {
+      "text": "back"
+     }
+    },
+    {
+     "type": "card.delete",
+     "id": "c1",
+     "stamp": {
+      "w": 7,
+      "c": 0,
+      "n": "A"
+     }
+    }
+   ],
+   "expect": {
+    "cards": {
+     "c1": {
+      "kind": "note",
+      "fields": {
+       "text": "back"
+      }
+     }
+    },
+    "edges": {}
+   }
+  },
+  {
+   "name": "a delete newer than the restore wins, in any order",
+   "setup": [
+    {
+     "type": "card.create",
+     "id": "c1",
+     "kind": "note",
+     "stamp": {
+      "w": 1,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "text": "old",
+      "color": "red"
+     }
+    },
+    {
+     "type": "card.delete",
+     "id": "c1",
+     "stamp": {
+      "w": 5,
+      "c": 0,
+      "n": "A"
+     }
+    }
+   ],
+   "concurrent": [
+    {
+     "type": "card.restore",
+     "id": "c1",
+     "stamp": {
+      "w": 10,
+      "c": 0,
+      "n": "$server"
+     },
+     "fields": {
+      "text": "back"
+     }
+    },
+    {
+     "type": "card.delete",
+     "id": "c1",
+     "stamp": {
+      "w": 12,
+      "c": 0,
+      "n": "A"
+     }
+    }
+   ],
+   "expect": {
+    "cards": {},
+    "edges": {}
+   }
+  },
+  {
+   "name": "null (server only) unsets a field",
+   "setup": [
+    {
+     "type": "card.create",
+     "id": "c1",
+     "kind": "note",
+     "stamp": {
+      "w": 1,
+      "c": 0,
+      "n": "A"
+     },
+     "fields": {
+      "text": "old",
+      "color": "red"
+     }
+    }
+   ],
+   "concurrent": [
+    {
+     "type": "card.set",
+     "id": "c1",
+     "stamp": {
+      "w": 9,
+      "c": 0,
+      "n": "$server"
+     },
+     "fields": {
+      "color": null
+     }
+    }
+   ],
+   "expect": {
+    "cards": {
+     "c1": {
+      "kind": "note",
+      "fields": {
+       "text": "old"
+      }
+     }
+    },
+    "edges": {}
+   }
   }
  ]
 }

@@ -132,7 +132,9 @@ func viewOf(s *State) (cards map[string]map[string]string, kinds map[string]stri
 	for _, id := range cid {
 		f := map[string]json.RawMessage{}
 		for k, v := range s.Cards[id].Fields {
-			f[k] = v.Value
+			if string(v.Value) != "null" {
+				f[k] = v.Value
+			}
 		}
 		cards[id] = canon(f)
 		kinds[id] = s.Cards[id].Kind
@@ -140,7 +142,9 @@ func viewOf(s *State) (cards map[string]map[string]string, kinds map[string]stri
 	for _, id := range eid {
 		f := map[string]json.RawMessage{}
 		for k, v := range s.Edges[id].Fields {
-			f[k] = v.Value
+			if string(v.Value) != "null" {
+				f[k] = v.Value
+			}
 		}
 		edges[id] = canon(f)
 	}
@@ -288,5 +292,41 @@ func TestValidatorDuplicateAndBatchOverlay(t *testing.T) {
 	}
 	if _, err := v.Check("B", 3, []Op{{Type: OpEdgeCreate, ID: "e", From: "c1", To: "x", Stamp: st(6, "B")}}); err == nil {
 		t.Error("edge to a card deleted earlier in the batch was accepted")
+	}
+}
+
+// ---- restore (server-only) ----
+
+func TestRestoreIsServerOnly(t *testing.T) {
+	s := NewState()
+	s.Apply(create("c1", st(1, "A"), map[string]json.RawMessage{"text": raw(`"x"`)}))
+	s.Apply(Op{Type: OpCardDelete, ID: "c1", Stamp: st(2, "A")})
+	restore := Op{Type: OpCardRestore, ID: "c1", Stamp: Stamp{Wall: 5, Client: ServerClient}, Fields: map[string]json.RawMessage{"text": json.RawMessage(`"y"`)}}
+
+	if _, err := newV(s).Check("A", 1, []Op{restore}); err == nil {
+		t.Fatal("a client must not be able to restore")
+	}
+	forged := restore
+	forged.Stamp.Client = "A"
+	if _, err := newV(s).Check("A", 1, []Op{forged}); err == nil {
+		t.Fatal("a client must not be able to restore, even with its own stamp")
+	}
+	// a normal op never revives it
+	s.Apply(Op{Type: OpCardSet, ID: "c1", Stamp: st(9, "A"), Fields: map[string]json.RawMessage{"text": json.RawMessage(`"z"`)}})
+	if s.CardAlive("c1") {
+		t.Fatal("card.set revived a deleted card")
+	}
+	sv := NewServerValidator(s, DefaultLimits)
+	ops, err := sv.Check(ServerClient, 0, []Op{restore})
+	if err != nil {
+		t.Fatal(err)
+	}
+	s.Apply(ops[0])
+	if !s.CardAlive("c1") || string(s.Cards["c1"].Fields["text"].Value) != `"y"` {
+		t.Fatalf("restore failed: %+v", s.Cards["c1"])
+	}
+	// restoring a live card is an error, not a silent no-op
+	if _, err := NewServerValidator(s, DefaultLimits).Check(ServerClient, 0, []Op{restore}); err == nil {
+		t.Fatal("restore of a live card should be refused")
 	}
 }

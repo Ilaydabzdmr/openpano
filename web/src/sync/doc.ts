@@ -23,7 +23,7 @@ const mergeFields = (dst: Record<string, { v: unknown; s: Stamp }> | undefined, 
   return out;
 };
 
-/** Applies one op in place. Idempotent; a deleted card or edge never comes back. */
+/** Applies one op in place. Idempotent; a deleted card or edge comes back only through the server's restore ops. */
 export const applyOp = (st: State, op: Op): void => {
   switch (op.type) {
     case 'card.create':
@@ -37,9 +37,27 @@ export const applyOp = (st: State, op: Op): void => {
     }
     case 'card.delete': {
       const c = st.cards[op.id];
-      if (c && (!c.deleted || compareStamp(c.deleted, op.stamp) < 0)) {
+      if (c && (!c.deleted || compareStamp(c.deleted, op.stamp) < 0) && !(c.revived && compareStamp(op.stamp, c.revived) < 0)) {
         c.deleted = op.stamp;
         delete c.fields;
+      }
+      return;
+    }
+    case 'card.restore': {
+      const c = st.cards[op.id];
+      if (c && c.deleted && compareStamp(c.deleted, op.stamp) < 0) {
+        delete c.deleted;
+        c.revived = op.stamp;
+        c.fields = mergeFields(undefined, op.fields, op.stamp);
+      }
+      return;
+    }
+    case 'edge.restore': {
+      const e = st.edges[op.id];
+      if (e && e.deleted && compareStamp(e.deleted, op.stamp) < 0) {
+        delete e.deleted;
+        e.revived = op.stamp;
+        e.fields = mergeFields(undefined, op.fields, op.stamp);
       }
       return;
     }
@@ -54,7 +72,7 @@ export const applyOp = (st: State, op: Op): void => {
     }
     case 'edge.delete': {
       const e = st.edges[op.id];
-      if (e && (!e.deleted || compareStamp(e.deleted, op.stamp) < 0)) {
+      if (e && (!e.deleted || compareStamp(e.deleted, op.stamp) < 0) && !(e.revived && compareStamp(op.stamp, e.revived) < 0)) {
         e.deleted = op.stamp;
         delete e.fields;
       }
@@ -80,7 +98,8 @@ export type View = {
   edges: Record<string, { from: string; to: string; fields: Record<string, unknown> }>;
 };
 
-const values = (f: Record<string, { v: unknown }> | undefined) => Object.fromEntries(Object.entries(f ?? {}).map(([k, x]) => [k, x.v]));
+// null is the server's "unset" value (revert drops fields that did not exist yet).
+const values = (f: Record<string, { v: unknown }> | undefined) => Object.fromEntries(Object.entries(f ?? {}).filter(([, x]) => x.v !== null).map(([k, x]) => [k, x.v]));
 
 export const viewOf = (st: State): View => {
   const v: View = { cards: {}, edges: {} };

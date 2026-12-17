@@ -41,6 +41,7 @@ type Validator struct {
 	edges   map[string]bool // created in batch
 	gone    map[string]bool // cards deleted in batch
 	clients map[string]uint64
+	server  bool // server-made ops: restore allowed, null (= unset) field values allowed
 }
 
 // NewValidator starts a batch on top of st.
@@ -57,6 +58,15 @@ func (v *Validator) cardExists(id string, cards, gone map[string]bool) (exists, 
 		return false, false
 	}
 	return true, c.Deleted == nil && !gone[id] && !v.gone[id]
+}
+
+// NewServerValidator is NewValidator for ops the server makes itself (revert,
+// merge): it additionally accepts card.restore / edge.restore and the value
+// null, which unsets a field. Use it with Check(ServerClient, 0, ops).
+func NewServerValidator(st *State, lim Limits) *Validator {
+	v := NewValidator(st, lim)
+	v.server = true
+	return v
 }
 
 // Check validates a whole transaction. On success its effects are remembered
@@ -126,6 +136,37 @@ func (v *Validator) checkOp(client string, op *Op, cards, edges, gone map[string
 		}
 		op.Fields = f
 		cards[op.ID] = true
+	case OpCardRestore:
+		if !v.server {
+			return errors.New("unknown op type")
+		}
+		if ex, alive := v.cardExists(op.ID, cards, gone); !ex || alive {
+			return errors.New("card is not deleted")
+		}
+		f, err := v.checkFields(op.Fields, cardFields)
+		if err != nil {
+			return err
+		}
+		op.Fields = f
+		cards[op.ID] = true
+	case OpEdgeRestore:
+		if !v.server {
+			return errors.New("unknown op type")
+		}
+		if e := v.st.Edges[op.ID]; e == nil || e.Deleted == nil || edges[op.ID] {
+			return errors.New("edge is not deleted")
+		}
+		for _, end := range []string{v.st.Edges[op.ID].From, v.st.Edges[op.ID].To} {
+			if _, alive := v.cardExists(end, cards, gone); !alive {
+				return errors.New("edge end is missing or deleted")
+			}
+		}
+		f, err := v.checkFields(op.Fields, edgeFields)
+		if err != nil {
+			return err
+		}
+		op.Fields = f
+		edges[op.ID] = true
 	case OpCardSet:
 		if ex, _ := v.cardExists(op.ID, cards, gone); !ex {
 			return errors.New("unknown card")
@@ -197,6 +238,9 @@ func (v *Validator) checkFields(fields map[string]json.RawMessage, allowed map[s
 			return nil, fmt.Errorf("field %q: invalid json", name)
 		}
 		out[name] = json.RawMessage(buf.Bytes())
+		if v.server && buf.String() == "null" {
+			continue // unset (server only)
+		}
 		if err := checkFieldType(name, buf.Bytes()); err != nil {
 			return nil, fmt.Errorf("field %q: %w", name, err)
 		}
