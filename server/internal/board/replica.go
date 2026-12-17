@@ -106,3 +106,10 @@ func (b *Board) reset(r *replReq) {
 		b.drop(c)
 	}
 }
+
+// Clients returns how many clients are joined right now (for tests and metrics).
+func (b *Board) Clients() int {
+	n := 0
+	b.Inspect(func(*doc.State) { n = len(b.clients) })
+	return n
+}
