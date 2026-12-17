@@ -44,6 +44,9 @@ func (h *Hub) Get(id string) (*Board, error) {
 // Dir is the root directory of all boards.
 func (h *Hub) Dir() string { return h.cfg.Dir }
 
+// ValidID reports whether s is usable as a board or branch id.
+func ValidID(s string) bool { return idRe.MatchString(s) }
+
 // ErrNoBranch is returned for a branch that was never created.
 var ErrNoBranch = errors.New("no such branch")
 

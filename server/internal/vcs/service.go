@@ -49,8 +49,9 @@ type Service struct {
 	NoSync bool
 	Now    func() time.Time
 
-	mu    sync.Mutex
-	repos map[string]*Repo
+	mu       sync.Mutex
+	branchMu sync.Mutex // one branch creation at a time
+	repos    map[string]*Repo
 }
 
 // NewService makes a service over hub.
