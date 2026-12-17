@@ -26,6 +26,10 @@ type Config struct {
 	MaxSkew       time.Duration // refuse stamps this far ahead of the server clock (default 5m)
 	NoSync        bool          // skip fsync (tests only)
 	Caps          []string      // optional features announced in the sync message (e.g. "vc")
+	ReadOnly      bool          // read replica: transactions are refused, commits arrive through Replicate
+	Leader        string        // replica only: where writes go (gRPC address), sent with every refusal
+	LeaderWS      string        // replica only: optional WebSocket URL of the leader
+	OnOpen        func(id string, b *Board) // hub only: called when a main board is opened; must not block or call the hub
 	Now           func() time.Time
 	Log           *slog.Logger
 }
@@ -56,6 +60,12 @@ type Client struct {
 	Name string
 	Send chan []byte
 	open bool // owned by the actor
+
+	// Hidden clients (the gRPC door, replicas) receive commits but are not
+	// listed in presence and get no cursors. SkipSync clients get no sync
+	// message on join: they only write and read their own outcomes.
+	Hidden   bool
+	SkipSync bool
 }
 
 // NewClient makes a client with a send buffer.
@@ -73,6 +83,8 @@ const (
 	evInspect
 	evExec
 	evReply
+	evRepl
+	evReset
 )
 
 type event struct {
@@ -86,6 +98,7 @@ type event struct {
 	exec   *execReq
 	raw    []byte
 	done   chan struct{}
+	repl   *replReq
 }
 
 // Board is the handle to a running actor.
@@ -254,6 +267,17 @@ func (b *Board) process(batch []event) {
 			}
 			b.execServer(ev.exec)
 			close(ev.done)
+		case evRepl, evReset:
+			if len(txns) > 0 {
+				b.commitBatch(txns)
+				txns = nil
+			}
+			if ev.kind == evRepl {
+				b.replicate(ev.repl)
+			} else {
+				b.reset(ev.repl)
+			}
+			close(ev.done)
 		case evTxn:
 			txns = append(txns, ev)
 		}
@@ -330,9 +354,20 @@ func (b *Board) broadcast(msg []byte, except *Client) {
 func (b *Board) presence() {
 	peers := make([]peer, 0, len(b.clients))
 	for _, c := range b.clients {
-		peers = append(peers, peer{c.ID, c.Name})
+		if !c.Hidden {
+			peers = append(peers, peer{c.ID, c.Name})
+		}
 	}
-	b.broadcast(mustJSON(map[string]any{"t": "presence", "peers": peers}), nil)
+	b.broadcastVisible(mustJSON(map[string]any{"t": "presence", "peers": peers}), nil)
+}
+
+// broadcastVisible is broadcast for presence and cursors: hidden clients are skipped.
+func (b *Board) broadcastVisible(msg []byte, except *Client) {
+	for _, c := range append([]*Client(nil), b.clients...) {
+		if c != except && !c.Hidden {
+			b.push(c, msg)
+		}
+	}
 }
 
 // ---- events ----
@@ -341,6 +376,9 @@ func (b *Board) join(c *Client, since int64) {
 	c.open = true
 	b.clients = append(b.clients, c)
 	head := b.st.Seq
+	if c.SkipSync {
+		return
+	}
 	first := head + 1 // first seq still available as a delta
 	if len(b.history) > 0 {
 		first = b.history[0].Seq
@@ -350,11 +388,13 @@ func (b *Board) join(c *Client, since int64) {
 		if len(b.history) > 0 {
 			tail = b.history[uint64(since)+1-first:]
 		}
-		b.push(c, mustJSON(syncMsg{T: "sync", V: ProtocolVersion, Mode: "delta", Seq: head, You: c.ID, Commits: tail, Caps: b.cfg.Caps}))
+		b.push(c, mustJSON(syncMsg{T: "sync", V: ProtocolVersion, Mode: "delta", Seq: head, You: c.ID, Commits: tail, Caps: b.caps()}))
 	} else {
-		b.push(c, mustJSON(syncMsg{T: "sync", V: ProtocolVersion, Mode: "snapshot", Seq: head, You: c.ID, State: b.st, Caps: b.cfg.Caps}))
+		b.push(c, mustJSON(syncMsg{T: "sync", V: ProtocolVersion, Mode: "snapshot", Seq: head, You: c.ID, State: b.st, Caps: b.caps()}))
 	}
-	b.presence()
+	if !c.Hidden {
+		b.presence()
+	}
 }
 
 func (b *Board) leave(c *Client) {
@@ -362,20 +402,33 @@ func (b *Board) leave(c *Client) {
 		return
 	}
 	b.drop(c)
+	if c.Hidden {
+		return
+	}
 	b.presence()
-	b.broadcast(mustJSON(map[string]any{"t": "cursor", "id": c.ID, "x": nil, "y": nil}), nil)
+	b.broadcastVisible(mustJSON(map[string]any{"t": "cursor", "id": c.ID, "x": nil, "y": nil}), nil)
 }
 
 func (b *Board) cursor(c *Client, x, y *float64) {
-	if !c.open {
+	if !c.open || c.Hidden {
 		return
 	}
-	b.broadcast(mustJSON(map[string]any{"t": "cursor", "id": c.ID, "x": x, "y": y}), c)
+	b.broadcastVisible(mustJSON(map[string]any{"t": "cursor", "id": c.ID, "x": x, "y": y}), c)
 }
 
 var errStorage = errors.New("storage error")
 
+// ErrReadOnly is the refusal a read replica gives to every write.
+var ErrReadOnly = errors.New("read-only replica: send writes to the leader")
+var errReadOnly = ErrReadOnly
+
 func (b *Board) commitBatch(txns []event) {
+	if b.cfg.ReadOnly {
+		for _, ev := range txns {
+			b.reject(ev, errReadOnly)
+		}
+		return
+	}
 	now := b.cfg.Now()
 	lim := doc.DefaultLimits
 	lim.MaxWall = now.Add(b.cfg.MaxSkew).UnixMilli()
@@ -443,6 +496,10 @@ func (b *Board) afterCommits(n int) {
 var serverLimits = doc.Limits{MaxOps: 1 << 20, MaxFieldBytes: doc.DefaultLimits.MaxFieldBytes}
 
 func (b *Board) execServer(r *execReq) {
+	if b.cfg.ReadOnly {
+		r.err = errReadOnly
+		return
+	}
 	now := b.cfg.Now()
 	ops, err := r.fn(b.st, doc.NextServerStamp(b.st, now.UnixMilli()))
 	if err != nil {
@@ -474,7 +531,23 @@ func (b *Board) execServer(r *execReq) {
 }
 
 func (b *Board) reject(ev event, err error) {
-	b.push(ev.c, mustJSON(map[string]any{"t": "reject", "cs": ev.cs, "reason": err.Error()}))
+	m := map[string]any{"t": "reject", "cs": ev.cs, "reason": err.Error()}
+	if errors.Is(err, errReadOnly) {
+		m["readonly"] = true
+		m["leader"] = b.cfg.Leader
+		if b.cfg.LeaderWS != "" {
+			m["leaderWs"] = b.cfg.LeaderWS
+		}
+	}
+	b.push(ev.c, mustJSON(m))
+}
+
+// caps are the optional features announced in the sync message.
+func (b *Board) caps() []string {
+	if !b.cfg.ReadOnly {
+		return b.cfg.Caps
+	}
+	return append(append([]string(nil), b.cfg.Caps...), "readonly")
 }
 
 func (b *Board) snapshot() {

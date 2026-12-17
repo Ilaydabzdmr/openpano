@@ -55,11 +55,7 @@ func (h *Handler) runVC(boardID, branch, author string, m inbound) vcReply {
 		if ref == "" {
 			ref = branch
 		}
-		limit := a.Limit
-		if limit <= 0 || limit > 200 {
-			limit = 50
-		}
-		data, err = h.Svc.Log(boardID, ref, limit)
+		data, err = h.Svc.Log(boardID, ref, vcs.ClampLimit(a.Limit))
 	case "diff":
 		data, err = h.Svc.Diff(boardID, branch, a.From, a.To)
 	case "revert":

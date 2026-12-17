@@ -38,7 +38,22 @@ func (h *Hub) Get(id string) (*Board, error) {
 		return nil, err
 	}
 	h.boards[id] = b
+	if h.cfg.OnOpen != nil {
+		h.cfg.OnOpen(id, b)
+	}
 	return b, nil
+}
+
+// Existing lists the boards that have a directory under the hub root.
+func (h *Hub) Existing() []string {
+	ents, _ := os.ReadDir(h.cfg.Dir)
+	var ids []string
+	for _, e := range ents {
+		if e.IsDir() && idRe.MatchString(e.Name()) {
+			ids = append(ids, e.Name())
+		}
+	}
+	return ids
 }
 
 // Dir is the root directory of all boards.

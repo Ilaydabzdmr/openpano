@@ -150,6 +150,14 @@ func (s *Service) Commit(boardID, branch, author, message, expect string) (*LogE
 	return &LogEntry{h, c}, err
 }
 
+// ClampLimit is the log page size every door uses: 50 unless 1..200 is asked.
+func ClampLimit(n int) int {
+	if n <= 0 || n > 200 {
+		return 50
+	}
+	return n
+}
+
 // Log lists the history of a branch (or of a commit hash), newest first.
 func (s *Service) Log(boardID, ref string, limit int) ([]LogEntry, error) {
 	if ref == "" {
