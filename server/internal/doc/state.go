@@ -143,7 +143,7 @@ func (s *State) ApplyCommit(c Commit) {
 		s.Apply(op)
 	}
 	s.Seq = c.Seq
-	if c.Client != "" {
+	if c.Client != "" && c.CS != 0 { // server-made commits (cs 0) leave no client mark
 		s.Clients[c.Client] = Mark{CS: c.CS, Seq: c.Seq, At: c.At}
 	}
 }

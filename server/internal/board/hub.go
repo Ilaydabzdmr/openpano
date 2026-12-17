@@ -2,6 +2,7 @@ package board
 
 import (
 	"errors"
+	"os"
 	"path/filepath"
 	"regexp"
 	"sync"
@@ -37,6 +38,51 @@ func (h *Hub) Get(id string) (*Board, error) {
 		return nil, err
 	}
 	h.boards[id] = b
+	return b, nil
+}
+
+// Dir is the root directory of all boards.
+func (h *Hub) Dir() string { return h.cfg.Dir }
+
+// ErrNoBranch is returned for a branch that was never created.
+var ErrNoBranch = errors.New("no such branch")
+
+// BranchDir is where the live board of a branch keeps its WAL and snapshot.
+// The main branch is the board itself.
+func BranchDir(root, board, branch string) string {
+	if branch == "" || branch == "main" {
+		return filepath.Join(root, board)
+	}
+	return filepath.Join(root, board, "branches", branch)
+}
+
+// GetBranch returns the live board of a branch ("" or "main" is the board
+// itself). A branch other than main must have been created first; opening one
+// that does not exist is an error, never a silent new board.
+func (h *Hub) GetBranch(id, branch string) (*Board, error) {
+	if branch == "" || branch == "main" {
+		return h.Get(id)
+	}
+	if !idRe.MatchString(id) || !idRe.MatchString(branch) {
+		return nil, errors.New("bad board or branch id")
+	}
+	key := id + "/" + branch
+	h.mu.Lock()
+	defer h.mu.Unlock()
+	if b := h.boards[key]; b != nil {
+		return b, nil
+	}
+	dir := BranchDir(h.cfg.Dir, id, branch)
+	if _, err := os.Stat(dir); err != nil {
+		return nil, ErrNoBranch
+	}
+	cfg := h.cfg
+	cfg.Dir = dir
+	b, err := Open(cfg)
+	if err != nil {
+		return nil, err
+	}
+	h.boards[key] = b
 	return b, nil
 }
 

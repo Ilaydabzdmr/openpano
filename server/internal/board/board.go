@@ -70,6 +70,8 @@ const (
 	evTxn
 	evCursor
 	evInspect
+	evExec
+	evReply
 )
 
 type event struct {
@@ -80,6 +82,8 @@ type event struct {
 	ops    []doc.Op
 	x, y   *float64
 	inspec func(*doc.State)
+	exec   *execReq
+	raw    []byte
 	done   chan struct{}
 }
 
@@ -162,6 +166,43 @@ func (b *Board) Inspect(fn func(*doc.State)) {
 	}
 }
 
+// ServerFunc computes the ops of a server-made transaction from the live state
+// (and a stamp that beats everything in it). It runs inside the actor.
+type ServerFunc func(st *doc.State, stamp doc.Stamp) ([]doc.Op, error)
+
+type execReq struct {
+	fn    ServerFunc
+	after func(st *doc.State) // runs inside the actor on the state after the ops, even when there were none
+	seq   uint64
+	n     int
+	err   error
+}
+
+// ExecResult is what Exec reports.
+type ExecResult struct {
+	Seq uint64 // board seq after the transaction
+	Ops int    // number of ops committed (0: the board already matched)
+}
+
+// Exec runs a server-made transaction (revert, merge) as the single writer:
+// fn sees the live state, its ops are validated with server rights, written to
+// the WAL, applied and broadcast like any commit. If fn returns an error
+// nothing happens. after, if given, sees the state right after the commit and
+// before any other transaction can touch it.
+func (b *Board) Exec(fn ServerFunc, after func(st *doc.State)) (ExecResult, error) {
+	req := &execReq{fn: fn, after: after}
+	done := make(chan struct{})
+	if !b.send(event{kind: evExec, exec: req, done: done}) {
+		return ExecResult{}, errors.New("board is closed")
+	}
+	select {
+	case <-done:
+	case <-b.done:
+		return ExecResult{}, errors.New("board is closed")
+	}
+	return ExecResult{Seq: req.seq, Ops: req.n}, req.err
+}
+
 func (b *Board) run() {
 	defer close(b.done)
 	defer func() {
@@ -202,6 +243,16 @@ func (b *Board) process(batch []event) {
 		case evInspect:
 			ev.inspec(b.st)
 			close(ev.done)
+		case evReply:
+			b.push(ev.c, ev.raw)
+		case evExec:
+			// keep arrival order: everything queued before the exec is committed first
+			if len(txns) > 0 {
+				b.commitBatch(txns)
+				txns = nil
+			}
+			b.execServer(ev.exec)
+			close(ev.done)
 		case evTxn:
 			txns = append(txns, ev)
 		}
@@ -210,6 +261,9 @@ func (b *Board) process(batch []event) {
 		b.commitBatch(txns)
 	}
 }
+
+// Reply sends msg to one client (answers to version commands). Never blocks.
+func (b *Board) Reply(c *Client, msg []byte) { b.send(event{kind: evReply, c: c, raw: msg}) }
 
 // ---- messages ----
 
@@ -368,12 +422,52 @@ func (b *Board) commitBatch(txns []event) {
 			b.reject(r.ev, r.err)
 		}
 	}
+	b.afterCommits(len(commits))
+}
+
+// afterCommits trims the in-memory history and snapshots when it is time.
+func (b *Board) afterCommits(n int) {
 	if over := len(b.history) - 2*b.cfg.HistoryMax; over > 0 {
 		b.history = append([]doc.Commit(nil), b.history[over+b.cfg.HistoryMax:]...)
 	}
-	b.sinceSnap += len(commits)
+	b.sinceSnap += n
 	if b.sinceSnap >= b.cfg.SnapshotEvery {
 		b.snapshot()
+	}
+}
+
+// serverLimits: a revert of a big board is one transaction, so the op count is
+// not capped; stamps are the server's own and need no skew check.
+var serverLimits = doc.Limits{MaxOps: 1 << 20, MaxFieldBytes: doc.DefaultLimits.MaxFieldBytes}
+
+func (b *Board) execServer(r *execReq) {
+	now := b.cfg.Now()
+	ops, err := r.fn(b.st, doc.NextServerStamp(b.st, now.UnixMilli()))
+	if err != nil {
+		r.err = err
+		return
+	}
+	if len(ops) > 0 {
+		ops, err = doc.NewServerValidator(b.st, serverLimits).Check(doc.ServerClient, 0, ops)
+		if err != nil {
+			r.err = err
+			return
+		}
+		c := doc.Commit{Seq: b.st.Seq + 1, Client: doc.ServerClient, At: now.UnixMilli(), Ops: ops}
+		if err := b.store.Append([]doc.Commit{c}); err != nil {
+			b.cfg.Log.Error("wal append failed", "err", err)
+			r.err = errStorage
+			return
+		}
+		b.st.ApplyCommit(c)
+		b.history = append(b.history, c)
+		b.broadcast(mustJSON(map[string]any{"t": "commit", "commit": c}), nil)
+		b.afterCommits(1)
+		r.n = len(ops)
+	}
+	r.seq = b.st.Seq
+	if r.after != nil {
+		r.after(b.st)
 	}
 }
 
