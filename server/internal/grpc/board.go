@@ -40,8 +40,8 @@ type Server struct {
 	pb.UnimplementedBoardServer
 	pb.UnimplementedVersionServer
 
-	Hub *board.Hub
-	Svc *vcs.Service // nil: version RPCs answer UNIMPLEMENTED
+	Hub    *board.Hub
+	Svc    *vcs.Service // nil: version RPCs answer UNIMPLEMENTED
 	Logger *slog.Logger
 
 	// SendBuffer is how many messages a subscriber may fall behind before it

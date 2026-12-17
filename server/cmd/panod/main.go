@@ -99,7 +99,7 @@ func main() {
 			go func() { gsrv.GracefulStop(); close(stopped) }()
 			select {
 			case <-stopped:
-			case <-ctx.Done():
+			case <-time.After(2 * time.Second): // open Subscribe streams never end by themselves
 				gsrv.Stop()
 			}
 		}

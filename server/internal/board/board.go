@@ -20,15 +20,15 @@ const ProtocolVersion = 1
 
 // Config tunes a board.
 type Config struct {
-	Dir           string        // storage directory of this board
-	SnapshotEvery int           // snapshot after this many commits (default 1000)
-	HistoryMax    int           // commits kept in memory for delta resync (default 5000)
-	MaxSkew       time.Duration // refuse stamps this far ahead of the server clock (default 5m)
-	NoSync        bool          // skip fsync (tests only)
-	Caps          []string      // optional features announced in the sync message (e.g. "vc")
-	ReadOnly      bool          // read replica: transactions are refused, commits arrive through Replicate
-	Leader        string        // replica only: where writes go (gRPC address), sent with every refusal
-	LeaderWS      string        // replica only: optional WebSocket URL of the leader
+	Dir           string                    // storage directory of this board
+	SnapshotEvery int                       // snapshot after this many commits (default 1000)
+	HistoryMax    int                       // commits kept in memory for delta resync (default 5000)
+	MaxSkew       time.Duration             // refuse stamps this far ahead of the server clock (default 5m)
+	NoSync        bool                      // skip fsync (tests only)
+	Caps          []string                  // optional features announced in the sync message (e.g. "vc")
+	ReadOnly      bool                      // read replica: transactions are refused, commits arrive through Replicate
+	Leader        string                    // replica only: where writes go (gRPC address), sent with every refusal
+	LeaderWS      string                    // replica only: optional WebSocket URL of the leader
 	OnOpen        func(id string, b *Board) // hub only: called when a main board is opened; must not block or call the hub
 	Now           func() time.Time
 	Log           *slog.Logger
