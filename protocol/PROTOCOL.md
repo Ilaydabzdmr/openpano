@@ -152,6 +152,28 @@ aynı biçimde gelir. `fields` içindeki `null` "bu alan yok" demektir. Bu op'la
 istemci birleştirme kuralını yanlış çalıştırır; sürüm kontrolünü açan sunucu ile istemci birlikte güncellenmelidir.
 Karar ve gerekçe: `docs/mimari.md`, bölüm 7.
 
+## gRPC kapısı (M3)
+
+Şema: [`pano.proto`](pano.proto) (paket `pano.v1`). WebSocket ile aynı op, damga ve commit modeli; aynı doğrulama.
+`Op.fields` içindeki değerler JSON baytlarıdır (WebSocket'teki ham JSON ile aynı). Kimlik doğrulama yoktur.
+
+**`Board.Subscribe(SubscribeRequest{board, branch, since, full}) returns (stream Update)`**
+`Update`, `Snapshot`, `Commit` ya da `Synced{seq}` taşır. `since` tarihçe içindeyse yalnız `seq > since` commit'leri gelir;
+dışındaysa (ya da `full`) önce `Snapshot`. Yakalama bitince bir kez `Synced`, sonra canlı commit'ler. `branch` boşsa `main`.
+Tamponu dolan abone `UNAVAILABLE` ile kesilir; istemci son `seq` ile yeniden abone olur. Geçersiz pano ya da dal kimliği
+`INVALID_ARGUMENT`, olmayan dal `NOT_FOUND`.
+
+**`Board.Submit(stream Txn) returns (stream Result)`**
+İlk `Txn` `board`, `branch`, `client` taşır (sonrakilerde boş). Her `Txn{cs, ops}` için `Result{cs}` döner: `Ack{seq, dup}`
+ya da `Reject{reason, leader}`. `cs` sıfır olamaz; aynı `cs` tekrarında `dup`. Salt okunur kopya her yazıyı
+`Reject{reason, leader}` ile reddeder. İstemci akışı kapatınca bekleyen cevaplar gelir, sonra akış biter.
+
+**`Version`** servisi WebSocket'teki `vc.*` komutlarının karşılığıdır: `Commit`, `Log`, `Diff`, `Revert`,
+`CreateBranch`, `ListBranches`, `Merge`. Hata kodları: `bad_request` INVALID_ARGUMENT, `not_found` NOT_FOUND,
+`ref_moved` ve `conflict` FAILED_PRECONDITION. Sürüm kontrolü kapalı ya da kopya ise UNIMPLEMENTED.
+
+Kod üretimi: `cd server && make proto` (protoc ile `protoc-gen-go`, `protoc-gen-go-grpc` gerekir). Üretilen kod repoda.
+
 ## İstemci kuralları (özet)
 
 1. Yerel yazıyı hemen görünüme uygula, `cs` ver, `pending` listesine koy, gönder.

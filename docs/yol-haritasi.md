@@ -30,16 +30,17 @@ Kalanlar:
 - Tombstone GC ile commit geçmişinin etkileşimi; "tam saklamak yerine delta" ne zaman gerekir.
 - CAS yalnız süreç içi: aynı veri dizinini iki süreç açamaz.
 
-## M3 gRPC
+## M3 gRPC (bitti)
 
-Tarayıcıda çift yönlü gRPC akışı yok; bu yüzden WebSocket kalır. gRPC **sunucu-sunucu ve CLI** için:
+Tarayıcıda çift yönlü gRPC akışı yok; bu yüzden WebSocket kalır. gRPC sunucu-sunucu ve CLI için.
 
-- `protocol/` altına `.proto` (aynı op ve commit şeması); `Board.Subscribe(since) returns (stream Commit)` ve
-  `Board.Submit(stream Txn) returns (stream Result)` çift yönlü akış.
-- CLI: `pano watch <pano>`, `pano apply <op.json>`, `pano export/import`.
-- Sunucu-sunucu: bir panonun başka bir süreçteki kopyasını (read replica) `Subscribe` ile beslemek; sonrasında pano
-  başına tek yazıcı kuralını bozmadan okuma ölçeklemek.
-- Aynı doğrulama ve actor kullanılır; gRPC yalnız yeni bir kapıdır (`internal/ws` ile yan yana bir `internal/grpc`).
+- Bitti: `protocol/pano.proto`; `Board.Subscribe` (snapshot, commit ve `Synced` akışı, `since` ile devam),
+  `Board.Submit` (çift yönlü), `Version` servisi (Commit, Log, Diff, Revert, CreateBranch, ListBranches, Merge).
+  Aynı doğrulama ve aynı actor; yavaş abone kesilir.
+- Bitti: `pano watch/apply/export/import/log/commit/revert`, `--json`.
+- Bitti: salt okunur kopya (`-replica-of`), lider düşüp dönünce kaldığı yerden devam, art arda (cascade) kopya.
+- Kalan: gRPC kimlik doğrulaması ve TLS; kopya yalnız ana dalı izler (dal ve sürüm komutları lidere gider);
+  kopyayı lider olarak terfi ettirme (failover) yok; `watch` dal akışı için tek dal.
 
 ## M4 zengin metin için CRDT
 

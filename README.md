@@ -19,6 +19,9 @@ varlık (presence). Yol haritası: [docs/yol-haritasi.md](docs/yol-haritasi.md).
 | Eski bir hâle dönülebilir mi? | Commit, log, alan bazlı diff, revert (tek transaction, geri alma da bir commit); silinen kart aynı id ile döner | [docs/mimari.md](docs/mimari.md#7-geri-getirme-restore-karari-m2) |
 | Pano dallanabilir mi? | Dal ayrı bir canlı pano (kendi actor ve WAL'ı); alan bazlı üç yönlü merge, çakışma listesi ya da LWW | [docs/mimari.md](docs/mimari.md#8-versiyonlama-depo-dal-merge-m2) |
 | Commit ve dallar çökmeye dayanır mı? | İçeriğe göre adreslenen nesne deposu (SHA-256), önce nesne sonra ref, atomik yazım; `kill -9` + `fsck` testi | [docs/mimari.md](docs/mimari.md#8-versiyonlama-depo-dal-merge-m2) |
+| Tarayıcı dışından yazılıp okunabilir mi? | gRPC kapısı: `Board.Subscribe` (commit akışı, `since` ile devam) ve `Board.Submit` (çift yönlü); WebSocket ile aynı doğrulama ve aynı actor | [protocol/PROTOCOL.md](protocol/PROTOCOL.md#grpc-kapisi-m3) |
+| Okuma ölçeklenir mi, tek yazıcı bozulur mu? | Salt okunur kopya (`-replica-of`): lideri `Subscribe` ile izler, yazmayı lider bilgisiyle reddeder; lider düşerse kaldığı `seq`'ten devam eder | [docs/mimari.md](docs/mimari.md#9-grpc-kapisi-ve-salt-okunur-kopya-m3) |
+| Yavaş abone sistemi yavaşlatır mı? | Hayır: tamponu dolan abone kesilir (`UNAVAILABLE`), `since` ile geri döner | [docs/mimari.md](docs/mimari.md#9-grpc-kapisi-ve-salt-okunur-kopya-m3) |
 
 Mesaj biçimi: [protocol/PROTOCOL.md](protocol/PROTOCOL.md).
 
@@ -57,6 +60,34 @@ Sunucu bayrakları: `-addr` (127.0.0.1:8787), `-data` (./data), `-static`, `-ori
 (izin verilen WebSocket origin kalıpları), `-snapshot-every` (1000 commit).
 Kimlik doğrulama yok: istemci rastgele bir id ve görünen ad gönderir.
 
+## Komut satırı (pano) ve gRPC
+
+`panod` WebSocket'in yanında gRPC dinler (`-grpc-addr`, varsayılan `127.0.0.1:8788`, boş bırakılırsa kapalı).
+Kimlik doğrulama yok; adres yerel kalmalı.
+
+```sh
+cd server && go build -o pano ./cmd/pano       # --addr ya da PANO_ADDR ile adres
+./pano watch oda                       # commit'leri canlı izle (-n 5: beş commit sonra çık, --since 40)
+./pano apply op.json                   # {"board":"oda","ops":[...]} ya da yalın op dizisi; damgasız op damga alır
+./pano export oda > oda.json           # görünen kartlar ve kenarlar
+./pano import yeni < oda.json          # birleştirir: olmayanı yaratır, olana alan yazar
+./pano commit oda -m "ilk hâl"         # sürüm kaydı
+./pano log oda                         # --json ile makine okuması için
+./pano revert oda <commit|dal>
+```
+
+Salt okunur kopya: `panod -addr :8789 -grpc-addr 127.0.0.1:8790 -data ./kopya -replica-of 127.0.0.1:8788`.
+Aynı makinede ayrı `-data` ve ayrı adresler gerekir.
+
+`.proto` değişirse üretilen Go kodu yenilenir (üretilen dosyalar repoda, derlemek için protoc gerekmez):
+
+```sh
+# bir kerelik: protoc, protoc-gen-go, protoc-gen-go-grpc PATH'te olmalı
+go install google.golang.org/protobuf/cmd/protoc-gen-go@latest
+go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@latest
+cd server && make proto
+```
+
 ## Testler
 
 ```sh
@@ -83,6 +114,9 @@ server/     Go modülü
   internal/wal     write-ahead log + snapshot
   internal/board   pano başına actor, yayın, resync
   internal/ws      WebSocket kapısı
+  internal/grpc    gRPC kapısı (Board, Version) ve pb/ (üretilen kod)
+  internal/replica salt okunur kopyanın lideri izleyen döngüsü
+  cmd/pano         komut satırı istemcisi
   e2e              gerçek ikili dosyayla kill -9 testi
 web/        Vite + React + TypeScript
   src/sync         istemci motoru (arayüzsüz) ve testleri
@@ -92,9 +126,9 @@ protocol/   mesaj şeması belgesi ve ortak test vektörleri
 docs/       mimari, kararlar, yol haritası
 ```
 
-## Sınırlar (M1)
+## Sınırlar
 
-Kimlik doğrulama, yetkilendirme ve hız sınırı yok; yalnız yerel denemeler için. Ayrıntı:
+Kimlik doğrulama, yetkilendirme ve hız sınırı yok (gRPC dahil); yalnız yerel denemeler için. Ayrıntı:
 [docs/mimari.md](docs/mimari.md#bilinen-sinirlar).
 
 ## Lisans

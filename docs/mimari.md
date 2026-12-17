@@ -1,4 +1,4 @@
-# Mimari ve kararlar (M1)
+# Mimari ve kararlar (M1 - M3)
 
 Bu belge neyin neden öyle yapıldığını anlatır. Mesaj biçimi için [protocol/PROTOCOL.md](../protocol/PROTOCOL.md).
 
@@ -216,6 +216,33 @@ bir commit olarak kaydedilir (kaynak ref ilerlemez).
 uygulanmaz; `ours`, `theirs` ya da `lww` (damgası yeni olan) seçilirse sonuç tek transaction ile uygulanır ve iki
 ebeveynli bir merge commit'i yazılır. Ortak ata: ortak atalar arasında başkasının atası olmayanlardan en yeni olan.
 
+## 9. gRPC kapısı ve salt okunur kopya (M3)
+
+**Kapı.** `internal/grpc`, `internal/ws` ile yan yana duran ikinci bir kapıdır. Doğrulama ve sıralama kopyalanmadı:
+gRPC istemcisi de bir `board.Client` olarak actor'a katılır, actor'un JSON mesajlarını (`sync`, `commit`, `ack`, `reject`)
+protobuf'a çevirir. İki kapıdan gelen yazılar aynı sıraya girer; testler WebSocket'ten yazılanı gRPC'den ve tersini görür.
+gRPC istemcileri `Hidden` işaretlidir: presence ve imleç listesinde görünmezler.
+
+**Akış.** `Subscribe` bir `Update` akışıdır (snapshot, commit ya da `Synced`). Yalın commit akışı yetmezdi: `since`
+tarihçenin dışındaysa (yeni kopya, çok eski istemci) önce snapshot gerekir. `Synced` yakalama bitince bir kez gelir.
+`Submit` çift yönlüdür: her `Txn` için bir `Result` (ack ya da reject) döner; ack'i kendi commit'imizin yankısından
+eşleriz. İstemci akışı kapatınca bekleyen cevaplar (en çok 10 sn) boşaltılır.
+
+**Geri basınç (backpressure).** Her abonenin sınırlı bir tamponu var. Dolarsa actor bu aboneyi keser, hiç beklemez;
+abone `UNAVAILABLE` alır ve `since` ile devam eder. Bir yavaş abone diğerlerini ya da yazıcıyı geciktiremez.
+Bağlam iptali ve sunucu kapanışı aboneyi temiz çıkarır (`GracefulStop`, 2 sn sonra `Stop`).
+
+**Salt okunur kopya.** `panod -replica-of lider`, her pano için bir takipçi (follower) açar: lidere `Subscribe` eder,
+snapshot gelirse `Reset` (yerel WAL'a snapshot yazar, bağlı istemcileri keser), commit gelirse `Replicate`.
+`Replicate` yalnız `seq == yerel_head+1` kabul eder; tekrar atlanır, boşluk hata verir ve akış yeniden kurulur.
+Böylece tek yazıcı kuralı bozulmaz: sıra numarasını yalnız lider verir, kopya onu aynen uygular. Kopya yazmayı
+`reject{readonly:true, leader, leaderWs}` ile reddeder ve `readonly` yeteneğini bildirir. Lider düşerse takipçi
+100 ms'den 3 sn'ye artan beklemeyle yeniden dener ve kendi `seq`'inden devam eder; kopya yeniden başlarsa da kendi
+WAL'ından başlar. Kopya da `Subscribe` sunar (art arda kopya).
+
+Kararlar: kopya yalnız ana dalı izler ve sürüm komutları (commit, merge) sunmaz; `Version` RPC'leri `Branch` yerine
+`CreateBranch` ve `ListBranches` diye ikiye ayrıldı; gRPC'de kimlik doğrulama yok (aşağıdaki sınırlar).
+
 ## Bilinen sınırlar
 
 - Kimlik doğrulama, yetki, hız sınırı yok. `-origins` yalnız tarayıcı kökenini sınırlar. Bir istemci başkasının adına yazamaz
@@ -230,4 +257,5 @@ ebeveynli bir merge commit'i yazılır. Ortak ata: ortak atalar arasında başka
 - Versiyonlama: ref CAS'ı yalnız süreç içi (bir veri dizini = bir süreç). Merge'de ortak ata, ortak atalar içinden en
   yenisidir (criss-cross tarihçede en iyi birleştirme değil). Eski istemciler `restore` işlemlerini tanımaz; sunucu ve
   istemci birlikte güncellenmeli. Tombstone GC ve delta saklama açık.
-- gRPC, CRDT, görsel kartları: [yol-haritasi.md](yol-haritasi.md).
+- gRPC kapısında kimlik doğrulama ve TLS yok; adres yerel kalmalı. Kopya failover yapmaz, yalnız ana dalı izler.
+- CRDT, görsel kartları: [yol-haritasi.md](yol-haritasi.md).
