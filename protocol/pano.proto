@@ -1,0 +1,266 @@
+// pano gRPC API (M3). Same meaning as the WebSocket JSON protocol in
+// PROTOCOL.md: same ops, same validation (the gRPC door calls the same board
+// actor), same sequence numbers. Field values stay raw JSON bytes because a
+// field value is any JSON value (see PROTOCOL.md, "alanlar").
+//
+// Regenerate the Go code with `make proto` in server/ (see README).
+syntax = "proto3";
+
+package pano.v1;
+
+option go_package = "github.com/pano-playground/server/internal/grpc/pb";
+
+// ---- shared types ----
+
+// Stamp is a hybrid logical clock value: wall (ms), counter, client id.
+message Stamp {
+  int64 wall = 1;
+  uint32 counter = 2;
+  string client = 3;
+}
+
+// Op is one change. fields maps a field name to its new JSON value (bytes).
+message Op {
+  string type = 1; // card.create | card.set | card.delete | edge.create | edge.set | edge.delete
+  string id = 2;
+  Stamp stamp = 3;
+  string kind = 4; // card.create
+  string from = 5; // edge.create
+  string to = 6;   // edge.create
+  map<string, bytes> fields = 7;
+}
+
+// Commit is a transaction after the board accepted it, with its sequence number.
+message Commit {
+  uint64 seq = 1;
+  string client = 2;
+  uint64 cs = 3; // the client's own transaction counter
+  int64 at = 4;  // server wall clock, ms
+  repeated Op ops = 5;
+}
+
+// ---- board state (snapshot) ----
+
+message Field {
+  bytes value = 1; // JSON
+  Stamp stamp = 2;
+}
+
+message Card {
+  string id = 1;
+  string kind = 2;
+  Stamp created = 3;
+  map<string, Field> fields = 4;
+  Stamp deleted = 5; // unset: alive
+  Stamp revived = 6;
+}
+
+message Edge {
+  string id = 1;
+  string from = 2;
+  string to = 3;
+  Stamp created = 4;
+  map<string, Field> fields = 5;
+  Stamp deleted = 6;
+  Stamp revived = 7;
+}
+
+// Mark remembers the last transaction accepted from a client (de-duplication).
+message Mark {
+  uint64 cs = 1;
+  uint64 seq = 2;
+  int64 at = 3;
+}
+
+message Snapshot {
+  uint64 seq = 1;
+  map<string, Card> cards = 2;
+  map<string, Edge> edges = 3;
+  map<string, Mark> clients = 4;
+}
+
+// ---- Board service: live data ----
+
+service Board {
+  // Subscribe sends what the caller is missing after `since`, then every new
+  // commit. If the board no longer holds a continuous history from `since`
+  // (trimmed, or `since` is ahead of the board), it starts with a Snapshot
+  // instead. The stream ends with an error when the subscriber is too slow
+  // (UNAVAILABLE): subscribe again with the last seq seen.
+  rpc Subscribe(SubscribeRequest) returns (stream Update);
+
+  // Submit is a two-way stream of transactions and their outcomes. The first
+  // Txn must name the board and the client; later ones only need cs and ops.
+  // A result comes back for every transaction, in the order the board decided.
+  rpc Submit(stream Txn) returns (stream Result);
+}
+
+message SubscribeRequest {
+  string board = 1;
+  string branch = 2; // "" = main
+  uint64 since = 3;  // last seq the caller holds; 0 = nothing
+}
+
+message Update {
+  oneof kind {
+    Snapshot snapshot = 1; // replaces everything the caller had
+    Commit commit = 2;
+    Synced synced = 3; // sent once, when the caller has caught up with the board
+  }
+}
+
+message Synced {
+  uint64 seq = 1; // board seq at that moment
+}
+
+message Txn {
+  string board = 1;  // first message only
+  string branch = 2; // first message only; "" = main
+  string client = 3; // first message only; [A-Za-z0-9_-]{1,64}
+  uint64 cs = 4;     // > 0, increasing per client
+  repeated Op ops = 5;
+}
+
+message Result {
+  uint64 cs = 1;
+  oneof outcome {
+    Ack ack = 2;
+    Reject reject = 3;
+  }
+}
+
+message Ack {
+  uint64 seq = 1;  // seq the transaction got (0 when dup)
+  bool dup = 2;    // already accepted earlier; nothing applied again
+}
+
+message Reject {
+  string reason = 1;
+  string leader = 2; // set by a read replica: gRPC address of the board that accepts writes
+}
+
+// ---- Version service: history (unary) ----
+
+service Version {
+  rpc Commit(CommitRequest) returns (LogEntry);
+  rpc Log(LogRequest) returns (LogReply);
+  rpc Diff(DiffRequest) returns (DiffReply);
+  rpc Revert(RevertRequest) returns (RevertReply);
+  rpc CreateBranch(CreateBranchRequest) returns (BranchInfo);
+  rpc ListBranches(ListBranchesRequest) returns (ListBranchesReply);
+  rpc Merge(MergeRequest) returns (MergeReply);
+}
+
+message LogEntry {
+  string hash = 1;
+  string tree = 2;
+  repeated string parents = 3;
+  string author = 4;
+  string message = 5;
+  int64 time = 6; // ms
+  uint64 seq = 7;
+}
+
+message CommitRequest {
+  string board = 1;
+  string branch = 2;
+  string author = 3;
+  string message = 4;
+  string expect = 5; // optional: head the caller expects (compare and set)
+}
+
+message LogRequest {
+  string board = 1;
+  string ref = 2; // branch or commit hash; "" = main
+  int32 limit = 3; // <= 0 or > 200: 50
+}
+
+message LogReply {
+  repeated LogEntry entries = 1;
+}
+
+message FieldChange {
+  string name = 1;
+  bytes old = 2; // unset: field did not exist
+  bytes new = 3; // unset: field is gone
+}
+
+message Change {
+  string kind = 1; // card | edge
+  string id = 2;
+  string type = 3; // added | removed | changed
+  repeated FieldChange fields = 4;
+}
+
+message DiffRequest {
+  string board = 1;
+  string branch = 2; // used when `to` is empty
+  string from = 3;
+  string to = 4;
+}
+
+message DiffReply {
+  repeated Change changes = 1;
+}
+
+message RevertRequest {
+  string board = 1;
+  string branch = 2;
+  string to = 3; // commit hash or branch
+  string author = 4;
+  string message = 5;
+}
+
+message RevertReply {
+  LogEntry commit = 1;
+  int32 ops = 2;
+  uint64 seq = 3;
+}
+
+message CreateBranchRequest {
+  string board = 1;
+  string name = 2;
+  string from = 3;
+  string author = 4;
+}
+
+message BranchInfo {
+  string name = 1;
+  string head = 2;
+}
+
+message ListBranchesRequest {
+  string board = 1;
+}
+
+message ListBranchesReply {
+  repeated BranchInfo branches = 1;
+}
+
+message MergeRequest {
+  string board = 1;
+  string into = 2; // "" = main
+  string from = 3;
+  string strategy = 4; // "" (report conflicts, apply nothing) | ours | theirs | lww
+  string author = 5;
+  string message = 6;
+}
+
+message Conflict {
+  string kind = 1;
+  string id = 2;
+  string field = 3;
+  bytes base = 4;
+  bytes ours = 5;
+  bytes theirs = 6;
+  string resolved = 7;
+}
+
+message MergeReply {
+  bool merged = 1;
+  bool up_to_date = 2;
+  repeated Conflict conflicts = 3;
+  LogEntry commit = 4;
+  int32 ops = 5;
+  string base = 6;
+}
