@@ -11,6 +11,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"syscall"
 	"testing"
 	"time"
@@ -37,7 +38,7 @@ type server struct {
 func start(t *testing.T, bin, data string, snapEvery int) *server {
 	t.Helper()
 	addr := freeAddr(t)
-	cmd := exec.Command(bin, "-addr", addr, "-data", data, "-snapshot-every", fmt.Sprint(snapEvery))
+	cmd := exec.Command(bin, "-addr", addr, "-data", data, "-grpc-addr", "", "-open-registration", "-snapshot-every", fmt.Sprint(snapEvery))
 	cmd.Stderr = os.Stderr
 	if err := cmd.Start(); err != nil {
 		t.Fatal(err)
@@ -68,7 +69,7 @@ func connect(t *testing.T, addr, client string) *conn {
 	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 	t.Cleanup(cancel)
-	c, _, err := websocket.Dial(ctx, "ws://"+addr+"/ws?board=crash", nil)
+	c, _, err := websocket.Dial(ctx, "ws://"+addr+"/ws?board=crash", &websocket.DialOptions{HTTPHeader: http.Header{"Cookie": {signIn(t, addr)}}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -78,6 +79,27 @@ func connect(t *testing.T, addr, client string) *conn {
 		t.Fatal(err)
 	}
 	return &conn{c, ctx}
+}
+
+// signIn gives the cookie of the test account: the first run creates it (and it becomes the
+// administrator, so the board's door is open to it), later runs sign in again after a restart.
+func signIn(t *testing.T, addr string) string {
+	t.Helper()
+	body := `{"username":"tester","password":"tester-pass-1"}`
+	for _, path := range []string{"/api/auth/register", "/api/auth/login"} {
+		r, err := http.Post("http://"+addr+path, "application/json", strings.NewReader(body))
+		if err != nil {
+			t.Fatal(err)
+		}
+		r.Body.Close()
+		if r.StatusCode == http.StatusOK || r.StatusCode == http.StatusCreated {
+			for _, c := range r.Cookies() {
+				return c.Name + "=" + c.Value
+			}
+		}
+	}
+	t.Fatal("could not sign in")
+	return ""
 }
 
 type frame struct {
