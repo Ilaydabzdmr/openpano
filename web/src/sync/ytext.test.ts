@@ -66,6 +66,65 @@ describe('rich text (Yjs) through the server', () => {
   });
 });
 
+describe('card.yreset (revert and merge)', () => {
+  const stamp = { w: 1_800_000_000_100, c: 0, n: '$server' };
+  const b64 = (u: Uint8Array) => btoa(String.fromCharCode(...u));
+
+  it('replaces the doc, keeps working afterwards, and tells the editor', async () => {
+    const Y = await import('yjs');
+    const server = new FakeServer();
+    server.caps = ['ytext'];
+    const a = make(server, 'A');
+    const b = make(server, 'B');
+    settle(server);
+    const id = a.createCard('note', {});
+    settle(server);
+    a.yDoc(id).getText('t').insert(0, 'old');
+    settle(server);
+    // the version we go back to: a different history with the text "kept"
+    const v = new Y.Doc();
+    v.getText('t').insert(0, 'kept');
+    const list = [b64(Y.encodeStateAsUpdate(v))];
+    expect(b.yDoc(id).getText('t').toString()).toBe('old');
+    let resets = 0;
+    a.onYReset(id, () => resets++);
+    server.serverCommit([{ type: 'card.yreset', id, stamp, fields: { text: list } }]);
+    settle(server);
+    expect(resets).toBe(1);
+    expect(a.yDoc(id).getText('t').toString()).toBe('kept');
+    expect(b.yDoc(id).getText('t').toString()).toBe('kept');
+    // typing after the reset reaches the other tab
+    a.yDoc(id).getText('t').insert(4, '!');
+    settle(server);
+    expect(b.yDoc(id).getText('t').toString()).toBe('kept!');
+    // a late joiner gets the replaced list
+    const c = make(server, 'C');
+    settle(server);
+    expect(c.yDoc(id).getText('t').toString()).toBe('kept!');
+  });
+
+  it('a reconnect with a snapshot drops text that the server no longer has', async () => {
+    const Y = await import('yjs');
+    const server = new FakeServer(2); // tiny history: the reconnect needs a snapshot
+    server.caps = ['ytext'];
+    const a = make(server, 'A');
+    settle(server);
+    const id = a.createCard('note', {});
+    settle(server);
+    a.yDoc(id).getText('t').insert(0, 'old');
+    settle(server);
+    const v = new Y.Doc();
+    v.getText('t').insert(0, 'kept');
+    server.conns[0].close();
+    server.serverCommit([{ type: 'card.yreset', id, stamp, fields: { text: [b64(Y.encodeStateAsUpdate(v))] } }]);
+    server.serverCommit([{ type: 'card.set', id, stamp, fields: { x: 1 } }]);
+    server.serverCommit([{ type: 'card.set', id, stamp, fields: { x: 2 } }]);
+    vi.advanceTimersByTime(10_000); // reconnect timer
+    settle(server);
+    expect(a.yDoc(id).getText('t').toString()).toBe('kept');
+  });
+});
+
 describe('textarea helpers', () => {
   it('applyDiff turns an edit into one delete and one insert', async () => {
     const Y = await import('yjs');

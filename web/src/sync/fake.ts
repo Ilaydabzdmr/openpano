@@ -88,6 +88,14 @@ export class FakeServer {
     for (const x of this.conns) if (x.helloDone) this.push(x, { t: 'commit', commit });
   }
 
+  /** A commit the server makes itself (revert, merge), e.g. card.yreset; no client sent it. */
+  serverCommit(ops: Op[]) {
+    const commit: Commit = { seq: this.state.seq + 1, client: '$server', cs: 0, at: 0, ops };
+    applyCommit(this.state, commit);
+    this.history.push(commit);
+    for (const x of this.conns) if (x.helloDone) this.push(x, { t: 'commit', commit });
+  }
+
   private check(st: State, op: Op): string | null {
     switch (op.type) {
       case 'card.create':

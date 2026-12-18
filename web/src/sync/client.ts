@@ -97,6 +97,7 @@ export class BoardClient {
   private lastCursor = 0;
   private cursorPending: Cursor | null | undefined;
   private ydocs = new Map<string, Y.Doc>();
+  private yResetSubs = new Map<string, Set<() => void>>();
   private vcWaiting = new Map<string, { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
   private nextRid = 1;
 
@@ -231,9 +232,9 @@ export class BoardClient {
           st.clients ??= {};
           this.confirmed = st;
           this.observeState(st);
-          for (const [id, d] of this.ydocs) for (const u of st.cards[id]?.y?.text ?? []) applyY(d, u);
           const mine = st.clients[this.clientId]?.cs ?? 0;
           this.pending = this.pending.filter((p) => p.cs > mine);
+          for (const id of [...this.ydocs.keys()]) this.syncYDoc(id);
           this.rebuildView();
         } else {
           for (const c of m.commits ?? []) this.applyConfirmed(c);
@@ -298,14 +299,67 @@ export class BoardClient {
   yDoc(id: string): Y.Doc {
     let d = this.ydocs.get(id);
     if (!d) {
-      d = new Y.Doc();
-      for (const u of this.confirmed.cards[id]?.y?.text ?? []) applyY(d, u);
-      d.on('update', (u: Uint8Array, origin: unknown) => {
-        if (origin !== REMOTE) this.submit([{ type: 'card.yupdate', id, fields: { text: toB64(u) } }]);
-      });
+      d = this.freshYDoc(id);
       this.ydocs.set(id, d);
     }
     return d;
+  }
+
+  /** Calls fn when the Yjs doc of a note is replaced (a revert or merge reset its text); ask yDoc(id) again. */
+  onYReset(id: string, fn: () => void): () => void {
+    let set = this.yResetSubs.get(id);
+    if (!set) this.yResetSubs.set(id, (set = new Set()));
+    set.add(fn);
+    return () => void set.delete(fn);
+  }
+
+  /** A fresh doc from the confirmed update list, plus our own updates the server has not confirmed yet. */
+  private freshYDoc(id: string): Y.Doc {
+    const d = new Y.Doc();
+    for (const u of this.confirmed.cards[id]?.y?.text ?? []) applyY(d, u);
+    for (const p of this.pending) {
+      for (const op of p.ops) {
+        if (op.type === 'card.yupdate' && op.id === id && typeof op.fields?.text === 'string') applyY(d, op.fields.text);
+      }
+    }
+    d.on('update', (u: Uint8Array, origin: unknown) => {
+      if (origin !== REMOTE) this.submit([{ type: 'card.yupdate', id, fields: { text: toB64(u) } }]);
+    });
+    return d;
+  }
+
+  /**
+   * A reset throws the old text away, but a Yjs doc cannot forget updates, so the
+   * doc is replaced (not edited). Pending local updates are replayed into the new one.
+   */
+  private rebuildYDoc(id: string) {
+    const old = this.ydocs.get(id);
+    if (!old) return;
+    old.destroy();
+    this.ydocs.set(id, this.freshYDoc(id));
+    for (const fn of [...(this.yResetSubs.get(id) ?? [])]) fn();
+  }
+
+  /**
+   * After a snapshot: if the open doc holds nothing the server list lacks, applying
+   * the list (idempotent) is enough; otherwise the text was reset while we were away.
+   */
+  private syncYDoc(id: string) {
+    const d = this.ydocs.get(id);
+    if (!d) return;
+    const fresh = this.freshYDoc(id);
+    const have = Y.decodeStateVector(Y.encodeStateVector(d));
+    const want = Y.decodeStateVector(Y.encodeStateVector(fresh));
+    let subset = true;
+    for (const [cl, clock] of have) if ((want.get(cl) ?? 0) < clock) subset = false;
+    if (subset) {
+      fresh.destroy();
+      for (const u of this.confirmed.cards[id]?.y?.text ?? []) applyY(d, u);
+    } else {
+      d.destroy();
+      this.ydocs.set(id, fresh);
+      for (const fn of [...(this.yResetSubs.get(id) ?? [])]) fn();
+    }
   }
 
   /** True when the server holds no rich text for this note yet (the note may still carry an old plain `text`). */
@@ -326,6 +380,8 @@ export class BoardClient {
         const d = this.ydocs.get(op.id);
         const u = op.fields?.text;
         if (d && typeof u === 'string') applyY(d, u);
+      } else if (op.type === 'card.yreset') {
+        this.rebuildYDoc(op.id);
       }
     }
     if (c.client === this.clientId) {

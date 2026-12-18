@@ -38,7 +38,11 @@ export const applyDiff = (ytext: Y.Text, next: string) => {
  */
 export const YNote = ({ id, legacy, label = "Note text", rows = 4 }: { id: string; legacy: string; label?: string; rows?: number }) => {
   const client = useClient();
-  const ydoc = useMemo(() => client.yDoc(id), [client, id]);
+  // a revert or merge can replace the doc (client.onYReset): then bind to the new one
+  const [gen, setGen] = useState(0);
+  useEffect(() => client.onYReset(id, () => setGen((g) => g + 1)), [client, id]);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  const ydoc = useMemo(() => client.yDoc(id), [client, id, gen]);
   const ytext = useMemo(() => ydoc.getText('t'), [ydoc]);
   const [value, setValue] = useState(() => ytext.toString());
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -56,6 +60,12 @@ export const YNote = ({ id, legacy, label = "Note text", rows = 4 }: { id: strin
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  useEffect(() => {
+    // a pending mirror write would still carry the text of the replaced doc
+    if (mirror.current) clearTimeout(mirror.current);
+    mirror.current = null;
+  }, [ydoc]);
 
   useEffect(() => {
     const h = (e: Y.YTextEvent, tr: Y.Transaction) => {

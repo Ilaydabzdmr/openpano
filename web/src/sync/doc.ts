@@ -45,6 +45,19 @@ export const applyOp = (st: State, op: Op): void => {
       }
       return;
     }
+    case 'card.yreset': {
+      // Revert and merge replace the whole update list of a field (server-only op).
+      const c = st.cards[op.id];
+      if (c && !c.deleted) {
+        for (const [name, l] of Object.entries(op.fields ?? {})) {
+          if (!Array.isArray(l)) continue;
+          if (l.length === 0) {
+            if (c.y) delete c.y[name];
+          } else (c.y ??= {})[name] = l.filter((u): u is string => typeof u === 'string');
+        }
+      }
+      return;
+    }
     case 'card.delete': {
       const c = st.cards[op.id];
       if (c && (!c.deleted || compareStamp(c.deleted, op.stamp) < 0) && !(c.revived && compareStamp(op.stamp, c.revived) < 0)) {

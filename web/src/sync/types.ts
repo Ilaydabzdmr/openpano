@@ -2,7 +2,7 @@
 
 export type Stamp = { w: number; c: number; n: string };
 
-export type OpType = 'card.create' | 'card.set' | 'card.delete' | 'edge.create' | 'edge.set' | 'edge.delete' | 'card.restore' | 'edge.restore' | 'card.yupdate';
+export type OpType = 'card.create' | 'card.set' | 'card.delete' | 'edge.create' | 'edge.set' | 'edge.delete' | 'card.restore' | 'edge.restore' | 'card.yupdate' | 'card.yreset';
 
 export type Op = {
   type: OpType;
