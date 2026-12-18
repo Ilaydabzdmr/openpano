@@ -57,7 +57,7 @@ var cardSpecs = map[string]map[string]bool{
 	"boardlink": fieldSet("pos", "size", "color", "board", "title"),
 	"comment":   fieldSet("pos", "size", "color", "text", "author", "resolved"),
 	// file-bearing kinds: the bytes live in the blob store, the card holds only the hash
-	"image": fieldSet("pos", "size", "color", "hash", "title", "alt"),
+	"image": fieldSet("pos", "size", "color", "hash", "title", "alt", "name"),
 	"audio": fieldSet("pos", "size", "color", "hash", "title", "name"),
 	"video": fieldSet("pos", "size", "color", "hash", "title", "name"),
 	"file":  fieldSet("pos", "size", "color", "hash", "title", "name"),

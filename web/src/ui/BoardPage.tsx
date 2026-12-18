@@ -3,7 +3,7 @@ import { ReactFlowProvider } from '@xyflow/react';
 import { BoardClient, randomId } from '../sync/client';
 import { wsUrl } from '../config';
 import { Board } from './Board';
-import { ClientContext } from './context';
+import { BoardIdContext, ClientContext } from './context';
 
 /** Owns the connection for one board and gives it to the tree below. */
 export const BoardPage = ({ board, name }: { board: string; name: string }) => {
@@ -31,9 +31,11 @@ export const BoardPage = ({ board, name }: { board: string; name: string }) => {
   if (!client) return null;
   return (
     <ClientContext.Provider value={client}>
+      <BoardIdContext.Provider value={board}>
       <ReactFlowProvider>
         <Board board={board} branch={branch} onBranch={switchBranch} />
       </ReactFlowProvider>
+      </BoardIdContext.Provider>
     </ClientContext.Provider>
   );
 };

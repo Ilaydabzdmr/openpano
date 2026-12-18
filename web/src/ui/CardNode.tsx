@@ -3,36 +3,13 @@ import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { randomId } from '../sync/client';
 import { useClient } from './context';
 import { YNote } from './YNote';
+import { TextField } from './TextField';
+import { Link, Swatch, BoardLink, Comment, Media } from './kinds';
 
 export type CardData = { kind: string; fields: Record<string, unknown> };
 type Item = { id: string; text: string; done: boolean };
 
 const SIDES = [Position.Top, Position.Right, Position.Bottom, Position.Left];
-
-/**
- * A text control that keeps what you are typing while you are focused, so a
- * remote change to the same field cannot yank the caret away. The whole field
- * is one last-writer-wins value (rich-text merging is a later milestone).
- */
-const TextField = ({ value, onChange, onBlur, multiline, label, className }: { value: string; onChange: (v: string) => void; onBlur: () => void; multiline?: boolean; label: string; className?: string }) => {
-  const [draft, setDraft] = useState<string | null>(null);
-  const shown = draft ?? value;
-  const props = {
-    value: shown,
-    'aria-label': label,
-    className: `nodrag nowheel ${className ?? ''}`,
-    onFocus: () => setDraft(value),
-    onChange: (e: { target: { value: string } }) => {
-      setDraft(e.target.value);
-      onChange(e.target.value);
-    },
-    onBlur: () => {
-      setDraft(null);
-      onBlur();
-    },
-  };
-  return multiline ? <textarea {...props} rows={4} /> : <input {...props} />;
-};
 
 const Todo = ({ id, fields }: { id: string; fields: Record<string, unknown> }) => {
   const client = useClient();
@@ -97,6 +74,11 @@ export const CardNode = memo(({ id, data, selected }: NodeProps) => {
       {kind === 'note' && !client.canYText && <TextField multiline label="Note text" value={text} onChange={(v) => client.update(id, { text: v })} onBlur={() => client.flush()} />}
       {kind === 'heading' && <TextField label="Heading text" className="heading-input" value={text} onChange={(v) => client.update(id, { text: v })} onBlur={() => client.flush()} />}
       {kind === 'todo' && <Todo id={id} fields={fields} />}
+      {kind === 'link' && <Link id={id} fields={fields} />}
+      {kind === 'swatch' && <Swatch id={id} fields={fields} />}
+      {kind === 'boardlink' && <BoardLink id={id} fields={fields} />}
+      {kind === 'comment' && <Comment id={id} fields={fields} />}
+      {(kind === 'image' || kind === 'audio' || kind === 'video' || kind === 'file') && <Media id={id} kind={kind} fields={fields} />}
     </div>
   );
 });

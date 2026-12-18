@@ -67,3 +67,21 @@ button, input, textarea { font: inherit; }
 .history .detail ul { margin: 0 0 6px; padding-left: 16px; color: #4a5260; }
 .history .field { color: #8a9199; }
 .history .branches { display: grid; gap: 6px; padding-top: 8px; border-top: 1px solid #eceef0; }
+
+.kind { padding: 4px 8px 8px; display: grid; gap: 4px; }
+.kind input, .kind textarea { width: 100%; box-sizing: border-box; border: 0; border-bottom: 1px solid #eceef0; background: transparent; padding: 4px 0; outline: none; }
+.kind .title { font-weight: 600; }
+.kind .url { color: #1a56b8; }
+.kind .open { font-size: 12px; color: #1a56b8; }
+.card.link, .card.boardlink { border-left: 4px solid #1a73e8; }
+.card.swatch .chip { height: 64px; border-radius: 6px; border: 1px solid rgb(0 0 0 / 10%); }
+.card.comment { background: #eef3fd; border-color: #c5d5f5; }
+.kind.comment .by { font-size: 11px; color: #5a6a85; }
+.kind.comment.resolved { opacity: 0.55; }
+.kind.comment label { font-size: 12px; }
+.kind.comment label input { width: auto; }
+.kind.media img, .kind.media video { width: 100%; border-radius: 4px; display: block; }
+.kind.media audio { width: 100%; }
+.kind.media a { color: #1a56b8; word-break: break-all; }
+.file-button { padding: 4px 10px; border: 1px solid #c8ccd1; background: #fff; border-radius: 6px; cursor: pointer; }
+.upload-error { color: #a1261b; font-size: 12px; }

@@ -17,3 +17,7 @@ export const colorFor = (id: string): string => {
   for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) | 0;
   return COLORS[Math.abs(h) % COLORS.length];
 };
+
+/** Id of the board being shown (files are stored per board). */
+export const BoardIdContext = createContext<string>('');
+export const useBoardId = (): string => useContext(BoardIdContext);

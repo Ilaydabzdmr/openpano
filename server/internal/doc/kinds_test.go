@@ -45,7 +45,7 @@ func TestKindFieldValidation(t *testing.T) {
 		{"comment ok", "comment", map[string]string{"text": `"hi"`, "author": `"Ayla"`, "resolved": `false`}, true},
 		{"comment resolved string", "comment", map[string]string{"resolved": `"yes"`}, false},
 		{"comment long author", "comment", map[string]string{"author": `"` + strings.Repeat("a", 65) + `"`}, false},
-		{"image ok", "image", map[string]string{"hash": `"` + goodHash + `"`, "alt": `"cat"`}, true},
+		{"image ok", "image", map[string]string{"hash": `"` + goodHash + `"`, "alt": `"cat"`, "name": `"cat.png"`}, true},
 		{"image short hash", "image", map[string]string{"hash": `"abc"`}, false},
 		{"image upper hash", "image", map[string]string{"hash": `"` + strings.ToUpper(goodHash) + `"`}, false},
 		{"image items", "image", map[string]string{"items": `[]`}, false},
