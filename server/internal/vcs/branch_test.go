@@ -4,8 +4,10 @@ import (
 	"os"
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/pano-playground/server/internal/board"
+	"github.com/pano-playground/server/internal/doc"
 )
 
 func mustBoard(t *testing.T, hub *board.Hub, id, branch string) *board.Board {
@@ -197,4 +199,97 @@ func rp(svc *Service) *Repo {
 		panic(err)
 	}
 	return r
+}
+
+// The user picks a side for each conflict; nothing is applied until every one has an answer.
+func TestMergeWithPicksResolvesFieldByField(t *testing.T) {
+	hub, svc := newHub(t)
+	main := mustBoard(t, hub, "p", "main")
+	a := join(t, main, "ann")
+	a.do(note("c1", "one"), note("c2", "two"))
+	svc.Commit("p", "main", "ann", "v1", "")
+	svc.CreateBranch("p", "dal", "", "ann")
+	b := join(t, mustBoard(t, hub, "p", "dal"), "bob")
+	b.do(setText("c1", "bob1"), setText("c2", "bob2"))
+	svc.Commit("p", "dal", "bob", "bob", "")
+	a.do(setText("c1", "ann1"), setText("c2", "ann2"))
+	svc.Commit("p", "main", "ann", "ann", "")
+
+	head, _ := rp(svc).Refs.Get("main")
+	r, err := svc.Merge("p", "main", "dal", "", "ann", "")
+	if err != nil || r.Merged || len(r.Conflicts) != 2 {
+		t.Fatalf("want two conflicts: %+v %v", r, err)
+	}
+	// only one answered: still nothing applied, the other stays open
+	r, err = svc.MergeWith("p", "main", "dal", MergeOptions{Picks: []doc.Pick{{Kind: "card", ID: "c1", Field: "text", Side: "theirs"}}})
+	if err != nil || r.Merged || doc.Unresolved(r.Conflicts) != 1 {
+		t.Fatalf("half answered: %+v %v", r, err)
+	}
+	if h, _ := rp(svc).Refs.Get("main"); h != head {
+		t.Fatal("ref moved with an open conflict")
+	}
+	if _, err := svc.MergeWith("p", "main", "dal", MergeOptions{Picks: []doc.Pick{{Kind: "card", ID: "c1", Field: "text", Side: "mine"}}}); err == nil {
+		t.Fatal("bad side accepted")
+	}
+	r, err = svc.MergeWith("p", "main", "dal", MergeOptions{Picks: []doc.Pick{
+		{Kind: "card", ID: "c1", Field: "text", Side: "theirs"},
+		{Kind: "card", ID: "c2", Field: "text", Side: "ours"},
+	}})
+	if err != nil || !r.Merged || doc.Unresolved(r.Conflicts) != 0 {
+		t.Fatalf("all answered: %+v %v", r, err)
+	}
+	if _, _, tx := visible(t, main); tx["c1"] != `"bob1"` || tx["c2"] != `"ann2"` {
+		t.Fatalf("picks not applied: %v", tx)
+	}
+	// a pick beats the strategy; the strategy decides what has no pick
+	b.do(setText("c1", "bob-again"), setText("c2", "bob-again2"))
+	svc.Commit("p", "dal", "bob", "bob 2", "")
+	a.do(setText("c1", "ann-again"), setText("c2", "ann-again2"))
+	svc.Commit("p", "main", "ann", "ann 2", "")
+	r, err = svc.MergeWith("p", "main", "dal", MergeOptions{Strategy: "ours", Picks: []doc.Pick{{Kind: "card", ID: "c1", Field: "text", Side: "theirs"}}})
+	if err != nil || !r.Merged {
+		t.Fatalf("mixed: %+v %v", r, err)
+	}
+	if _, _, tx := visible(t, main); tx["c1"] != `"bob-again"` || tx["c2"] != `"ann-again2"` {
+		t.Fatalf("mixed result: %v", tx)
+	}
+}
+
+func TestVersionEventsAnnounceCommitRevertMergeAndBranch(t *testing.T) {
+	hub, svc := newHub(t)
+	ch, cancel := hub.WatchVersions("p")
+	defer cancel()
+	other, cancel2 := hub.WatchVersions("q")
+	defer cancel2()
+	main := mustBoard(t, hub, "p", "main")
+	a := join(t, main, "ann")
+	a.do(note("c1", "one"))
+	v1, _ := svc.Commit("p", "main", "ann", "v1", "")
+	svc.CreateBranch("p", "dal", "", "ann")
+	b := join(t, mustBoard(t, hub, "p", "dal"), "bob")
+	b.do(setText("c1", "bob"))
+	svc.Commit("p", "dal", "bob", "bob", "")
+	svc.Merge("p", "main", "dal", "theirs", "ann", "")
+	svc.Revert("p", "main", string(v1.Hash), "ann", "")
+	var got []string
+	for i := 0; i < 5; i++ {
+		select {
+		case e := <-ch:
+			got = append(got, e.Kind+":"+e.Branch)
+			if e.Head == "" || e.Board != "p" {
+				t.Fatalf("event misses data: %+v", e)
+			}
+		case <-time.After(time.Second):
+			t.Fatalf("only got %v", got)
+		}
+	}
+	want := []string{"commit:main", "branch:dal", "commit:dal", "merge:main", "revert:main"}
+	if !reflect.DeepEqual(got, want) {
+		t.Fatalf("events %v, want %v", got, want)
+	}
+	select {
+	case e := <-other:
+		t.Fatalf("another board heard %v", e)
+	default:
+	}
 }

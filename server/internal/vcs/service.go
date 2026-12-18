@@ -147,7 +147,17 @@ func (s *Service) Commit(boardID, branch, author, message, expect string) (*LogE
 		return nil, err
 	}
 	c, err := repo.Store.GetCommit(h)
+	s.announce(boardID, board.EvCommit, branch, h, c, err)
 	return &LogEntry{h, c}, err
+}
+
+// announce tells the watchers of a board that a branch head moved (after the ref moved).
+func (s *Service) announce(boardID, kind, branch string, h Hash, c Commit, err error) {
+	ev := board.VersionEvent{Board: boardID, Kind: kind, Branch: branch, Head: string(h)}
+	if err == nil {
+		ev.Author, ev.Message, ev.Time = c.Author, c.Message, c.Time
+	}
+	s.Hub.PublishVersion(ev)
 }
 
 // ClampLimit is the log page size every door uses: 50 unless 1..200 is asked.
@@ -311,5 +321,6 @@ func (s *Service) Revert(boardID, branch, to, author, message string) (*RevertRe
 		return nil, fmt.Errorf("revert applied to the board, but recording it failed: %w", err)
 	}
 	c, err := repo.Store.GetCommit(h)
+	s.announce(boardID, board.EvRevert, branch, h, c, err)
 	return &RevertResult{Commit: &LogEntry{h, c}, Ops: res.Ops, Seq: res.Seq}, err
 }

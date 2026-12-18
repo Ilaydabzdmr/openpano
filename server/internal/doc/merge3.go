@@ -26,6 +26,17 @@ type Conflict struct {
 	Resolved string          `json:"resolved,omitempty"` // "ours" | "theirs" when a strategy decided
 }
 
+// Pick is the user's answer for one conflict: take "ours" or "theirs". Field is
+// empty for a delete-versus-change conflict.
+type Pick struct {
+	Kind  string `json:"kind"`
+	ID    string `json:"id"`
+	Field string `json:"field,omitempty"`
+	Side  string `json:"side"` // "ours" | "theirs"
+}
+
+type pickKey struct{ kind, id, field string }
+
 // Merge3 is a field level three-way merge. base is the common ancestor, ours
 // the board we merge into, theirs the other side. It returns the content the
 // merged board should have and the conflicts found (resolved or not).
@@ -33,6 +44,18 @@ type Conflict struct {
 // card, B edited the text" keeps both. The result is the same whichever side
 // is called ours, as long as no conflict was decided by a strategy.
 func Merge3(base, ours, theirs *State, strategy string) (*Content, []Conflict) {
+	return Merge3Picks(base, ours, theirs, strategy, nil)
+}
+
+// Merge3Picks is Merge3 where the user already decided some conflicts. A pick
+// wins over the strategy; a conflict with neither stays unresolved.
+func Merge3Picks(base, ours, theirs *State, strategy string, picks []Pick) (*Content, []Conflict) {
+	pm := map[pickKey]string{}
+	for _, p := range picks {
+		if p.Side == "ours" || p.Side == "theirs" {
+			pm[pickKey{p.Kind, p.ID, p.Field}] = p.Side
+		}
+	}
 	bc, oc, tc := base.Content(), ours.Content(), theirs.Content()
 	out := &Content{Cards: map[string]*Obj{}, Edges: map[string]*Obj{}}
 	var conflicts []Conflict
@@ -44,7 +67,7 @@ func Merge3(base, ours, theirs *State, strategy string) (*Content, []Conflict) {
 			}
 		}
 		for _, id := range sortedNames(ids) {
-			x, cs := mergeOne(kind, id, b[id], o[id], t[id], ours, theirs, strategy)
+			x, cs := mergeOne(kind, id, b[id], o[id], t[id], ours, theirs, strategy, pm)
 			conflicts = append(conflicts, cs...)
 			if x != nil {
 				into[id] = x
@@ -64,7 +87,7 @@ func sameObj(a, b *Obj) bool {
 	return a == nil || len(diffFields(a.Fields, b.Fields)) == 0
 }
 
-func mergeOne(kind, id string, b, o, t *Obj, ours, theirs *State, strategy string) (*Obj, []Conflict) {
+func mergeOne(kind, id string, b, o, t *Obj, ours, theirs *State, strategy string, picks map[pickKey]string) (*Obj, []Conflict) {
 	switch {
 	case sameObj(t, b): // theirs did not touch it
 		return o, nil
@@ -75,7 +98,10 @@ func mergeOne(kind, id string, b, o, t *Obj, ours, theirs *State, strategy strin
 	}
 	if o == nil || t == nil { // one deleted, the other changed
 		c := Conflict{Kind: kind, ID: id}
-		pick := pickSide(strategy, func() bool { return deletionBeats(kind, id, o == nil, ours, theirs) })
+		pick := picks[pickKey{kind, id, ""}]
+		if pick == "" {
+			pick = pickSide(strategy, func() bool { return deletionBeats(kind, id, o == nil, ours, theirs) })
+		}
 		if pick == "" {
 			c.Resolved = ""
 			return o, []Conflict{c} // keep ours until the caller decides
@@ -113,7 +139,10 @@ func mergeOne(kind, id string, b, o, t *Obj, ours, theirs *State, strategy strin
 			v, vok = ov, ook
 		default:
 			c := Conflict{Kind: kind, ID: id, Field: k, Base: bv, Ours: ov, Theirs: tv}
-			pick := pickSide(strategy, func() bool { return fieldStamp(kind, id, k, ours).Less(fieldStamp(kind, id, k, theirs)) })
+			pick := picks[pickKey{kind, id, k}]
+			if pick == "" {
+				pick = pickSide(strategy, func() bool { return fieldStamp(kind, id, k, ours).Less(fieldStamp(kind, id, k, theirs)) })
+			}
 			c.Resolved = pick
 			conflicts = append(conflicts, c)
 			if pick == "theirs" {

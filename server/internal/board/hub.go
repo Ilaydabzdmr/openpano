@@ -16,6 +16,7 @@ type Hub struct {
 	cfg    Config // Dir is the root; each board gets a sub directory
 	mu     sync.Mutex
 	boards map[string]*Board
+	events Watchers
 }
 
 // NewHub creates a hub storing boards under cfg.Dir.
@@ -112,4 +113,14 @@ func (h *Hub) Close() {
 		_ = b.Close()
 	}
 	h.boards = map[string]*Board{}
+}
+
+// PublishVersion tells every watcher of ev.Board that its history changed.
+// The vcs service calls it on the leader; a replica's follower calls it with
+// what the leader sent.
+func (h *Hub) PublishVersion(ev VersionEvent) { h.events.Publish(ev) }
+
+// WatchVersions subscribes to the version events of a board (see Watchers.Watch).
+func (h *Hub) WatchVersions(boardID string) (<-chan VersionEvent, func()) {
+	return h.events.Watch(boardID)
 }

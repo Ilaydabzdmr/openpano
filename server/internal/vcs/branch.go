@@ -127,6 +127,7 @@ func (s *Service) CreateBranch(boardID, name, from, author string) (*BranchInfo,
 	if err := repo.Refs.CAS(name, "", head); err != nil {
 		return nil, err
 	}
+	s.Hub.PublishVersion(board.VersionEvent{Board: boardID, Kind: board.EvBranch, Branch: name, Head: string(head), Author: cleanAuthor(author), Time: s.Now().UnixMilli()})
 	return &BranchInfo{name, head}, nil
 }
 
@@ -228,6 +229,28 @@ func (r *Repo) mergeBase(a, b Hash) (Hash, error) {
 // The result is one transaction on the live board and a commit with two
 // parents; the ref moves by CAS.
 func (s *Service) Merge(boardID, into, from, strategy, author, message string) (*MergeResult, error) {
+	return s.MergeWith(boardID, into, from, MergeOptions{Strategy: strategy, Author: author, Message: message})
+}
+
+// MergeOptions are the optional parts of a merge. Picks are the user's
+// answers to conflicts the first call reported; they win over Strategy.
+type MergeOptions struct {
+	Strategy string
+	Picks    []doc.Pick
+	Author   string
+	Message  string
+}
+
+// MergeWith is Merge with per-conflict picks: call Merge (or MergeWith with no
+// strategy) first, show the conflicts, then call MergeWith again with a pick
+// for each. Nothing is applied until every conflict has an answer.
+func (s *Service) MergeWith(boardID, into, from string, o MergeOptions) (*MergeResult, error) {
+	strategy, author, message := o.Strategy, o.Author, o.Message
+	for _, p := range o.Picks {
+		if p.Side != "ours" && p.Side != "theirs" {
+			return nil, bad("pick for %s %s: side must be ours or theirs", p.Kind, p.ID)
+		}
+	}
 	if into == "" {
 		into = MainBranch
 	}
@@ -279,7 +302,7 @@ func (s *Service) Merge(boardID, into, from, strategy, author, message string) (
 	var prep *Prepared
 	var prepErr error
 	er, err := bd.Exec(func(st *doc.State, stamp doc.Stamp) ([]doc.Op, error) {
-		merged, cs := doc.Merge3(base, st, tstate, strategy)
+		merged, cs := doc.Merge3Picks(base, st, tstate, strategy, o.Picks)
 		res.Conflicts = cs
 		if doc.Unresolved(cs) > 0 {
 			return nil, nil
@@ -308,6 +331,7 @@ func (s *Service) Merge(boardID, into, from, strategy, author, message string) (
 		return nil, err
 	}
 	c, err := repo.Store.GetCommit(h)
+	s.announce(boardID, board.EvMerge, into, h, c, err)
 	res.Merged, res.Commit = true, &LogEntry{h, c}
 	return res, err
 }
