@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"math"
+	"net/url"
 	"regexp"
 )
 
@@ -29,11 +30,41 @@ var yFields = map[string]bool{"text": true}
 // DefaultLimits are the limits used by the server. MaxWall is filled per call.
 var DefaultLimits = Limits{MaxOps: 500, MaxFieldBytes: 64 * 1024}
 
+var hexColorRe = regexp.MustCompile(`^#([0-9A-Fa-f]{3}|[0-9A-Fa-f]{6}|[0-9A-Fa-f]{8})$`)
+var hashRe = regexp.MustCompile(`^[0-9a-f]{64}$`)
+
 var idRe = regexp.MustCompile(`^[A-Za-z0-9_-]{1,64}$`)
 
-var cardKinds = map[string]bool{"note": true, "heading": true, "todo": true}
+// fieldSet builds a whitelist.
+func fieldSet(names ...string) map[string]bool {
+	m := make(map[string]bool, len(names))
+	for _, n := range names {
+		m[n] = true
+	}
+	return m
+}
 
-var cardFields = map[string]bool{"pos": true, "size": true, "text": true, "title": true, "items": true, "color": true}
+// cardSpecs is the whitelist of fields per card kind. A new kind is one line
+// here plus a type check for each new field name in checkFieldType. pos and
+// size (placement) and color (tint) are common to all kinds. note, heading and
+// todo keep the wide set they always had, so boards written earlier stay valid.
+var cardSpecs = map[string]map[string]bool{
+	"note":      fieldSet("pos", "size", "color", "text", "title", "items"),
+	"heading":   fieldSet("pos", "size", "color", "text", "title", "items"),
+	"todo":      fieldSet("pos", "size", "color", "text", "title", "items"),
+	"link":      fieldSet("pos", "size", "color", "url", "title", "description"),
+	"swatch":    fieldSet("pos", "size", "color", "value", "title"),
+	"boardlink": fieldSet("pos", "size", "color", "board", "title"),
+	"comment":   fieldSet("pos", "size", "color", "text", "author", "resolved"),
+	// file-bearing kinds: the bytes live in the blob store, the card holds only the hash
+	"image": fieldSet("pos", "size", "color", "hash", "title", "alt"),
+	"audio": fieldSet("pos", "size", "color", "hash", "title", "name"),
+	"video": fieldSet("pos", "size", "color", "hash", "title", "name"),
+	"file":  fieldSet("pos", "size", "color", "hash", "title", "name"),
+}
+
+// maxField caps the byte length of string fields that need a tighter limit than MaxFieldBytes.
+var maxField = map[string]int{"url": 2048, "name": 255, "author": 64, "alt": 1024, "value": 9}
 var edgeFields = map[string]bool{"label": true, "color": true}
 
 // ErrDuplicate is returned by Validator.Check when the transaction was
@@ -51,12 +82,28 @@ type Validator struct {
 	edges   map[string]bool // created in batch
 	gone    map[string]bool // cards deleted in batch
 	clients map[string]uint64
-	server  bool // server-made ops: restore allowed, null (= unset) field values allowed
+	server  bool              // server-made ops: restore allowed, null (= unset) field values allowed
+	kinds   map[string]string // kinds of cards created in batch
+	cur     map[string]string // kinds of cards created by the transaction being checked
 }
 
 // NewValidator starts a batch on top of st.
 func NewValidator(st *State, lim Limits) *Validator {
-	return &Validator{st: st, lim: lim, cards: map[string]bool{}, edges: map[string]bool{}, gone: map[string]bool{}, clients: map[string]uint64{}}
+	return &Validator{st: st, lim: lim, cards: map[string]bool{}, edges: map[string]bool{}, gone: map[string]bool{}, clients: map[string]uint64{}, kinds: map[string]string{}}
+}
+
+// kindOf is the kind of a card the transaction, the batch or the state knows.
+func (v *Validator) kindOf(id string) string {
+	if k, ok := v.cur[id]; ok {
+		return k
+	}
+	if k, ok := v.kinds[id]; ok {
+		return k
+	}
+	if c := v.st.Cards[id]; c != nil {
+		return c.Kind
+	}
+	return ""
 }
 
 func (v *Validator) cardExists(id string, cards, gone map[string]bool) (exists, alive bool) {
@@ -102,6 +149,7 @@ func (v *Validator) Check(client string, cs uint64, in []Op) ([]Op, error) {
 	cards := map[string]bool{}
 	edges := map[string]bool{}
 	gone := map[string]bool{}
+	v.cur = map[string]string{}
 	for i := range ops {
 		if err := v.checkOp(client, &ops[i], cards, edges, gone); err != nil {
 			return nil, fmt.Errorf("op %d (%s): %w", i, ops[i].Type, err)
@@ -115,6 +163,9 @@ func (v *Validator) Check(client string, cs uint64, in []Op) ([]Op, error) {
 	}
 	for k := range gone {
 		v.gone[k] = true
+	}
+	for k, kind := range v.cur {
+		v.kinds[k] = kind
 	}
 	if cs != 0 {
 		v.clients[client] = cs
@@ -134,18 +185,20 @@ func (v *Validator) checkOp(client string, op *Op, cards, edges, gone map[string
 	}
 	switch op.Type {
 	case OpCardCreate:
-		if !cardKinds[op.Kind] {
+		spec := cardSpecs[op.Kind]
+		if spec == nil {
 			return errors.New("unknown card kind")
 		}
 		if ex, _ := v.cardExists(op.ID, cards, gone); ex {
 			return errors.New("card id already used")
 		}
-		f, err := v.checkFields(op.Fields, cardFields)
+		f, err := v.checkFields(op.Fields, spec)
 		if err != nil {
 			return err
 		}
 		op.Fields = f
 		cards[op.ID] = true
+		v.cur[op.ID] = op.Kind
 	case OpCardRestore:
 		if !v.server {
 			return errors.New("unknown op type")
@@ -153,7 +206,7 @@ func (v *Validator) checkOp(client string, op *Op, cards, edges, gone map[string
 		if ex, alive := v.cardExists(op.ID, cards, gone); !ex || alive {
 			return errors.New("card is not deleted")
 		}
-		f, err := v.checkFields(op.Fields, cardFields)
+		f, err := v.checkFields(op.Fields, cardSpecs[v.kindOf(op.ID)])
 		if err != nil {
 			return err
 		}
@@ -184,7 +237,7 @@ func (v *Validator) checkOp(client string, op *Op, cards, edges, gone map[string
 		if len(op.Fields) == 0 {
 			return errors.New("no fields")
 		}
-		f, err := v.checkFields(op.Fields, cardFields)
+		f, err := v.checkFields(op.Fields, cardSpecs[v.kindOf(op.ID)])
 		op.Fields = f
 		return err
 	case OpCardYUpdate:
@@ -256,7 +309,7 @@ func (v *Validator) checkFields(fields map[string]json.RawMessage, allowed map[s
 		if !allowed[name] {
 			return nil, fmt.Errorf("field %q not allowed", name)
 		}
-		if len(raw) > v.lim.MaxFieldBytes {
+		if len(raw) > v.lim.MaxFieldBytes || (maxField[name] > 0 && len(raw) > 6*maxField[name]) {
 			return nil, fmt.Errorf("field %q too large", name)
 		}
 		var buf bytes.Buffer
@@ -325,10 +378,45 @@ func checkFieldType(name string, raw []byte) error {
 		if err := strictDecode(raw, &p); err != nil || !finite(p.W) || !finite(p.H) || *p.W <= 0 || *p.H <= 0 {
 			return errors.New("want {w,h} positive numbers")
 		}
-	case "text", "title", "color", "label":
+	case "text", "title", "color", "label", "description", "author", "alt", "name":
 		var s string
 		if err := json.Unmarshal(raw, &s); err != nil {
 			return errors.New("want string")
+		}
+		if n := maxField[name]; n > 0 && len(s) > n {
+			return fmt.Errorf("longer than %d bytes", n)
+		}
+	case "url":
+		var s string
+		if err := json.Unmarshal(raw, &s); err != nil {
+			return errors.New("want string")
+		}
+		if s == "" {
+			return nil // a card that has no address yet
+		}
+		u, err := url.Parse(s)
+		if err != nil || len(s) > maxField["url"] || (u.Scheme != "http" && u.Scheme != "https") || u.Host == "" {
+			return errors.New("want an http or https address")
+		}
+	case "value":
+		var s string
+		if err := json.Unmarshal(raw, &s); err != nil || !hexColorRe.MatchString(s) {
+			return errors.New("want a color like #rgb, #rrggbb or #rrggbbaa")
+		}
+	case "board":
+		var s string
+		if err := json.Unmarshal(raw, &s); err != nil || (s != "" && !idRe.MatchString(s)) {
+			return errors.New("want a board id")
+		}
+	case "hash":
+		var s string
+		if err := json.Unmarshal(raw, &s); err != nil || !hashRe.MatchString(s) {
+			return errors.New("want a 64 character lowercase hex SHA-256")
+		}
+	case "resolved":
+		var b bool
+		if err := json.Unmarshal(raw, &b); err != nil {
+			return errors.New("want true or false")
 		}
 	case "items":
 		var items []struct {
