@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { httpBase } from '../config';
 import { blobUrl } from '../sync/blobs';
-import { useBoardId, useClient } from './context';
+import { colorFor, useBoardId, useClient } from './context';
 import { TextField } from './TextField';
 
 type Fields = Record<string, unknown>;
@@ -16,14 +16,29 @@ const Text = ({ id, fields, name, label, multiline, className }: { id: string; f
 /** The address is only shown as a link when it is http(s); the server never fetches it. */
 const safeUrl = (u: string) => (/^https?:\/\/[^\s]+$/i.test(u) ? u : '');
 
+const hostOf = (u: string) => {
+  try {
+    return new URL(u).host.replace(/^www\./, '');
+  } catch {
+    return '';
+  }
+};
+
 export const Link = ({ id, fields }: { id: string; fields: Fields }) => {
   const url = str(fields.url);
   const href = safeUrl(url);
+  // The preview picture is only what the user gave: the server never opens the address.
+  const image = safeUrl(str(fields.image));
+  const site = str(fields.site) || hostOf(href);
   return (
     <div className="kind link">
-      <Text id={id} fields={fields} name="title" label="Link title" className="title" />
+      {image && <img className="link-image" data-testid="link-image" src={image} alt="" draggable={false} referrerPolicy="no-referrer" />}
+      {site && <div className="link-site" data-testid="link-site">{site}</div>}
+      <Text id={id} fields={fields} name="title" label="Link title" className="title link-title" />
       <Text id={id} fields={fields} name="url" label="Link address" className="url" />
       <Text id={id} fields={fields} name="description" label="Link description" multiline />
+      <Text id={id} fields={fields} name="image" label="Link preview image address" className="url" />
+      <Text id={id} fields={fields} name="site" label="Link site name" className="url" />
       {href && (
         <a className="nodrag open" href={href} target="_blank" rel="noopener noreferrer" data-testid="link-open">
           Open
@@ -31,6 +46,14 @@ export const Link = ({ id, fields }: { id: string; fields: Fields }) => {
       )}
     </div>
   );
+};
+
+/** Dark enough that the label on top should be white. Short forms (#abc) are widened first. */
+const isDark = (v: string) => {
+  const h = v.slice(1);
+  const full = h.length <= 4 ? [...h].map((c) => c + c).join('') : h;
+  const [r, g, b] = [0, 2, 4].map((i) => parseInt(full.slice(i, i + 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b < 140;
 };
 
 const hex = /^#([0-9a-f]{3}|[0-9a-f]{6}|[0-9a-f]{8})$/i;
@@ -42,7 +65,8 @@ export const Swatch = ({ id, fields }: { id: string; fields: Fields }) => {
   const shown = draft ?? value;
   return (
     <div className="kind swatch">
-      <div className="chip" style={{ background: value }} />
+      <div className="chip" style={{ background: value, color: isDark(value) ? '#fff' : '#1E1E1E' }} data-testid="swatch-face">{value.toUpperCase()}</div>
+      <Text id={id} fields={fields} name="title" label="Swatch name" className="title" />
       <input
         className="nodrag"
         aria-label="Swatch color"
@@ -94,13 +118,23 @@ export const BoardLink = ({ id, fields }: { id: string; fields: Fields }) => {
 export const Comment = ({ id, fields }: { id: string; fields: Fields }) => {
   const client = useClient();
   const resolved = fields.resolved === true;
+  const [menu, setMenu] = useState(false);
+  const author = str(fields.author) || 'Someone';
   return (
     <div className={`kind comment ${resolved ? 'resolved' : ''}`}>
-      <div className="by">{str(fields.author) || 'Someone'}</div>
+      <div className="comment-head">
+        <span className="badge" data-testid="comment-badge" style={{ background: colorFor(author) }}>{author.trim().slice(0, 2).toUpperCase()}</span>
+        <span className="by">{author}</span>
+        <button className="nodrag menu-button" data-testid="comment-menu" aria-label="Comment menu" aria-expanded={menu} onClick={() => setMenu(!menu)}>{'\u22ef'}</button>
+        {menu && (
+          <div className="comment-menu nodrag" role="menu">
+            <button role="menuitem" onClick={() => { client.setFields(id, { resolved: !resolved }); setMenu(false); }}>{resolved ? 'Reopen' : 'Resolve'}</button>
+            <button role="menuitem" onClick={() => client.deleteCard(id)}>Delete</button>
+          </div>
+        )}
+      </div>
       <Text id={id} fields={fields} name="text" label="Comment text" multiline />
-      <label className="nodrag">
-        <input type="checkbox" checked={resolved} onChange={() => client.setFields(id, { resolved: !resolved })} /> Resolved
-      </label>
+      {resolved && <div className="resolved-tag">Resolved</div>}
     </div>
   );
 };
@@ -117,8 +151,12 @@ export const Media = ({ id, kind, fields }: { id: string; kind: string; fields: 
       {src && kind === 'audio' && <audio className="nodrag" src={src} controls />}
       {src && kind === 'video' && <video className="nodrag" src={src} controls />}
       {src && kind === 'file' && (
-        <a className="nodrag" href={src} download={name || 'file'} data-testid="file-download">
-          {name || 'Download file'}
+        <a className="nodrag file-card" href={src} download={name || 'file'} data-testid="file-download">
+          <span className="file-icon" data-testid="file-icon">
+            <svg width="24" height="28" viewBox="0 0 24 28" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round"><path d="M4 2h11l5 5v19H4z" /><path d="M15 2v5h5" /></svg>
+            <em>{(name.includes('.') ? name.split('.').pop()! : '').slice(0, 4).toUpperCase()}</em>
+          </span>
+          <span className="file-name">{name || 'Download file'}</span>
         </a>
       )}
       <Text id={id} fields={fields} name="title" label="Caption" className="title" />
