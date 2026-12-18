@@ -1,6 +1,7 @@
 import { memo, useEffect, useState } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { CardContent, type CardData } from './CardContent';
+import { Line } from './draw';
 
 export type { CardData };
 
@@ -18,11 +19,17 @@ export const CardNode = memo(({ id, data, selected }: NodeProps) => {
 
   return (
     <div className={`card ${kind} ${selected ? 'selected' : ''} ${fresh ? 'fresh' : ''}`} data-testid={`card-${id}`} data-kind={kind}>
-      {SIDES.map((s) => (
-        <Handle key={s} id={s} type="source" position={s} className="handle" />
-      ))}
-      <div className="card-head">{kind}</div>
-      <CardContent id={id} kind={kind} fields={fields} />
+      {kind === 'line' ? (
+        <Line id={id} fields={fields} selected={!!selected} />
+      ) : (
+        <>
+          {SIDES.map((s) => (
+            <Handle key={s} id={s} type="source" position={s} className="handle" />
+          ))}
+          <div className="card-head">{kind}</div>
+          <CardContent id={id} kind={kind} fields={fields} />
+        </>
+      )}
     </div>
   );
 });

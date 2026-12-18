@@ -8,6 +8,7 @@ import { YNote } from './YNote';
 import { TextField } from './TextField';
 import { Link, Swatch, BoardLink, Comment, Media } from './kinds';
 import { Table, Document, MapCard } from './structured';
+import { Sketch, Drawing } from './draw';
 
 export type CardData = { kind: string; fields: Record<string, unknown> };
 
@@ -172,6 +173,8 @@ export const CardContent = ({ id, kind, fields }: { id: string; kind: string; fi
       {kind === 'table' && <Table id={id} fields={fields} />}
       {kind === 'document' && <Document id={id} fields={fields} />}
       {kind === 'map' && <MapCard id={id} fields={fields} />}
+      {kind === 'sketch' && <Sketch id={id} fields={fields} />}
+      {kind === 'drawing' && <Drawing id={id} fields={fields} />}
     </>
   );
 };

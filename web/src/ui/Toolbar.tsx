@@ -5,12 +5,14 @@ import { HistoryPanel } from './HistoryPanel';
 import { httpBase } from '../config';
 import { kindOfType, uploadBlob } from '../sync/blobs';
 import { newTableFields } from './structured';
+import { DrawLayer, newLineFields } from './draw';
 
 const initials = (name: string) => name.trim().slice(0, 2).toUpperCase();
 
 export const Toolbar = ({ board, branch, onBranch }: { board: string; branch: string; onBranch: (name: string) => void }) => {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [uploadError, setUploadError] = useState('');
+  const [drawing, setDrawing] = useState(false);
   const client = useClient();
   useSyncExternalStore(client.subscribeEphemeral, client.getEphVersion);
   useSyncExternalStore(client.subscribeDoc, client.getDocVersion);
@@ -34,7 +36,7 @@ export const Toolbar = ({ board, branch, onBranch }: { board: string; branch: st
     }
   };
 
-  const add = (kind: 'note' | 'heading' | 'todo' | 'link' | 'swatch' | 'boardlink' | 'comment' | 'column' | 'table' | 'document' | 'map') => {
+  const add = (kind: 'note' | 'heading' | 'todo' | 'link' | 'swatch' | 'boardlink' | 'comment' | 'column' | 'table' | 'document' | 'map' | 'line' | 'sketch') => {
     const pos = spot();
     if (kind === 'link') client.createCard('link', { pos, url: '', title: '' });
     if (kind === 'swatch') client.createCard('swatch', { pos, value: '#1a73e8' });
@@ -44,6 +46,8 @@ export const Toolbar = ({ board, branch, onBranch }: { board: string; branch: st
     if (kind === 'table') client.createCard('table', { pos, ...newTableFields() });
     if (kind === 'document') client.createCard('document', { pos, title: '', text: '' });
     if (kind === 'map') client.createCard('map', { pos, label: '' });
+    if (kind === 'line') client.createCard('line', { pos, ...newLineFields() });
+    if (kind === 'sketch') client.createCard('sketch', { pos, title: '' });
     if (kind === 'note') client.createCard('note', { pos, text: '' });
     if (kind === 'heading') client.createCard('heading', { pos, text: '' });
     if (kind === 'todo') client.createCard('todo', { pos, title: 'To-do', items: [] });
@@ -71,6 +75,9 @@ export const Toolbar = ({ board, branch, onBranch }: { board: string; branch: st
       <button data-testid="add-table" onClick={() => add('table')}>+ Table</button>
       <button data-testid="add-document" onClick={() => add('document')}>+ Document</button>
       <button data-testid="add-map" onClick={() => add('map')}>+ Map</button>
+      <button data-testid="add-line" onClick={() => add('line')}>+ Line</button>
+      <button data-testid="add-sketch" onClick={() => add('sketch')}>+ Sketch</button>
+      <button data-testid="add-draw" aria-pressed={drawing} title="Draw freely over the board; Done makes one drawing card" onClick={() => setDrawing(true)}>+ Draw</button>
       <label className="file-button" title="Image, audio, video or any file (up to 25 MB)">
         + File
         <input data-testid="upload" type="file" hidden onChange={(e) => {
@@ -97,6 +104,7 @@ export const Toolbar = ({ board, branch, onBranch }: { board: string; branch: st
         ))}
       </span>
     </div>
+    {drawing && <DrawLayer onClose={() => setDrawing(false)} />}
     {historyOpen && client.canVersion && <HistoryPanel branch={branch} onBranch={onBranch} onClose={() => setHistoryOpen(false)} />}
     </>
   );
