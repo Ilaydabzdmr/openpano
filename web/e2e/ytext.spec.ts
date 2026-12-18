@@ -5,7 +5,6 @@ const open = async (page: Page, id: string, name: string) => {
   await expect(page.getByTestId('status')).toHaveAttribute('data-status', 'online');
 };
 
-test.skip(!process.env.PANO_YTEXT, 'needs the server started with -ytext: PANO_YTEXT=1');
 test('two tabs typing in one note at the same time both survive', async ({ browser }) => {
   const id = `y${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
   const a = await (await browser.newContext()).newPage();

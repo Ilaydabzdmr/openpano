@@ -76,7 +76,7 @@ func Merge3Picks(base, ours, theirs *State, strategy string, picks []Pick) (*Con
 	}
 	mergeKind("card", bc.Cards, oc.Cards, tc.Cards, out.Cards)
 	mergeKind("edge", bc.Edges, oc.Edges, tc.Edges, out.Edges)
-	mergeY(out, oc, tc)
+	mergeY(out, oc, tc, conflicts)
 	return out, conflicts
 }
 
@@ -246,8 +246,16 @@ func SortConflicts(cs []Conflict) {
 
 // mergeY gives every merged card the union of both sides' Yjs update lists.
 // Rich text never conflicts: Yjs merges concurrent edits itself, and a list
-// is just a set of updates.
-func mergeY(out, oc, tc *Content) {
+// is just a set of updates. The exception is a field the plain mirror
+// conflicted on and someone resolved (a pick or a strategy): then that side's
+// list wins, so the text shown after the merge is the side that was chosen.
+func mergeY(out, oc, tc *Content, conflicts []Conflict) {
+	chosen := map[pickKey]string{}
+	for _, c := range conflicts {
+		if c.Kind == "card" && c.Field != "" && c.Resolved != "" && yFields[c.Field] {
+			chosen[pickKey{"card", c.ID, c.Field}] = c.Resolved
+		}
+	}
 	for id, x := range out.Cards {
 		var ay, by map[string][][]byte
 		if o := oc.Cards[id]; o != nil {
@@ -260,12 +268,21 @@ func mergeY(out, oc, tc *Content) {
 			continue
 		}
 		y := map[string][][]byte{}
+		names := map[string]bool{}
 		for k := range ay {
-			y[k] = UnionUpdates(ay[k], by[k])
+			names[k] = true
 		}
 		for k := range by {
-			if _, ok := y[k]; !ok {
-				y[k] = UnionUpdates(nil, by[k])
+			names[k] = true
+		}
+		for k := range names {
+			switch chosen[pickKey{"card", id, k}] {
+			case "ours":
+				y[k] = UnionUpdates(ay[k], nil)
+			case "theirs":
+				y[k] = UnionUpdates(by[k], nil)
+			default:
+				y[k] = UnionUpdates(ay[k], by[k])
 			}
 		}
 		cp := *x

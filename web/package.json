@@ -9,7 +9,7 @@
     "typecheck": "tsc -b",
     "test": "vitest run",
     "e2e": "playwright test",
-    "e2e:ytext": "PANO_YTEXT=1 playwright test ytext"
+    "e2e:ytext": "playwright test ytext"
   },
   "dependencies": {
     "@xyflow/react": "^13.1.0",

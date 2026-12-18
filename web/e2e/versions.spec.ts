@@ -90,4 +90,64 @@ test.describe('version history in two tabs', () => {
     await open(c, id, 'Cem', '&branch=deneme');
     await expect(notes(c)).toHaveCount(2);
   });
+
+  test('a commit in one tab shows up in the other tab\'s history panel without reloading', async ({ browser }) => {
+    const id = board();
+    const a = await (await browser.newContext()).newPage();
+    const b = await (await browser.newContext()).newPage();
+    await open(a, id, 'Ayla');
+    await open(b, id, 'Berk');
+    await a.getByTestId('add-note').click();
+    await openHistory(b);
+    await expect(b.getByTestId('log-entry')).toHaveCount(0);
+
+    await openHistory(a);
+    await a.getByTestId('commit-message').fill('canli kayit');
+    await a.getByTestId('commit-btn').click();
+    await expect(b.getByTestId('log-entry')).toHaveCount(1);
+    await expect(b.getByTestId('log-entry')).toContainText('canli kayit');
+
+    // a branch opened in A appears in B's branch list too
+    await a.getByTestId('branch-name').fill('yeni');
+    await a.getByTestId('branch-create').click();
+    await expect(b.getByTestId('branch-select').locator('option[value="yeni"]')).toHaveCount(1);
+  });
+
+  test('a merge conflict is resolved field by field in the panel', async ({ browser }) => {
+    const id = board();
+    const a = await (await browser.newContext()).newPage();
+    await open(a, id, 'Ayla');
+    await a.getByTestId('add-note').click();
+    await a.getByLabel('Note text').fill('base');
+    await openHistory(a);
+    await a.getByTestId('commit-btn').click();
+    await expect(a.getByTestId('log-entry')).toHaveCount(1);
+
+    // branch "dal" changes the text; main changes it differently
+    await a.getByTestId('branch-name').fill('dal');
+    await a.getByTestId('branch-create').click();
+    await expect(a).toHaveURL(/branch=dal/);
+    await expect(a.getByTestId('status')).toHaveAttribute('data-status', 'online');
+    await a.getByLabel('Note text').fill('from dal');
+    await openHistory(a);
+    await a.getByTestId('commit-btn').click();
+    await a.getByTestId('branch-select').selectOption('main');
+    await expect(a).not.toHaveURL(/branch=/);
+    await expect(a.getByLabel('Note text')).toHaveValue('base');
+    await a.getByLabel('Note text').fill('from main');
+    await openHistory(a);
+    await a.getByTestId('commit-btn').click();
+
+    await a.getByTestId('merge-from').selectOption('dal');
+    await a.getByTestId('merge-btn').click();
+    await expect(a.getByTestId('conflicts')).toBeVisible();
+    await expect(a.getByTestId('conflict').first()).toContainText('from main');
+    await expect(a.getByTestId('conflict').first()).toContainText('from dal');
+    await expect(a.getByTestId('apply-picks')).toBeDisabled();
+    await a.getByTestId('pick-theirs').first().check();
+    await a.getByTestId('apply-picks').click();
+    await expect(a.getByTestId('conflicts')).toHaveCount(0);
+    await expect(a.getByTestId('history-note')).toContainText('Birleştirildi');
+    await expect(a.getByLabel('Note text')).toHaveValue('from dal');
+  });
 });

@@ -116,3 +116,30 @@ func TestRevertWithoutYTextFlagStillWorksOnPlainBoards(t *testing.T) {
 		t.Fatal(err)
 	}
 }
+
+// When the plain text mirror conflicts and someone picks a side, that side's Yjs list is the result (no union).
+func TestMergePickOfTextTakesThatSidesYjsList(t *testing.T) {
+	hub, svc := newHubY(t)
+	main := mustBoard(t, hub, "p", "main")
+	a := join(t, main, "ann")
+	a.do(note("n", "base"), yup("n", "base"))
+	svc.Commit("p", "main", "ann", "v1", "")
+	svc.CreateBranch("p", "dal", "", "ann")
+	b := join(t, mustBoard(t, hub, "p", "dal"), "bob")
+	b.do(setText("n", "bob"), yup("n", "bob1"))
+	svc.Commit("p", "dal", "bob", "dal", "")
+	a.do(setText("n", "ann"), yup("n", "ann1"))
+	svc.Commit("p", "main", "ann", "ana", "")
+
+	r, err := svc.Merge("p", "main", "dal", "", "ann", "")
+	if err != nil || r.Merged || len(r.Conflicts) != 1 {
+		t.Fatalf("first: %+v %v", r, err)
+	}
+	r, err = svc.MergeWith("p", "main", "dal", MergeOptions{Author: "ann", Picks: []doc.Pick{{Kind: "card", ID: "n", Field: "text", Side: "theirs"}}})
+	if err != nil || !r.Merged {
+		t.Fatalf("picked: %+v %v", r, err)
+	}
+	if got := yList(t, main, "n"); !reflect.DeepEqual(got, []string{"base", "bob1"}) {
+		t.Fatalf("theirs list: %v", got)
+	}
+}
