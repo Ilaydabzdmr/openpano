@@ -53,6 +53,7 @@ func Merge3(base, ours, theirs *State, strategy string) (*Content, []Conflict) {
 	}
 	mergeKind("card", bc.Cards, oc.Cards, tc.Cards, out.Cards)
 	mergeKind("edge", bc.Edges, oc.Edges, tc.Edges, out.Edges)
+	mergeY(out, oc, tc)
 	return out, conflicts
 }
 
@@ -212,4 +213,34 @@ func SortConflicts(cs []Conflict) {
 		}
 		return a.Field < b.Field
 	})
+}
+
+// mergeY gives every merged card the union of both sides' Yjs update lists.
+// Rich text never conflicts: Yjs merges concurrent edits itself, and a list
+// is just a set of updates.
+func mergeY(out, oc, tc *Content) {
+	for id, x := range out.Cards {
+		var ay, by map[string][][]byte
+		if o := oc.Cards[id]; o != nil {
+			ay = o.Y
+		}
+		if t := tc.Cards[id]; t != nil {
+			by = t.Y
+		}
+		if len(ay) == 0 && len(by) == 0 {
+			continue
+		}
+		y := map[string][][]byte{}
+		for k := range ay {
+			y[k] = UnionUpdates(ay[k], by[k])
+		}
+		for k := range by {
+			if _, ok := y[k]; !ok {
+				y[k] = UnionUpdates(nil, by[k])
+			}
+		}
+		cp := *x
+		cp.Y = y
+		out.Cards[id] = &cp
+	}
 }

@@ -370,3 +370,33 @@ func TestValidatorYUpdate(t *testing.T) {
 		t.Fatal("content shows rich text")
 	}
 }
+
+func TestYResetIsServerOnlyAndReplacesTheList(t *testing.T) {
+	st := NewState()
+	st.Apply(Op{Type: OpCardCreate, ID: "n", Kind: "note", Stamp: Stamp{Wall: 1, Client: "a"}})
+	reset := func(val string) []Op {
+		return []Op{{Type: OpCardYReset, ID: "n", Stamp: Stamp{Wall: 2, Client: "a"}, Fields: map[string]json.RawMessage{"text": json.RawMessage(val)}}}
+	}
+	lim := DefaultLimits
+	lim.YText = true
+	if _, err := NewValidator(st, lim).Check("a", 1, reset(`["AQID"]`)); err == nil {
+		t.Fatal("a client sent card.yreset")
+	}
+	sv := NewServerValidator(st, lim)
+	if _, err := sv.Check("a", 1, reset(`"AQID"`)); err == nil {
+		t.Fatal("accepted a non-list")
+	}
+	ops, err := NewServerValidator(st, lim).Check("a", 1, reset(`["AQID","BAUG"]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Apply(ops[0])
+	if len(st.Cards["n"].Y["text"]) != 2 {
+		t.Fatalf("set: %v", st.Cards["n"].Y)
+	}
+	ops, _ = NewServerValidator(st, lim).Check("a", 1, reset(`[]`))
+	st.Apply(ops[0])
+	if len(st.Cards["n"].Y["text"]) != 0 {
+		t.Fatalf("cleared: %v", st.Cards["n"].Y)
+	}
+}

@@ -114,6 +114,23 @@ func (s *State) Apply(op Op) {
 				}
 			}
 		}
+	case OpCardYReset:
+		if c := s.Cards[op.ID]; c != nil && c.Deleted == nil {
+			for name, raw := range op.Fields {
+				var l [][]byte
+				if json.Unmarshal(raw, &l) != nil {
+					continue
+				}
+				if len(l) == 0 {
+					delete(c.Y, name)
+					continue
+				}
+				if c.Y == nil {
+					c.Y = map[string][][]byte{}
+				}
+				c.Y[name] = l
+			}
+		}
 	case OpCardDelete:
 		if c := s.Cards[op.ID]; c != nil && (c.Deleted == nil || c.Deleted.Less(op.Stamp)) && !(c.Revived != nil && op.Stamp.Less(*c.Revived)) {
 			st := op.Stamp

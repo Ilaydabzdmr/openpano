@@ -322,6 +322,30 @@ func (v *Validator) checkOp(client string, op *Op, cards, edges, gone map[string
 		f, err := v.checkYFields(op.ID, op.Fields)
 		op.Fields = f
 		return err
+	case OpCardYReset:
+		if !v.server {
+			return errors.New("unknown op type")
+		}
+		if ex, alive := v.cardExists(op.ID, cards, gone); !ex || !alive {
+			return errors.New("unknown card")
+		}
+		if len(op.Fields) != 1 {
+			return errors.New("want exactly one field")
+		}
+		for name, raw := range op.Fields {
+			var l [][]byte
+			if !yFields[name] || json.Unmarshal(raw, &l) != nil {
+				return fmt.Errorf("field %q: want a list of base64 updates", name)
+			}
+			n := 0
+			for _, u := range l {
+				n += len(u)
+			}
+			if len(l) > maxYUpdates || n > maxYBytes {
+				return fmt.Errorf("field %q: update history is full", name)
+			}
+		}
+		return nil
 	case OpCardDelete:
 		if ex, _ := v.cardExists(op.ID, cards, gone); !ex {
 			return errors.New("unknown card")

@@ -13,6 +13,9 @@ type Obj struct {
 	From   string                     `json:"from,omitempty"` // edges
 	To     string                     `json:"to,omitempty"`
 	Fields map[string]json.RawMessage `json:"fields"`
+	// Y is the Yjs update list per rich-text field (cards only). It is not a
+	// plain field: diff ignores it, revert and merge carry it (yreset).
+	Y map[string][][]byte `json:"-"`
 }
 
 // Content is every live card and every not-deleted edge of a state. An edge
@@ -40,7 +43,7 @@ func (s *State) Content() *Content {
 	c := &Content{Cards: map[string]*Obj{}, Edges: map[string]*Obj{}}
 	for id, x := range s.Cards {
 		if x.Deleted == nil {
-			c.Cards[id] = &Obj{Kind: x.Kind, Fields: plain(x.Fields)}
+			c.Cards[id] = &Obj{Kind: x.Kind, Fields: plain(x.Fields), Y: x.Y}
 		}
 	}
 	for id, x := range s.Edges {
@@ -214,7 +217,7 @@ func fieldOps(live map[string]Field, target map[string]json.RawMessage) map[stri
 // ops (same id, see docs/mimari.md); cards live has never seen are created.
 // Nothing is returned when the contents already agree.
 func Reconcile(live *State, target *Content, stamp Stamp) []Op {
-	var cardUp, cardSet, edgeUp, edgeSet, edgeDel, cardDel []Op
+	var cardUp, cardY, cardSet, edgeUp, edgeSet, edgeDel, cardDel []Op
 	for _, id := range sortedObjIDs(target.Cards) {
 		o := target.Cards[id]
 		switch lc := live.Cards[id]; {
@@ -227,6 +230,13 @@ func Reconcile(live *State, target *Content, stamp Stamp) []Op {
 				cardSet = append(cardSet, Op{Type: OpCardSet, ID: id, Stamp: stamp, Fields: f})
 			}
 		}
+	}
+	for _, id := range sortedObjIDs(target.Cards) {
+		var liveY map[string][][]byte
+		if lc := live.Cards[id]; lc != nil {
+			liveY = lc.Y
+		}
+		cardY = append(cardY, yResetOps(id, stamp, liveY, target.Cards[id].Y)...)
 	}
 	for _, id := range sortedCardIDs(live.Cards) {
 		if lc := live.Cards[id]; lc.Deleted == nil && target.Cards[id] == nil {
@@ -255,7 +265,7 @@ func Reconcile(live *State, target *Content, stamp Stamp) []Op {
 		}
 	}
 	var ops []Op
-	for _, part := range [][]Op{cardUp, cardSet, edgeUp, edgeSet, edgeDel, cardDel} {
+	for _, part := range [][]Op{cardUp, cardY, cardSet, edgeUp, edgeSet, edgeDel, cardDel} {
 		ops = append(ops, part...)
 	}
 	return ops
@@ -284,4 +294,58 @@ func sortedEdgeIDs(m map[string]*Edge) []string {
 	}
 	sort.Strings(ks)
 	return ks
+}
+
+// yResetOps returns one card.yreset per rich-text field whose update list
+// differs between live and target (a card that was just created or restored
+// has the live list of its tombstone, or none).
+func yResetOps(id string, stamp Stamp, live, target map[string][][]byte) []Op {
+	names := map[string]bool{}
+	for k := range live {
+		names[k] = true
+	}
+	for k := range target {
+		names[k] = true
+	}
+	var out []Op
+	for _, k := range sortedNames(names) {
+		if sameUpdates(live[k], target[k]) {
+			continue
+		}
+		l := target[k]
+		if l == nil {
+			l = [][]byte{}
+		}
+		raw, _ := json.Marshal(l)
+		out = append(out, Op{Type: OpCardYReset, ID: id, Stamp: stamp, Fields: map[string]json.RawMessage{k: raw}})
+	}
+	return out
+}
+
+func sameUpdates(a, b [][]byte) bool {
+	if len(a) != len(b) {
+		return false
+	}
+	for i := range a {
+		if !bytes.Equal(a[i], b[i]) {
+			return false
+		}
+	}
+	return true
+}
+
+// UnionUpdates merges two Yjs update lists: a's order first, then what only b
+// has. Yjs updates commute and are idempotent, so the set is the merge.
+func UnionUpdates(a, b [][]byte) [][]byte {
+	seen := make(map[string]bool, len(a)+len(b))
+	out := make([][]byte, 0, len(a)+len(b))
+	for _, l := range [][][]byte{a, b} {
+		for _, u := range l {
+			if !seen[string(u)] {
+				seen[string(u)] = true
+				out = append(out, u)
+			}
+		}
+	}
+	return out
 }

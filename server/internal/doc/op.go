@@ -21,6 +21,12 @@ const (
 	// They are produced by revert, checkout and merge (docs/mimari.md, "geri getirme").
 	OpCardRestore = "card.restore"
 	OpEdgeRestore = "edge.restore"
+
+	// OpCardYReset replaces the whole update list of a rich-text field. Fields
+	// holds {name: [base64 update, ...]}; an empty list clears it. Revert and
+	// merge use it to bring a note's text back to a version or to the union
+	// of two branches (docs/mimari.md, "Yjs ve sürümler").
+	OpCardYReset = "card.yreset"
 )
 
 // ServerClient is the stamp client id of ops the server makes itself. It does
