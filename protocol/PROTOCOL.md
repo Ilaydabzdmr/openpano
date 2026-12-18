@@ -152,6 +152,13 @@ aynı biçimde gelir. `fields` içindeki `null` "bu alan yok" demektir. Bu op'la
 istemci birleştirme kuralını yanlış çalıştırır; sürüm kontrolünü açan sunucu ile istemci birlikte güncellenmelidir.
 Karar ve gerekçe: `docs/mimari.md`, bölüm 7.
 
+## Zengin metin, eklenti (M4)
+
+`sync` mesajında `"caps": ["ytext"]` varsa sunucu `-ytext` ile açıktır. Not kartının metni için op `card.yupdate`:
+`{"type":"card.yupdate","id":"<kart>","stamp":...,"fields":{"text":"<base64 Yjs güncellemesi>"}}`. Güncelleme tek
+başına yeni bir `commit` olur, kartın `y.text` listesine eklenir (snapshot'ta `cards[id].y.text` = base64 dizisi,
+`seq` sırasıyla). Bayrak kapalıyken op `unknown op type` ile reddedilir.
+
 ## gRPC kapısı (M3)
 
 Şema: [`pano.proto`](pano.proto) (paket `pano.v1`). WebSocket ile aynı op, damga ve commit modeli; aynı doğrulama.

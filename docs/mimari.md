@@ -1,4 +1,4 @@
-# Mimari ve kararlar (M1 - M3)
+# Mimari ve kararlar (M1 - M4)
 
 Bu belge neyin neden öyle yapıldığını anlatır. Mesaj biçimi için [protocol/PROTOCOL.md](../protocol/PROTOCOL.md).
 
@@ -58,7 +58,7 @@ permütasyon denenerek sınanıyor.
 
 Bilinen sınır: `items` (to-do maddeleri) tek alan. İki kişi aynı anda farklı maddeleri işaretlerse biri kaybolur.
 Madde başına alan ya da CRDT sonraki iş (yol haritası M4/M5). Aynı şekilde yazı alanları tek LWW değeri;
-aynı notu iki kişi aynı anda yazarsa biri kazanır (zengin metin için CRDT M4).
+aynı notu iki kişi aynı anda yazarsa biri kazanır (not kartı için `-ytext` ile CRDT var, bölüm 10).
 
 ## 3. Silme: tombstone
 
@@ -243,6 +243,39 @@ WAL'ından başlar. Kopya da `Subscribe` sunar (art arda kopya).
 Kararlar: kopya yalnız ana dalı izler ve sürüm komutları (commit, merge) sunmaz; `Version` RPC'leri `Branch` yerine
 `CreateBranch` ve `ListBranches` diye ikiye ayrıldı; gRPC'de kimlik doğrulama yok (aşağıdaki sınırlar).
 
+## 10. Zengin metin: Yjs (M4)
+
+`panod -ytext` açıkken not kartının metni LWW değil **Yjs** dokümanıdır. Sunucu yeni bir birleştirme yazmaz.
+
+- **Op:** `card.yupdate`, `fields: {"text": "<base64 Yjs güncellemesi>"}`. Doğrulama: bayrak açık, kart canlı ve `note`,
+  tek alan (`text`), boş olmayan geçerli base64, `MaxFieldBytes` altında. İçeriği çözmez.
+- **Sıra:** güncelleme de bir `Commit` içindeki op'tur; actor `seq` verir, WAL'a yazar, yayar. Yjs güncellemeleri zaten
+  değişmeli ve idempotent olduğundan sıranın doğruluğu yalnız "herkes aynı listeyi görür" demektir; bunu `seq` sağlar.
+- **Durum:** `Card.Y["text"]` = güncellemeler, `seq` sırasıyla (`[][]byte`, JSON'da base64). Snapshot, WAL oynatma, sürüm
+  nesnesi ve gRPC `Card.y` aynı listeyi taşır; kopya `ApplyCommit` ile aynı listeyi kurar, yakınsar.
+  Kart silinince `Fields` düşer ama `Y` kalır (restore metni geri getirir). Silinmiş karta gelen güncelleme atılır.
+- **İstemci:** `BoardClient.yDoc(id)` kart başına bir `Y.Doc` verir; yerel düzenleme `card.yupdate` olarak gider, gelen
+  güncelleme `REMOTE` kökeniyle uygulanır (yankı yeniden gönderilmez). Yeniden bağlanınca snapshot/delta aynı listeyi
+  idempotent uygular. Sunucu `caps: ["ytext"]` bildirmezse not eski `text` LWW alanıyla çalışır.
+- **Eski notlar:** düz `text`'i olan not ilk açılışta, `clientID = 1` sabit kimlikli bir doküman gibi tohumlanır; iki sekme
+  aynı anda tohumlarsa aynı kayıt iki kez gelir ve Yjs birini yok sayar.
+- **Düz `text` yansısı:** istemci yazmayı bıraktıktan 1 sn sonra (ya da odak çıkınca) `text` LWW alanını Y metninin düz
+  hâliyle günceller. Amaç: commit diff'inde okunur bir şey görünsün, `-ytext`'siz sunucuya dönülürse metin kalsın.
+
+**Versiyonlama ile ilişki (karar).** En basit doğru seçim: Y listesi sürümün **parçası**, ama diff/revert/merge onu görmez.
+
+- `commit` ve `dal`: kart blob'u `Card`'ın JSON'u olduğundan `y` içinde; dal ve `checkout` aynı metinle başlar (`TestVersionKeepsRichText`).
+- `diff`: yalnız düz `text` yansısını gösterir (Y baytları göstermek anlamsız).
+- `revert`: `Reconcile` alanları düzeltir, Y'ye dokunmaz. Notun metni LWW `text` olarak eski değere döner ama editör Y'yi
+  gösterdiği için ekranda görünmez (Y boş olan, yani revert'in yeni yarattığı kartta eski `text` tohumlanır). Neden:
+  Y'de "geri al" eklemeli bir güncelleme olmak zorunda; bunu üretmek için sunucuda Yjs gerekir.
+- `merge`: iki dalın Y listeleri birleştirilmez; ana dalın Y'si kalır. İleride: iki listenin birleşimi (Yjs için doğru
+  birleştirme) ya da "ortak ön ek + iki tarafın farkı" mümkün ve Go tarafında yapılabilir, çünkü güncelleme listesi opak bir küme.
+- Bedel: sürümü geri almak not metnini geri almaz. Karşılığı: sunucu Yjs'i bilmez, tek yazıcı ve WAL aynı kalır.
+
+Bilinen sınırlar: güncelleme listesi sıkıştırılmaz (sunucuda Yjs yok); büyük notta açılış, listenin tamamını uygulamak kadar
+sürer. Sınır 100 bin güncelleme ya da 64 MiB; dolunca yeni güncelleme reddedilir.
+
 ## Bilinen sınırlar
 
 - Kimlik doğrulama, yetki, hız sınırı yok. `-origins` yalnız tarayıcı kökenini sınırlar. Bir istemci başkasının adına yazamaz
@@ -258,4 +291,4 @@ Kararlar: kopya yalnız ana dalı izler ve sürüm komutları (commit, merge) su
   yenisidir (criss-cross tarihçede en iyi birleştirme değil). Eski istemciler `restore` işlemlerini tanımaz; sunucu ve
   istemci birlikte güncellenmeli. Tombstone GC ve delta saklama açık.
 - gRPC kapısında kimlik doğrulama ve TLS yok; adres yerel kalmalı. Kopya failover yapmaz, yalnız ana dalı izler.
-- CRDT, görsel kartları: [yol-haritasi.md](yol-haritasi.md).
+- Zengin metin yalnız not kartında, düz metin olarak; sıkıştırma yok (bölüm 10). To-do ve başlık hâlâ LWW. Görsel kartlar: [yol-haritasi.md](yol-haritasi.md).

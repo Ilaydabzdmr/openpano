@@ -22,6 +22,7 @@ varlık (presence). Yol haritası: [docs/yol-haritasi.md](docs/yol-haritasi.md).
 | Tarayıcı dışından yazılıp okunabilir mi? | gRPC kapısı: `Board.Subscribe` (commit akışı, `since` ile devam) ve `Board.Submit` (çift yönlü); WebSocket ile aynı doğrulama ve aynı actor | [protocol/PROTOCOL.md](protocol/PROTOCOL.md#grpc-kapisi-m3) |
 | Okuma ölçeklenir mi, tek yazıcı bozulur mu? | Salt okunur kopya (`-replica-of`): lideri `Subscribe` ile izler, yazmayı lider bilgisiyle reddeder; lider düşerse kaldığı `seq`'ten devam eder | [docs/mimari.md](docs/mimari.md#9-grpc-kapisi-ve-salt-okunur-kopya-m3) |
 | Yavaş abone sistemi yavaşlatır mı? | Hayır: tamponu dolan abone kesilir (`UNAVAILABLE`), `since` ile geri döner | [docs/mimari.md](docs/mimari.md#9-grpc-kapisi-ve-salt-okunur-kopya-m3) |
+| Aynı notu iki kişi aynı anda yazarsa? | `-ytext`: not metni Yjs CRDT'si; sunucu birleştirmez, sıralar, WAL'a yazar, yayar; sürüm ve kopya aynı listeyi taşır, revert/merge metne dokunmaz | [docs/mimari.md](docs/mimari.md#10-zengin-metin-yjs-m4) |
 
 Mesaj biçimi: [protocol/PROTOCOL.md](protocol/PROTOCOL.md).
 
@@ -57,7 +58,7 @@ cd ../server && go run ./cmd/panod -static ../web/dist   # http://127.0.0.1:8787
 ```
 
 Sunucu bayrakları: `-addr` (127.0.0.1:8787), `-data` (./data), `-static`, `-origins`
-(izin verilen WebSocket origin kalıpları), `-snapshot-every` (1000 commit).
+(izin verilen WebSocket origin kalıpları), `-snapshot-every` (1000 commit), `-ytext` (not metni için Yjs; varsayılan kapalı).
 Kimlik doğrulama yok: istemci rastgele bir id ve görünen ad gönderir.
 
 ## Komut satırı (pano) ve gRPC
@@ -100,6 +101,7 @@ cd web && npm test
 # iki tarayıcı sekmesiyle uçtan uca (sunucuları kendisi başlatır; 5173 ve 8787 boş olmalı)
 cd web && PW_CHANNEL=chrome npm run e2e     # sistem Chrome'u ile
 cd web && npm run e2e                       # Playwright'ın kendi Chromium'u ile (npx playwright install chromium)
+cd web && PW_CHANNEL=chrome npm run e2e:ytext   # sunucu -ytext ile: iki sekme aynı notta aynı anda yazar
 ```
 
 Birleştirme kuralları iki dilde yazıldı ve aynı test dosyasıyla sınanıyor:

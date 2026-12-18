@@ -42,16 +42,26 @@ Tarayıcıda çift yönlü gRPC akışı yok; bu yüzden WebSocket kalır. gRPC 
 - Kalan: gRPC kimlik doğrulaması ve TLS; kopya yalnız ana dalı izler (dal ve sürüm komutları lidere gider);
   kopyayı lider olarak terfi ettirme (failover) yok; `watch` dal akışı için tek dal.
 
-## M4 zengin metin için CRDT
+## M4 zengin metin için CRDT (bitti, not kartı)
 
-Alan bazlı LWW, aynı metni iki kişi aynı anda yazınca birini kaybeder. Not, başlık ve belge kartlarının metni için
-**Yjs** (ya da Automerge) ile metin CRDT'si:
+Alan bazlı LWW, aynı metni iki kişi aynı anda yazınca birini kaybeder. Not kartının metni için **Yjs** ile metin CRDT'si,
+`panod -ytext` bayrağının arkasında (varsayılan kapalı).
 
-- Metin alanı, LWW değeri yerine Yjs güncellemelerini (update) taşıyan ikili/base64 bir alan olur; sunucu güncellemeleri
-  yine tek yazıcı üzerinden sıralar, WAL'a yazar, birleştirmeyi yapmaz (yalnız sakla ve yay).
-- Snapshot, Yjs doküman durumunu da içerir. Tiptap/ProseMirror ile bağlanır.
-- To-do maddeleri için de aynı mekanizma ya da madde başına alan (`items.<id>`).
-- Önce deneme: tek bir kart türünde (not) aç/kapa bayrağıyla.
+- Bitti: `card.yupdate` işlemi: Yjs güncellemesini (base64) taşır. Sunucu birleştirmez; tek yazıcıdan sıralar, WAL'a yazar,
+  yayar, `Card.Y` listesinde saklar. Snapshot, sürüm nesneleri ve gRPC snapshot'ı bu listeyi taşır; kopya yakınsar.
+- Bitti: ön yüzde `YNote` (Y.Text'e bağlı textarea, uzak düzenlemede imleç korunur); eski düz `text`'i olan not, sabit
+  istemci id'li bir güncellemeyle tohumlanır (iki sekme aynı anda tohumlarsa tek kayıt olur).
+- Bitti: sürümleme ilişkisi (mimari bölüm 10): commit ve dal Y'yi taşır; diff/revert/merge ona dokunmaz.
+- Bitti: testler: sıralama, WAL oynatma, snapshot, kopya yakınsaması, gRPC snapshot, doğrulayıcı, iki istemci (vitest) ve
+  iki sekme (Playwright, `PANO_YTEXT=1 npm run e2e:ytext`).
+- Kalan: sıkıştırma (compaction). Sunucuda Yjs yok, güncelleme listesi yalnız büyür (üst sınır: 100 bin güncelleme ya da
+  64 MiB, dolunca reddeder). Çözüm: bir istemci birleşik durumu gönderir, sunucu eski listeyi bir snapshot işlemiyle
+  değiştirir; ya da sunucu tarafında Yjs (Node yan süreci).
+- Kalan: Tiptap/ProseMirror (kalın, liste vb.); şimdi düz metin. Başlık ve belge kartları, to-do maddeleri (`items.<id>`).
+- Kalan: Y metninin diff/revert/merge'e girmesi: güncelleme listelerini birleştirmek (merge) ve "o commit'teki liste
+  önekine dön" (revert) mümkün ama bu turda yapılmadı.
+- Kalan: Yjs güncellemesinin içeriği sunucuda doğrulanmaz (yalnız base64 ve boyut); bozuk bir güncelleme istemcide
+  atlanır, ama kötü niyetli biri metni silebilir. Yetki işi ile birlikte.
 
 ## M5 kalan kart türleri
 
