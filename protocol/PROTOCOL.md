@@ -24,7 +24,7 @@ Sıralama: önce `w`, sonra `c`, sonra `n` (metin sırasıyla). Büyük olan kaz
 
 | `type` | alanlar | anlamı |
 | --- | --- | --- |
-| `card.create` | `id`, `kind`, `fields`, `stamp` | Yeni kart. `kind`: `note`, `heading`, `todo`, `link`, `swatch`, `boardlink`, `comment`, `image`, `audio`, `video`, `file`. Her türün alan listesi sabittir (aşağıda). |
+| `card.create` | `id`, `kind`, `fields`, `stamp` | Yeni kart. `kind`: `note`, `heading`, `todo`, `link`, `swatch`, `boardlink`, `comment`, `image`, `audio`, `video`, `file`, `column`, `table`, `document`, `map`. Her türün alan listesi sabittir (aşağıda). |
 | `card.set` | `id`, `fields`, `stamp` | Verilen alanları yazar; her alan ayrı birleşir. |
 | `card.delete` | `id`, `stamp` | Kartı siler (kalıcı, bkz. mimari belgesi). |
 | `edge.create` | `id`, `from`, `to`, `fields`, `stamp` | İki kart arasında kenar. İki uç da canlı olmalı. |
@@ -42,6 +42,13 @@ Op'taki `stamp.n`, bağlantının `hello`'daki `client` değerine eşit olmalı.
 | kart | `size` | `{"w": sayı > 0, "h": sayı > 0}` |
 | kart | `text`, `title`, `color` | dize |
 | kart | `items` | `[{"id": dize, "text": dize, "done": bool}]`, en çok 500 |
+| kart (sütun hariç) | `parent` | sütun kartının id'si ya da `""` (tuval); silinmiş/sütun olmayan karta ayarlanamaz |
+| kart (sütun hariç) | `order` | kesirli indeks anahtarı (`0-9A-Za-z`, `0` ile bitmez, en çok 64) |
+| sütun | `collapsed` | bool |
+| tablo | `row.<rid>`, `col.<cid>` | sıra anahtarı; `""` = kaldırıldı. Kimlik `[A-Za-z0-9_-]{1,32}` |
+| tablo | `cell.<rid>.<cid>` | dize, en çok 2000 bayt |
+| harita | `lat`, `lng`, `zoom`, `label` | sayı [-90,90], sayı [-180,180], tam sayı 0..19, dize |
+| belge | `title`, `text` | dize (`-ytext` açıkken `text` için `card.yupdate` da kabul edilir) |
 | kenar | `label`, `color` | dize |
 
 Bir alan değeri en çok 64 KiB. Bir işlemde en çok 500 op. Bir çerçeve en çok 1 MiB (istemciden sunucuya).

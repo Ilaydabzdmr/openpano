@@ -308,6 +308,33 @@ WebSocket ile aynı `-origins` kalıplarına (ya da aynı kökene) bağlıdır. 
 
 Sınırlar: blob GC yok, kart yaratılırken `hash`'in varlığı denetlenmez, salt okunur kopyada uç nokta kapalı.
 
+## 12. Sütun, tablo, belge ve harita (M5, parça 2)
+
+**Sıralı liste, CRDT'siz.** Sütundaki çocukların sırası için liste CRDT'si yok. Her çocuk iki sıradan LWW alanı taşır:
+`parent` (sütunun id'si, `""` = tuval) ve `order` (kesirli indeks anahtarı). Bir kartı taşımak ya da araya eklemek tek bir
+`card.set` ile `parent` + `order` yazmaktır, yani herhangi bir alan gibi birleşir.
+
+**Kesirli indeks.** Anahtar `0-9A-Za-z` üzerinde bir dizedir, bayt sırasıyla karşılaştırılır, `0` ile bitmez, en çok 64 karakter.
+`KeyBetween(a, b)` iki anahtar arasında yeni bir anahtar üretir; sona ekleme ve başa ekleme ilk basamağı 1 değiştirir, bu yüzden
+anahtar yavaş uzar. İki istemci aynı aralığa ekleyip aynı anahtarı üretirse sıra kart id'siyle bozulur; ikisi de görünür kalır.
+Go ve TypeScript uygulamaları `protocol/testdata/frac-vectors.json` ile aynı vektörlere karşı sınanır.
+
+**Sütun silme kuralı.** Çocuklar yeniden yazılmaz. Silinmiş bir sütunun çocuğunun `Parent()` değeri `""` olur ve çocuk, kendi
+sakladığı `pos` ile tuvalde görünür. Sütun geri gelirse (revert ya da merge) çocuklar yine içindedir. Doğrulayıcı, silinmiş ya da
+sütun olmayan bir karta `parent` ayarını reddeder; sütun çocuk olamaz, bu yüzden döngü yoktur. Sunucunun kendi restore op'ları bu denetimi atlar.
+Sınır: bir çocuk sütundayken `pos`'u arayüzde görünmez ama saklanır.
+
+**Tablo.** Dinamik alanlar: `row.<rid>` ve `col.<cid>` (sıra anahtarı, `""` = kaldırıldı), `cell.<rid>.<cid>` (dize, en çok 2000 bayt).
+Kimlikler `[A-Za-z0-9_-]{1,32}`. Her hücre ayrı alan olduğundan farklı hücrelere eşzamanlı yazı ikisini de korur; aynı hücrede
+son damga kazanır. Satır/sütun sayısı sınırı yok (bilinen sınır).
+
+**Belge.** Alanlar `title`, `text`. `-ytext` açıkken `card.yupdate` not ve belge için kabul edilir (bölüm 10), kapalıyken LWW.
+
+**Harita.** `lat` [-90, 90], `lng` [-180, 180], `zoom` 0..19 tam sayı, `label`. Sunucu karo çekmez; arayüz OSM gömmesi kullanır.
+
+Hepsi WAL tekrarı, snapshot, versiyonlama (commit/diff/revert/merge) ve gRPC kopyadan aynen geçer; alanlar genel olduğundan
+`pano.proto` değişmedi.
+
 ## Bilinen sınırlar
 
 - Kimlik doğrulama, yetki, hız sınırı yok. `-origins` yalnız tarayıcı kökenini sınırlar. Bir istemci başkasının adına yazamaz
@@ -316,11 +343,11 @@ Sınırlar: blob GC yok, kart yaratılırken `hash`'in varlığı denetlenmez, s
 - `cs` işaretleri 24 saat tutulur; daha eski bir yeniden gönderim çift uygulanabilir (kart yaratma yine "id kullanılmış" ile reddedilir,
   `set` ise zararsız).
 - Sayfa yenilenince bekleyen (gönderilmemiş) işlemler kaybolur; yalnız bağlantı kopmaları korunur.
-- Kart türleri: `note`, `heading`, `todo`, `link`, `swatch`, `boardlink`, `comment`, `image`, `audio`, `video`, `file` (bölüm 11); sütun, tablo, belge, harita, eskiz yok. Kenar uç noktası (handle) bilgisi saklanmaz.
+- Kart türleri: `note`, `heading`, `todo`, `link`, `swatch`, `boardlink`, `comment`, `image`, `audio`, `video`, `file` (bölüm 11), `column`, `table`, `document`, `map` (bölüm 12); eskiz ve çizgi yok. Kenar uç noktası (handle) bilgisi saklanmaz.
 - Boyutlandırma arayüzde yok (`size` alanı protokolde var).
 - Tombstone ve `clients` işaretleri dışında GC yok.
 - Versiyonlama: ref CAS'ı yalnız süreç içi (bir veri dizini = bir süreç). Merge'de ortak ata, ortak atalar içinden en
   yenisidir (criss-cross tarihçede en iyi birleştirme değil). Eski istemciler `restore` işlemlerini tanımaz; sunucu ve
   istemci birlikte güncellenmeli. Tombstone GC ve delta saklama açık.
 - gRPC kapısında kimlik doğrulama ve TLS yok; adres yerel kalmalı. Kopya failover yapmaz, yalnız ana dalı izler.
-- Zengin metin yalnız not kartında, düz metin olarak; sıkıştırma yok (bölüm 10). To-do ve başlık hâlâ LWW. Kalan kart türleri: [yol-haritasi.md](yol-haritasi.md).
+- Zengin metin yalnız not ve belge kartında, düz metin olarak; sıkıştırma yok (bölüm 10). To-do ve başlık hâlâ LWW. Kalan kart türleri: [yol-haritasi.md](yol-haritasi.md).

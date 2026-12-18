@@ -63,7 +63,7 @@ Alan bazlı LWW, aynı metni iki kişi aynı anda yazınca birini kaybeder. Not 
 - Kalan: Yjs güncellemesinin içeriği sunucuda doğrulanmaz (yalnız base64 ve boyut); bozuk bir güncelleme istemcide
   atlanır, ama kötü niyetli biri metni silebilir. Yetki işi ile birlikte.
 
-## M5 kalan kart türleri (parça 1 bitti)
+## M5 kalan kart türleri (parça 1 ve 2 bitti, parça 3 açık)
 
 Üç parçaya bölündü.
 
@@ -88,13 +88,29 @@ Alan bazlı LWW, aynı metni iki kişi aynı anda yazınca birini kaybeder. Not 
 - Salt okunur kopyada `/api/blobs` kapalı (kopya blob'ları çoğaltmıyor).
 - Yükleme belleğe okunur (en çok `-max-blob`); akışlı yazma ve parça parça yükleme yok.
 
-**Parça 2:** sütun ve iç içe kartlar (sıralı liste birleştirme: CRDT ya da kesirli indeks), tablo.
+**Parça 2 (bitti):** sütun (iç içe kartlar), tablo, belge, harita. Ayrıntı: [mimari.md](mimari.md#12-sütun-tablo-belge-ve-harita-m5-parça-2).
 
-**Parça 3:** belge, harita, çizgi, eskiz/çizim (stroke listesi; stroke'lar değişmez, tek tek eklenir/silinir).
+- Sıralı liste birleştirme CRDT'siz, **kesirli indeks** ile: çocuk kartın `parent` ve `order` alanları sıradan LWW alanlarıdır; eşzamanlı taşıma ve araya ekleme birleşir, eşit anahtarda kart id'si karar verir.
+- Sütun silinince çocuklar yeniden yazılmaz; kendi `pos`'larıyla tuvale düşer, sütun geri gelirse (revert/merge) yine içine girer. `parent` silinmiş ya da sütun olmayan karta ayarlanamaz; sütun sütuna giremez.
+- Tablo hücre başına alandır (`cell.<satır>.<sütun>`); farklı hücrelere eşzamanlı yazı ikisini de korur. Satır ve sütun sırası da kesirli indeks.
+- Belge `-ytext` açıkken Yjs yolunu (`card.yupdate`) not kartıyla paylaşır, kapalıyken LWW. Harita `lat`, `lng`, `zoom`, `label` tutar; sunucu karo çekmez, arayüz OSM gömmesi kullanır.
+- Kalan (parça 2): tabloda satır/sütun sayısı sınırı yok; haritada yer araması yok (yalnız enlem/boylam); sütundaki çocuk sürüklenerek başka sütuna taşınır ama çok seçimli taşıma yok; sütun boyutlandırma yok.
+- Parça 1 kartlarının referans arayüze göre görsel eksikleri (yeniden yapılmadı): bağlantı kartında önizleme görseli, site adı ve alt çizgili başlık yok (yalnız sol çizgi); renk kartının yüzü referansta 130 px yüksekliğinde büyük bir alan ve altında ad, bizde 64 px'lik küçük bir örnek; dosya kartında 40x46 simge ve üzerinde uzantı etiketi yok; görsel kartı kartın boyuna `cover` ile oturmuyor; yorum kartında rozet/menü yok.
+
+**Parça 3:** çizgi, eskiz/çizim (stroke listesi; stroke'lar değişmez, tek tek eklenir/silinir).
+
+## M6 birleştirmeyi tamamla
+
+- **Revert/merge ve Yjs metni.** `-ytext` açıkken revert ve merge not/belge metnini de geri getirmeli. İki yol: (a) istemci, eski metne götüren bir ters Yjs güncellemesi üretir; (b) sunucu her commit için Yjs'siz bir metin anlık görüntüsü tutar ve Y listesini onunla değiştirir. Ödünleşim: (a) eşzamanlı yazıyı korur ama geri alma istemciye bağlıdır; (b) sunucuda tek başına çalışır ama o sırada yazılan metin ezilir ve commit başına depolama artar. Açık tasarım sorusu.
+- **Alan alan çakışma çözümü.** Geçmiş panelinde merge çakışmalarını alan alan seçtiren arayüz. Protokol çakışma listesini zaten döndürüyor; bugün merge yalnız LWW.
+- **Canlı bildirim.** Yeni commit ve dalları açık diğer sekmelere ve gRPC izleyicilerine anında duyurmak.
+- **Kimlik ve pano erişimi ("kapı çalma" modeli).** Şu an herkes her panoya yazabiliyor; başkaları kullanacaksa bu şart.
+  - Her panonun bir sahibi var. Sahip (ve isteğe bağlı bir yönetici rolü) doğrudan girer. Başkası "kapı çalar"; sahip bir bekleme kutusu görür ve "İçeri al" ya da reddet der.
+  - İzin oturum başınadır. Kullanıcı ayrılınca biter; sayfa yenilemesi düşürmesin diye yaklaşık 1 dakikalık yeniden bağlanma toleransı vardır. En çok 8 saat geçerlidir.
+  - Sunucuda zorlanır: WS katılımı, op gönderimi, `/api/blobs` ve gRPC (token ile kimlik) izni denetler. İzni olmayan ne anlık görüntü ne canlı akış alır. Ardından hız sınırı.
 
 ## Ayrıca (sıra bağımsız)
 
-- Kimlik doğrulama ve pano yetkisi (şu an yok), hız sınırı.
 - Tombstone ve `clients` işaretleri için GC.
 - Snapshot'ı arka planda yazmak; boşta panoları bellekten boşaltmak.
 - Pano başına dosya yerine gömülü depo (SQLite/Pebble) gerekirse; WAL biçimi buna taşınabilir (`seq` + JSON kayıt).
