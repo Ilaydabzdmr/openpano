@@ -22,7 +22,7 @@ const nodeTypes = { card: CardNode };
 
 type CardNodeT = Node<CardData, 'card'>;
 
-export const Board = ({ board, branch, onBranch }: { board: string; branch: string; onBranch: (name: string) => void }) => {
+export const Board = ({ board, branch, onBranch, onSignOut }: { board: string; branch: string; onBranch: (name: string) => void; onSignOut: () => void }) => {
   const client = useClient();
   const version = useSyncExternalStore(client.subscribeDoc, client.getDocVersion);
   const { screenToFlowPosition, getIntersectingNodes } = useReactFlow();
@@ -122,7 +122,7 @@ export const Board = ({ board, branch, onBranch }: { board: string; branch: stri
         <Controls showInteractive={false} />
         <Cursors />
       </ReactFlow>
-      <Toolbar board={board} branch={branch} onBranch={onBranch} />
+      <Toolbar board={board} branch={branch} onBranch={onBranch} onSignOut={onSignOut} />
     </div>
   );
 };

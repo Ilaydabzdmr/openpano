@@ -5,14 +5,16 @@ import { HistoryPanel } from './HistoryPanel';
 import { httpBase } from '../config';
 import { kindOfType, uploadBlob } from '../sync/blobs';
 import { newTableFields } from './structured';
+import { MembersPanel } from './MembersPanel';
 import { DrawLayer, newLineFields } from './draw';
 
 const initials = (name: string) => name.trim().slice(0, 2).toUpperCase();
 
-export const Toolbar = ({ board, branch, onBranch }: { board: string; branch: string; onBranch: (name: string) => void }) => {
+export const Toolbar = ({ board, branch, onBranch, onSignOut }: { board: string; branch: string; onBranch: (name: string) => void; onSignOut: () => void }) => {
   const [historyOpen, setHistoryOpen] = useState(false);
   const [uploadError, setUploadError] = useState('');
   const [drawing, setDrawing] = useState(false);
+  const [membersOpen, setMembersOpen] = useState(false);
   const client = useClient();
   useSyncExternalStore(client.subscribeEphemeral, client.getEphVersion);
   useSyncExternalStore(client.subscribeDoc, client.getDocVersion);
@@ -92,6 +94,7 @@ export const Toolbar = ({ board, branch, onBranch }: { board: string; branch: st
           Geçmiş
         </button>
       )}
+      {client.canManage && <button data-testid="members-toggle" aria-pressed={membersOpen} onClick={() => setMembersOpen((o) => !o)}>Members</button>}
       <span className={`status ${client.status}`} data-testid="status" data-status={client.status}>
         {client.status}
         {waiting > 0 ? ` · ${waiting} unsent` : ''}
@@ -103,7 +106,9 @@ export const Toolbar = ({ board, branch, onBranch }: { board: string; branch: st
           </span>
         ))}
       </span>
+      <button data-testid="signout" className="signout" title={`Signed in as ${client.name}`} onClick={onSignOut}>Sign out</button>
     </div>
+    {membersOpen && client.canManage && <MembersPanel board={board} onClose={() => setMembersOpen(false)} />}
     {drawing && <DrawLayer onClose={() => setDrawing(false)} />}
     {historyOpen && client.canVersion && <HistoryPanel branch={branch} onBranch={onBranch} onClose={() => setHistoryOpen(false)} />}
     </>

@@ -1,11 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { open } from './auth';
 
 const board = () => `v${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
-
-const open = async (page: Page, id: string, name: string, extra = '') => {
-  await page.goto(`/?board=${id}&name=${name}${extra}`);
-  await expect(page.getByTestId('status')).toHaveAttribute('data-status', 'online');
-};
 
 const notes = (page: Page) => page.locator('.react-flow__node [data-kind="note"]');
 

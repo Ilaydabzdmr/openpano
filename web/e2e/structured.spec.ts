@@ -1,11 +1,7 @@
 import { expect, test, type Page } from '@playwright/test';
+import { open } from './auth';
 
 const board = () => `s${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
-
-const open = async (page: Page, id: string, name: string) => {
-  await page.goto(`/?board=${id}&name=${name}`);
-  await expect(page.getByTestId('status')).toHaveAttribute('data-status', 'online');
-};
 
 test('dragging a note onto a column puts it inside; moving it out brings it back', async ({ page }) => {
   await open(page, board(), 'Ayla');

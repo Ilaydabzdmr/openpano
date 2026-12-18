@@ -1,12 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { open } from './auth';
 
 // 1x1 transparent PNG
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==', 'base64');
 
 test('link card keeps its address, image card shows the uploaded file', async ({ page }) => {
   const id = `k${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
-  await page.goto(`/?board=${id}&name=Ayla`);
-  await expect(page.getByTestId('status')).toHaveAttribute('data-status', 'online');
+  await open(page, id, 'Ayla');
 
   await page.getByTestId('add-link').click();
   await page.getByLabel('Link address').fill('https://example.org/page');

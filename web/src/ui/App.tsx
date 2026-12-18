@@ -1,42 +1,52 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { loadMe, login, logout, register, type Me } from '../auth';
 import { BoardPage } from './BoardPage';
+import { Login } from './Login';
 
 const params = new URLSearchParams(location.search);
 
-const randomName = () => `Guest ${Math.floor(Math.random() * 900 + 100)}`;
-
-/** Join screen. ?board=...&name=... skips it (handy for opening several tabs). */
+/** Sign-in first, then the board picker. ?board=... skips the picker (handy for opening several tabs). */
 export const App = () => {
-  const [session, setSession] = useState<{ board: string; name: string } | null>(() => {
-    const board = params.get('board');
-    return board ? { board, name: params.get('name') || randomName() } : null;
-  });
-  const [board, setBoard] = useState('demo');
-  const [name, setName] = useState(localStorage.getItem('pano-name') ?? randomName());
+  const [me, setMe] = useState<Me | null>(null);
+  const [failed, setFailed] = useState('');
+  const [board, setBoard] = useState<string | null>(() => params.get('board'));
+  const [pick, setPick] = useState('demo');
 
-  if (session) return <BoardPage board={session.board} name={session.name} />;
+  useEffect(() => {
+    loadMe().then(setMe, (e) => setFailed(e instanceof Error ? e.message : 'server unreachable'));
+  }, []);
+
+  if (failed) return <p className="join" role="alert">{failed}</p>;
+  if (!me) return null;
+  if (!me.user) return <Login me={me} onLogin={login} onRegister={register} onDone={setMe} />;
+
+  const user = me.user;
+  const signOut = async () => {
+    await logout();
+    history.replaceState(null, '', location.pathname);
+    setBoard(null);
+    setMe(await loadMe());
+  };
+
+  if (board) return <BoardPage board={board} name={user.username} onSignOut={signOut} />;
   return (
     <form
       className="join"
       onSubmit={(e) => {
         e.preventDefault();
-        localStorage.setItem('pano-name', name);
-        const q = new URLSearchParams({ board, name });
-        history.replaceState(null, '', `?${q}`);
-        setSession({ board, name });
+        history.replaceState(null, '', `?${new URLSearchParams({ board: pick })}`);
+        setBoard(pick);
       }}
     >
       <h1>pano-playground</h1>
+      <p className="hint" data-testid="whoami">Signed in as <strong>{user.username}</strong>{user.admin ? ' (admin)' : ''}</p>
       <label>
         Board
-        <input value={board} onChange={(e) => setBoard(e.target.value.replace(/[^A-Za-z0-9_-]/g, ''))} maxLength={64} required />
+        <input value={pick} onChange={(e) => setPick(e.target.value.replace(/[^A-Za-z0-9_-]/g, ''))} maxLength={64} required />
       </label>
-      <label>
-        Your name
-        <input value={name} onChange={(e) => setName(e.target.value)} maxLength={40} required />
-      </label>
-      <button type="submit">Join</button>
-      <p className="hint">No accounts here. Open the same board in two tabs to try it.</p>
+      <button type="submit">Open</button>
+      <button type="button" className="link" data-testid="signout" onClick={() => void signOut()}>Sign out</button>
+      <p className="hint">A new board is yours. Someone else's board asks you to knock first.</p>
     </form>
   );
 };

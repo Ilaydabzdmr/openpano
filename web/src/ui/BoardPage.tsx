@@ -1,12 +1,15 @@
 import { useEffect, useState } from 'react';
 import { ReactFlowProvider } from '@xyflow/react';
+import { useSyncExternalStore } from 'react';
 import { BoardClient, randomId } from '../sync/client';
 import { wsUrl } from '../config';
 import { Board } from './Board';
-import { BoardIdContext, ClientContext } from './context';
+import { Door } from './Door';
+import { KnockInbox } from './KnockInbox';
+import { BoardIdContext, ClientContext, useClient } from './context';
 
 /** Owns the connection for one board and gives it to the tree below. */
-export const BoardPage = ({ board, name }: { board: string; name: string }) => {
+export const BoardPage = ({ board, name, onSignOut }: { board: string; name: string; onSignOut: () => void }) => {
   const [client, setClient] = useState<BoardClient | null>(null);
   const [branch, setBranch] = useState(() => new URLSearchParams(location.search).get('branch') || 'main');
 
@@ -31,9 +34,22 @@ export const BoardPage = ({ board, name }: { board: string; name: string }) => {
   if (!client) return null;
   return (
     <ClientContext.Provider value={client}>
+      <Gate board={board} branch={branch} onBranch={switchBranch} onSignOut={onSignOut} />
+    </ClientContext.Provider>
+  );
+};
+
+/** Shows the door until the server lets us in, then the board. */
+const Gate = ({ board, branch, onBranch, onSignOut }: { board: string; branch: string; onBranch: (b: string) => void; onSignOut: () => void }) => {
+  const client = useClient();
+  useSyncExternalStore(client.subscribeEphemeral, client.getEphVersion);
+  if (client.door !== 'open' && !(client.door === 'connecting' && client.everSynced)) return <Door board={board} onSignOut={onSignOut} />;
+  return (
+    <ClientContext.Provider value={client}>
       <BoardIdContext.Provider value={board}>
       <ReactFlowProvider>
-        <Board board={board} branch={branch} onBranch={switchBranch} />
+        <Board board={board} branch={branch} onBranch={onBranch} onSignOut={onSignOut} />
+        <KnockInbox />
       </ReactFlowProvider>
       </BoardIdContext.Provider>
     </ClientContext.Provider>

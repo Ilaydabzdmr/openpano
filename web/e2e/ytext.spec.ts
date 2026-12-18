@@ -1,9 +1,5 @@
 import { expect, test, type Page } from '@playwright/test';
-
-const open = async (page: Page, id: string, name: string) => {
-  await page.goto(`/?board=${id}&name=${name}`);
-  await expect(page.getByTestId('status')).toHaveAttribute('data-status', 'online');
-};
+import { open } from './auth';
 
 test('two tabs typing in one note at the same time both survive', async ({ browser }) => {
   const id = `y${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
