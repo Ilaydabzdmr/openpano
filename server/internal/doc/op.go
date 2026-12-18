@@ -11,6 +11,12 @@ const (
 	OpEdgeSet    = "edge.set"
 	OpEdgeDelete = "edge.delete"
 
+	// OpCardYUpdate appends one Yjs update to a rich-text field of a note
+	// (docs/mimari.md, "zengin metin"). Fields holds {name: base64 update}. The
+	// server never reads the update: it orders, stores and forwards it. Only
+	// accepted when Limits.YText is on.
+	OpCardYUpdate = "card.yupdate"
+
 	// Server-only ops. A client that sends one is rejected as "unknown op type".
 	// They are produced by revert, checkout and merge (docs/mimari.md, "geri getirme").
 	OpCardRestore = "card.restore"

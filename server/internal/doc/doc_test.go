@@ -1,6 +1,7 @@
 package doc
 
 import (
+	"bytes"
 	"encoding/json"
 	"os"
 	"reflect"
@@ -328,5 +329,44 @@ func TestRestoreIsServerOnly(t *testing.T) {
 	// restoring a live card is an error, not a silent no-op
 	if _, err := NewServerValidator(s, DefaultLimits).Check(ServerClient, 0, []Op{restore}); err == nil {
 		t.Fatal("restore of a live card should be refused")
+	}
+}
+
+func TestValidatorYUpdate(t *testing.T) {
+	st := NewState()
+	st.Apply(Op{Type: OpCardCreate, ID: "n", Kind: "note", Stamp: Stamp{Wall: 1, Client: "a"}})
+	st.Apply(Op{Type: OpCardCreate, ID: "t", Kind: "todo", Stamp: Stamp{Wall: 1, Client: "a"}})
+	up := func(id, field, val string) []Op {
+		return []Op{{Type: OpCardYUpdate, ID: id, Stamp: Stamp{Wall: 2, Client: "a"}, Fields: map[string]json.RawMessage{field: json.RawMessage(val)}}}
+	}
+	lim := DefaultLimits
+	if _, err := NewValidator(st, lim).Check("a", 1, up("n", "text", `"AQID"`)); err == nil {
+		t.Fatal("accepted with the flag off")
+	}
+	lim.YText = true
+	for name, ops := range map[string][]Op{
+		"todo card":   up("t", "text", `"AQID"`),
+		"other field": up("n", "title", `"AQID"`),
+		"empty":       up("n", "text", `""`),
+		"not base64":  up("n", "text", `"!!"`),
+		"not string":  up("n", "text", `5`),
+		"unknown":     up("zz", "text", `"AQID"`),
+	} {
+		if _, err := NewValidator(st, lim).Check("a", 1, ops); err == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+	ops, err := NewValidator(st, lim).Check("a", 1, up("n", "text", `"AQID"`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	st.Apply(ops[0])
+	st.Apply(ops[0]) // the same update twice is stored twice; Yjs ignores the repeat when it applies it
+	if len(st.Cards["n"].Y["text"]) != 2 || !bytes.Equal(st.Cards["n"].Y["text"][0], []byte{1, 2, 3}) {
+		t.Fatalf("stored %v", st.Cards["n"].Y)
+	}
+	// the revert/diff view ignores rich text
+	if _, ok := st.Content().Cards["n"].Fields["text"]; ok {
+		t.Fatal("content shows rich text")
 	}
 }

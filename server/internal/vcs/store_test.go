@@ -164,3 +164,25 @@ func TestLoadStateRoundTripKeepsTombstones(t *testing.T) {
 		t.Fatal("tombstone lost")
 	}
 }
+
+// A version keeps the rich-text updates of a note, so a branch or checkout
+// starts from the same text (docs/mimari.md, "zengin metin ve versiyonlar").
+func TestVersionKeepsRichText(t *testing.T) {
+	s := newStore(t)
+	st := doc.NewState()
+	st.Cards["n"] = &doc.Card{ID: "n", Kind: "note", Y: map[string][][]byte{"text": {[]byte("u1"), []byte("u2")}}}
+	p, err := Prepare(st)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, _, err := s.WriteObjects(p); err != nil {
+		t.Fatal(err)
+	}
+	got, err := s.LoadState(p.Tree)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if y := got.Cards["n"].Y["text"]; len(y) != 2 || string(y[0]) != "u1" || string(y[1]) != "u2" {
+		t.Fatalf("lost: %q", y)
+	}
+}

@@ -32,10 +32,11 @@ func main() {
 	snapEvery := flag.Int("snapshot-every", 1000, "snapshot and trim the WAL after this many commits")
 	replicaOf := flag.String("replica-of", "", "run as a read-only replica of the panod whose gRPC address this is (main branches only; writes are refused)")
 	leaderWS := flag.String("leader-ws", "", "replica only: WebSocket URL of the leader, passed on in write refusals")
+	ytext := flag.Bool("ytext", false, "rich text for notes: accept Yjs updates (card.yupdate); the server stores and forwards them, it does not merge")
 	flag.Parse()
 
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
-	cfg := board.Config{Dir: *data, SnapshotEvery: *snapEvery, Caps: []string{"vc"}, Log: log}
+	cfg := board.Config{Dir: *data, SnapshotEvery: *snapEvery, Caps: []string{"vc"}, YText: *ytext && *replicaOf == "", Log: log}
 
 	var follower *replica.Follower
 	if *replicaOf != "" {

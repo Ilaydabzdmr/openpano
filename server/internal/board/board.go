@@ -26,6 +26,7 @@ type Config struct {
 	MaxSkew       time.Duration             // refuse stamps this far ahead of the server clock (default 5m)
 	NoSync        bool                      // skip fsync (tests only)
 	Caps          []string                  // optional features announced in the sync message (e.g. "vc")
+	YText         bool                      // accept rich-text updates (card.yupdate) for notes; announced as cap "ytext"
 	ReadOnly      bool                      // read replica: transactions are refused, commits arrive through Replicate
 	Leader        string                    // replica only: where writes go (gRPC address), sent with every refusal
 	LeaderWS      string                    // replica only: optional WebSocket URL of the leader
@@ -432,6 +433,7 @@ func (b *Board) commitBatch(txns []event) {
 	now := b.cfg.Now()
 	lim := doc.DefaultLimits
 	lim.MaxWall = now.Add(b.cfg.MaxSkew).UnixMilli()
+	lim.YText = b.cfg.YText
 	v := doc.NewValidator(b.st, lim)
 
 	type outcome struct {
@@ -545,6 +547,9 @@ func (b *Board) reject(ev event, err error) {
 // caps are the optional features announced in the sync message.
 func (b *Board) caps() []string {
 	if !b.cfg.ReadOnly {
+		if b.cfg.YText {
+			return append(append([]string(nil), b.cfg.Caps...), "ytext")
+		}
 		return b.cfg.Caps
 	}
 	return append(append([]string(nil), b.cfg.Caps...), "readonly")

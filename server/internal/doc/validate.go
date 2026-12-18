@@ -14,7 +14,17 @@ type Limits struct {
 	MaxOps        int   // ops per transaction
 	MaxFieldBytes int   // size of one field value
 	MaxWall       int64 // ops stamped later than this (ms) are refused (clock far in the future)
+	YText         bool  // accept card.yupdate (rich text as Yjs updates)
 }
+
+// Caps on the update list of one rich-text field. The server cannot merge
+// updates (it has no Yjs), so the list only grows; these stop runaway growth.
+const (
+	maxYUpdates = 100000
+	maxYBytes   = 64 << 20
+)
+
+var yFields = map[string]bool{"text": true}
 
 // DefaultLimits are the limits used by the server. MaxWall is filled per call.
 var DefaultLimits = Limits{MaxOps: 500, MaxFieldBytes: 64 * 1024}
@@ -177,6 +187,22 @@ func (v *Validator) checkOp(client string, op *Op, cards, edges, gone map[string
 		f, err := v.checkFields(op.Fields, cardFields)
 		op.Fields = f
 		return err
+	case OpCardYUpdate:
+		if !v.lim.YText {
+			return errors.New("unknown op type")
+		}
+		if ex, alive := v.cardExists(op.ID, cards, gone); !ex || !alive {
+			return errors.New("unknown card")
+		}
+		if c := v.st.Cards[op.ID]; c != nil && c.Kind != "note" {
+			return errors.New("rich text is for notes only")
+		}
+		if len(op.Fields) != 1 {
+			return errors.New("want exactly one field")
+		}
+		f, err := v.checkYFields(op.ID, op.Fields)
+		op.Fields = f
+		return err
 	case OpCardDelete:
 		if ex, _ := v.cardExists(op.ID, cards, gone); !ex {
 			return errors.New("unknown card")
@@ -244,6 +270,37 @@ func (v *Validator) checkFields(fields map[string]json.RawMessage, allowed map[s
 		if err := checkFieldType(name, buf.Bytes()); err != nil {
 			return nil, fmt.Errorf("field %q: %w", name, err)
 		}
+	}
+	return out, nil
+}
+
+// checkYFields validates a card.yupdate payload: a base64 string that is not
+// empty and not too big, for a field that still has room for updates.
+func (v *Validator) checkYFields(id string, fields map[string]json.RawMessage) (map[string]json.RawMessage, error) {
+	out := make(map[string]json.RawMessage, 1)
+	for name, raw := range fields {
+		if !yFields[name] {
+			return nil, fmt.Errorf("field %q has no rich text", name)
+		}
+		if len(raw) > v.lim.MaxFieldBytes {
+			return nil, fmt.Errorf("field %q too large", name)
+		}
+		var u []byte
+		if err := json.Unmarshal(raw, &u); err != nil || len(u) == 0 {
+			return nil, fmt.Errorf("field %q: want a non-empty base64 string", name)
+		}
+		if c := v.st.Cards[id]; c != nil {
+			n := 0
+			for _, x := range c.Y[name] {
+				n += len(x)
+			}
+			if len(c.Y[name]) >= maxYUpdates || n+len(u) > maxYBytes {
+				return nil, fmt.Errorf("field %q: update history is full (compaction is not implemented)", name)
+			}
+		}
+		var buf bytes.Buffer
+		_ = json.Compact(&buf, raw)
+		out[name] = json.RawMessage(buf.Bytes())
 	}
 	return out, nil
 }

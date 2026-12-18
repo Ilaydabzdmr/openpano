@@ -53,6 +53,11 @@ message Card {
   map<string, Field> fields = 4;
   Stamp deleted = 5; // unset: alive
   Stamp revived = 6;
+  map<string, YUpdates> y = 7; // rich-text fields: Yjs updates in seq order (opaque to the server)
+}
+
+message YUpdates {
+  repeated bytes updates = 1;
 }
 
 message Edge {

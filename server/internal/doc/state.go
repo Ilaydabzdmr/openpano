@@ -20,6 +20,10 @@ type Card struct {
 	Fields  map[string]Field `json:"fields,omitempty"`
 	Deleted *Stamp           `json:"deleted,omitempty"`
 	Revived *Stamp           `json:"revived,omitempty"` // stamp of the last card.restore; older deletes are ignored
+	// Y holds the rich-text fields: per field name, the Yjs updates in seq
+	// order. They are opaque to the server and are kept on delete, so a restore
+	// brings the text back. JSON encodes each update as base64.
+	Y map[string][][]byte `json:"y,omitempty"`
 }
 
 // Edge connects two cards. It is shown only while both cards are alive.
@@ -97,6 +101,18 @@ func (s *State) Apply(op Op) {
 	case OpCardSet:
 		if c := s.Cards[op.ID]; c != nil && c.Deleted == nil {
 			c.Fields = mergeFields(c.Fields, op.Fields, op.Stamp)
+		}
+	case OpCardYUpdate:
+		if c := s.Cards[op.ID]; c != nil && c.Deleted == nil {
+			for name, raw := range op.Fields {
+				var u []byte
+				if json.Unmarshal(raw, &u) == nil && len(u) > 0 {
+					if c.Y == nil {
+						c.Y = map[string][][]byte{}
+					}
+					c.Y[name] = append(c.Y[name], u)
+				}
+			}
 		}
 	case OpCardDelete:
 		if c := s.Cards[op.ID]; c != nil && (c.Deleted == nil || c.Deleted.Less(op.Stamp)) && !(c.Revived != nil && op.Stamp.Less(*c.Revived)) {

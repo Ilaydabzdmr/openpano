@@ -109,12 +109,34 @@ func fieldsFromPB(in map[string]*pb.Field) map[string]doc.Field {
 	return out
 }
 
+func yToPB(in map[string][][]byte) map[string]*pb.YUpdates {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]*pb.YUpdates, len(in))
+	for k, l := range in {
+		out[k] = &pb.YUpdates{Updates: l}
+	}
+	return out
+}
+
+func yFromPB(in map[string]*pb.YUpdates) map[string][][]byte {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string][][]byte, len(in))
+	for k, l := range in {
+		out[k] = l.GetUpdates()
+	}
+	return out
+}
+
 // SnapshotToPB converts a whole state.
 func SnapshotToPB(st *doc.State) *pb.Snapshot {
 	out := &pb.Snapshot{Seq: st.Seq, Cards: map[string]*pb.Card{}, Edges: map[string]*pb.Edge{}, Clients: map[string]*pb.Mark{}}
 	for id, c := range st.Cards {
 		out.Cards[id] = &pb.Card{Id: c.ID, Kind: c.Kind, Created: stampToPB(c.Created), Fields: fieldsToPB(c.Fields),
-			Deleted: stampPtrToPB(c.Deleted), Revived: stampPtrToPB(c.Revived)}
+			Deleted: stampPtrToPB(c.Deleted), Revived: stampPtrToPB(c.Revived), Y: yToPB(c.Y)}
 	}
 	for id, e := range st.Edges {
 		out.Edges[id] = &pb.Edge{Id: e.ID, From: e.From, To: e.To, Created: stampToPB(e.Created), Fields: fieldsToPB(e.Fields),
@@ -132,7 +154,7 @@ func SnapshotFromPB(s *pb.Snapshot) *doc.State {
 	st.Seq = s.GetSeq()
 	for id, c := range s.GetCards() {
 		st.Cards[id] = &doc.Card{ID: c.GetId(), Kind: c.GetKind(), Created: stampFromPB(c.GetCreated()), Fields: fieldsFromPB(c.GetFields()),
-			Deleted: stampPtrFromPB(c.GetDeleted()), Revived: stampPtrFromPB(c.GetRevived())}
+			Deleted: stampPtrFromPB(c.GetDeleted()), Revived: stampPtrFromPB(c.GetRevived()), Y: yFromPB(c.GetY())}
 	}
 	for id, e := range s.GetEdges() {
 		st.Edges[id] = &doc.Edge{ID: e.GetId(), From: e.GetFrom(), To: e.GetTo(), Created: stampFromPB(e.GetCreated()), Fields: fieldsFromPB(e.GetFields()),
