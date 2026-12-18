@@ -668,6 +668,142 @@ func (x *Snapshot) GetClients() map[string]*Mark {
 	return nil
 }
 
+type WatchRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Board         string                 `protobuf:"bytes,1,opt,name=board,proto3" json:"board,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchRequest) Reset() {
+	*x = WatchRequest{}
+	mi := &file_pano_proto_msgTypes[9]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchRequest) ProtoMessage() {}
+
+func (x *WatchRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_pano_proto_msgTypes[9]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchRequest.ProtoReflect.Descriptor instead.
+func (*WatchRequest) Descriptor() ([]byte, []int) {
+	return file_pano_proto_rawDescGZIP(), []int{9}
+}
+
+func (x *WatchRequest) GetBoard() string {
+	if x != nil {
+		return x.Board
+	}
+	return ""
+}
+
+type VersionEvent struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Board         string                 `protobuf:"bytes,1,opt,name=board,proto3" json:"board,omitempty"`
+	Kind          string                 `protobuf:"bytes,2,opt,name=kind,proto3" json:"kind,omitempty"` // commit | revert | merge | branch | resync
+	Branch        string                 `protobuf:"bytes,3,opt,name=branch,proto3" json:"branch,omitempty"`
+	Head          string                 `protobuf:"bytes,4,opt,name=head,proto3" json:"head,omitempty"` // commit hash the branch points to now
+	Author        string                 `protobuf:"bytes,5,opt,name=author,proto3" json:"author,omitempty"`
+	Message       string                 `protobuf:"bytes,6,opt,name=message,proto3" json:"message,omitempty"`
+	Time          int64                  `protobuf:"varint,7,opt,name=time,proto3" json:"time,omitempty"` // ms
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *VersionEvent) Reset() {
+	*x = VersionEvent{}
+	mi := &file_pano_proto_msgTypes[10]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *VersionEvent) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*VersionEvent) ProtoMessage() {}
+
+func (x *VersionEvent) ProtoReflect() protoreflect.Message {
+	mi := &file_pano_proto_msgTypes[10]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use VersionEvent.ProtoReflect.Descriptor instead.
+func (*VersionEvent) Descriptor() ([]byte, []int) {
+	return file_pano_proto_rawDescGZIP(), []int{10}
+}
+
+func (x *VersionEvent) GetBoard() string {
+	if x != nil {
+		return x.Board
+	}
+	return ""
+}
+
+func (x *VersionEvent) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *VersionEvent) GetBranch() string {
+	if x != nil {
+		return x.Branch
+	}
+	return ""
+}
+
+func (x *VersionEvent) GetHead() string {
+	if x != nil {
+		return x.Head
+	}
+	return ""
+}
+
+func (x *VersionEvent) GetAuthor() string {
+	if x != nil {
+		return x.Author
+	}
+	return ""
+}
+
+func (x *VersionEvent) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+func (x *VersionEvent) GetTime() int64 {
+	if x != nil {
+		return x.Time
+	}
+	return 0
+}
+
 type SubscribeRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Board         string                 `protobuf:"bytes,1,opt,name=board,proto3" json:"board,omitempty"`
@@ -680,7 +816,7 @@ type SubscribeRequest struct {
 
 func (x *SubscribeRequest) Reset() {
 	*x = SubscribeRequest{}
-	mi := &file_pano_proto_msgTypes[9]
+	mi := &file_pano_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -692,7 +828,7 @@ func (x *SubscribeRequest) String() string {
 func (*SubscribeRequest) ProtoMessage() {}
 
 func (x *SubscribeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[9]
+	mi := &file_pano_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -705,7 +841,7 @@ func (x *SubscribeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubscribeRequest.ProtoReflect.Descriptor instead.
 func (*SubscribeRequest) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{9}
+	return file_pano_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *SubscribeRequest) GetBoard() string {
@@ -750,7 +886,7 @@ type Update struct {
 
 func (x *Update) Reset() {
 	*x = Update{}
-	mi := &file_pano_proto_msgTypes[10]
+	mi := &file_pano_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -762,7 +898,7 @@ func (x *Update) String() string {
 func (*Update) ProtoMessage() {}
 
 func (x *Update) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[10]
+	mi := &file_pano_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -775,7 +911,7 @@ func (x *Update) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Update.ProtoReflect.Descriptor instead.
 func (*Update) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{10}
+	return file_pano_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Update) GetKind() isUpdate_Kind {
@@ -843,7 +979,7 @@ type Synced struct {
 
 func (x *Synced) Reset() {
 	*x = Synced{}
-	mi := &file_pano_proto_msgTypes[11]
+	mi := &file_pano_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -855,7 +991,7 @@ func (x *Synced) String() string {
 func (*Synced) ProtoMessage() {}
 
 func (x *Synced) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[11]
+	mi := &file_pano_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -868,7 +1004,7 @@ func (x *Synced) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Synced.ProtoReflect.Descriptor instead.
 func (*Synced) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{11}
+	return file_pano_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *Synced) GetSeq() uint64 {
@@ -891,7 +1027,7 @@ type Txn struct {
 
 func (x *Txn) Reset() {
 	*x = Txn{}
-	mi := &file_pano_proto_msgTypes[12]
+	mi := &file_pano_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -903,7 +1039,7 @@ func (x *Txn) String() string {
 func (*Txn) ProtoMessage() {}
 
 func (x *Txn) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[12]
+	mi := &file_pano_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -916,7 +1052,7 @@ func (x *Txn) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Txn.ProtoReflect.Descriptor instead.
 func (*Txn) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{12}
+	return file_pano_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *Txn) GetBoard() string {
@@ -968,7 +1104,7 @@ type Result struct {
 
 func (x *Result) Reset() {
 	*x = Result{}
-	mi := &file_pano_proto_msgTypes[13]
+	mi := &file_pano_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -980,7 +1116,7 @@ func (x *Result) String() string {
 func (*Result) ProtoMessage() {}
 
 func (x *Result) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[13]
+	mi := &file_pano_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -993,7 +1129,7 @@ func (x *Result) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Result.ProtoReflect.Descriptor instead.
 func (*Result) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{13}
+	return file_pano_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *Result) GetCs() uint64 {
@@ -1054,7 +1190,7 @@ type Ack struct {
 
 func (x *Ack) Reset() {
 	*x = Ack{}
-	mi := &file_pano_proto_msgTypes[14]
+	mi := &file_pano_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1066,7 +1202,7 @@ func (x *Ack) String() string {
 func (*Ack) ProtoMessage() {}
 
 func (x *Ack) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[14]
+	mi := &file_pano_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1079,7 +1215,7 @@ func (x *Ack) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Ack.ProtoReflect.Descriptor instead.
 func (*Ack) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{14}
+	return file_pano_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *Ack) GetSeq() uint64 {
@@ -1106,7 +1242,7 @@ type Reject struct {
 
 func (x *Reject) Reset() {
 	*x = Reject{}
-	mi := &file_pano_proto_msgTypes[15]
+	mi := &file_pano_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1118,7 +1254,7 @@ func (x *Reject) String() string {
 func (*Reject) ProtoMessage() {}
 
 func (x *Reject) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[15]
+	mi := &file_pano_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1131,7 +1267,7 @@ func (x *Reject) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Reject.ProtoReflect.Descriptor instead.
 func (*Reject) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{15}
+	return file_pano_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *Reject) GetReason() string {
@@ -1163,7 +1299,7 @@ type LogEntry struct {
 
 func (x *LogEntry) Reset() {
 	*x = LogEntry{}
-	mi := &file_pano_proto_msgTypes[16]
+	mi := &file_pano_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1175,7 +1311,7 @@ func (x *LogEntry) String() string {
 func (*LogEntry) ProtoMessage() {}
 
 func (x *LogEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[16]
+	mi := &file_pano_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1188,7 +1324,7 @@ func (x *LogEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogEntry.ProtoReflect.Descriptor instead.
 func (*LogEntry) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{16}
+	return file_pano_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *LogEntry) GetHash() string {
@@ -1253,7 +1389,7 @@ type CommitRequest struct {
 
 func (x *CommitRequest) Reset() {
 	*x = CommitRequest{}
-	mi := &file_pano_proto_msgTypes[17]
+	mi := &file_pano_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1265,7 +1401,7 @@ func (x *CommitRequest) String() string {
 func (*CommitRequest) ProtoMessage() {}
 
 func (x *CommitRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[17]
+	mi := &file_pano_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1278,7 +1414,7 @@ func (x *CommitRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CommitRequest.ProtoReflect.Descriptor instead.
 func (*CommitRequest) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{17}
+	return file_pano_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *CommitRequest) GetBoard() string {
@@ -1327,7 +1463,7 @@ type LogRequest struct {
 
 func (x *LogRequest) Reset() {
 	*x = LogRequest{}
-	mi := &file_pano_proto_msgTypes[18]
+	mi := &file_pano_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1339,7 +1475,7 @@ func (x *LogRequest) String() string {
 func (*LogRequest) ProtoMessage() {}
 
 func (x *LogRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[18]
+	mi := &file_pano_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1352,7 +1488,7 @@ func (x *LogRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogRequest.ProtoReflect.Descriptor instead.
 func (*LogRequest) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{18}
+	return file_pano_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *LogRequest) GetBoard() string {
@@ -1385,7 +1521,7 @@ type LogReply struct {
 
 func (x *LogReply) Reset() {
 	*x = LogReply{}
-	mi := &file_pano_proto_msgTypes[19]
+	mi := &file_pano_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1397,7 +1533,7 @@ func (x *LogReply) String() string {
 func (*LogReply) ProtoMessage() {}
 
 func (x *LogReply) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[19]
+	mi := &file_pano_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1410,7 +1546,7 @@ func (x *LogReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogReply.ProtoReflect.Descriptor instead.
 func (*LogReply) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{19}
+	return file_pano_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *LogReply) GetEntries() []*LogEntry {
@@ -1431,7 +1567,7 @@ type FieldChange struct {
 
 func (x *FieldChange) Reset() {
 	*x = FieldChange{}
-	mi := &file_pano_proto_msgTypes[20]
+	mi := &file_pano_proto_msgTypes[22]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1443,7 +1579,7 @@ func (x *FieldChange) String() string {
 func (*FieldChange) ProtoMessage() {}
 
 func (x *FieldChange) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[20]
+	mi := &file_pano_proto_msgTypes[22]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1456,7 +1592,7 @@ func (x *FieldChange) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use FieldChange.ProtoReflect.Descriptor instead.
 func (*FieldChange) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{20}
+	return file_pano_proto_rawDescGZIP(), []int{22}
 }
 
 func (x *FieldChange) GetName() string {
@@ -1492,7 +1628,7 @@ type Change struct {
 
 func (x *Change) Reset() {
 	*x = Change{}
-	mi := &file_pano_proto_msgTypes[21]
+	mi := &file_pano_proto_msgTypes[23]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1504,7 +1640,7 @@ func (x *Change) String() string {
 func (*Change) ProtoMessage() {}
 
 func (x *Change) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[21]
+	mi := &file_pano_proto_msgTypes[23]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1517,7 +1653,7 @@ func (x *Change) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Change.ProtoReflect.Descriptor instead.
 func (*Change) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{21}
+	return file_pano_proto_rawDescGZIP(), []int{23}
 }
 
 func (x *Change) GetKind() string {
@@ -1560,7 +1696,7 @@ type DiffRequest struct {
 
 func (x *DiffRequest) Reset() {
 	*x = DiffRequest{}
-	mi := &file_pano_proto_msgTypes[22]
+	mi := &file_pano_proto_msgTypes[24]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1572,7 +1708,7 @@ func (x *DiffRequest) String() string {
 func (*DiffRequest) ProtoMessage() {}
 
 func (x *DiffRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[22]
+	mi := &file_pano_proto_msgTypes[24]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1585,7 +1721,7 @@ func (x *DiffRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiffRequest.ProtoReflect.Descriptor instead.
 func (*DiffRequest) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{22}
+	return file_pano_proto_rawDescGZIP(), []int{24}
 }
 
 func (x *DiffRequest) GetBoard() string {
@@ -1625,7 +1761,7 @@ type DiffReply struct {
 
 func (x *DiffReply) Reset() {
 	*x = DiffReply{}
-	mi := &file_pano_proto_msgTypes[23]
+	mi := &file_pano_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1637,7 +1773,7 @@ func (x *DiffReply) String() string {
 func (*DiffReply) ProtoMessage() {}
 
 func (x *DiffReply) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[23]
+	mi := &file_pano_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1650,7 +1786,7 @@ func (x *DiffReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DiffReply.ProtoReflect.Descriptor instead.
 func (*DiffReply) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{23}
+	return file_pano_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *DiffReply) GetChanges() []*Change {
@@ -1673,7 +1809,7 @@ type RevertRequest struct {
 
 func (x *RevertRequest) Reset() {
 	*x = RevertRequest{}
-	mi := &file_pano_proto_msgTypes[24]
+	mi := &file_pano_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1685,7 +1821,7 @@ func (x *RevertRequest) String() string {
 func (*RevertRequest) ProtoMessage() {}
 
 func (x *RevertRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[24]
+	mi := &file_pano_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1698,7 +1834,7 @@ func (x *RevertRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevertRequest.ProtoReflect.Descriptor instead.
 func (*RevertRequest) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{24}
+	return file_pano_proto_rawDescGZIP(), []int{26}
 }
 
 func (x *RevertRequest) GetBoard() string {
@@ -1747,7 +1883,7 @@ type RevertReply struct {
 
 func (x *RevertReply) Reset() {
 	*x = RevertReply{}
-	mi := &file_pano_proto_msgTypes[25]
+	mi := &file_pano_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1759,7 +1895,7 @@ func (x *RevertReply) String() string {
 func (*RevertReply) ProtoMessage() {}
 
 func (x *RevertReply) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[25]
+	mi := &file_pano_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1772,7 +1908,7 @@ func (x *RevertReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevertReply.ProtoReflect.Descriptor instead.
 func (*RevertReply) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{25}
+	return file_pano_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *RevertReply) GetCommit() *LogEntry {
@@ -1808,7 +1944,7 @@ type CreateBranchRequest struct {
 
 func (x *CreateBranchRequest) Reset() {
 	*x = CreateBranchRequest{}
-	mi := &file_pano_proto_msgTypes[26]
+	mi := &file_pano_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1820,7 +1956,7 @@ func (x *CreateBranchRequest) String() string {
 func (*CreateBranchRequest) ProtoMessage() {}
 
 func (x *CreateBranchRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[26]
+	mi := &file_pano_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1833,7 +1969,7 @@ func (x *CreateBranchRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateBranchRequest.ProtoReflect.Descriptor instead.
 func (*CreateBranchRequest) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{26}
+	return file_pano_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *CreateBranchRequest) GetBoard() string {
@@ -1874,7 +2010,7 @@ type BranchInfo struct {
 
 func (x *BranchInfo) Reset() {
 	*x = BranchInfo{}
-	mi := &file_pano_proto_msgTypes[27]
+	mi := &file_pano_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1886,7 +2022,7 @@ func (x *BranchInfo) String() string {
 func (*BranchInfo) ProtoMessage() {}
 
 func (x *BranchInfo) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[27]
+	mi := &file_pano_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1899,7 +2035,7 @@ func (x *BranchInfo) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use BranchInfo.ProtoReflect.Descriptor instead.
 func (*BranchInfo) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{27}
+	return file_pano_proto_rawDescGZIP(), []int{29}
 }
 
 func (x *BranchInfo) GetName() string {
@@ -1925,7 +2061,7 @@ type ListBranchesRequest struct {
 
 func (x *ListBranchesRequest) Reset() {
 	*x = ListBranchesRequest{}
-	mi := &file_pano_proto_msgTypes[28]
+	mi := &file_pano_proto_msgTypes[30]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1937,7 +2073,7 @@ func (x *ListBranchesRequest) String() string {
 func (*ListBranchesRequest) ProtoMessage() {}
 
 func (x *ListBranchesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[28]
+	mi := &file_pano_proto_msgTypes[30]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1950,7 +2086,7 @@ func (x *ListBranchesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBranchesRequest.ProtoReflect.Descriptor instead.
 func (*ListBranchesRequest) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{28}
+	return file_pano_proto_rawDescGZIP(), []int{30}
 }
 
 func (x *ListBranchesRequest) GetBoard() string {
@@ -1969,7 +2105,7 @@ type ListBranchesReply struct {
 
 func (x *ListBranchesReply) Reset() {
 	*x = ListBranchesReply{}
-	mi := &file_pano_proto_msgTypes[29]
+	mi := &file_pano_proto_msgTypes[31]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1981,7 +2117,7 @@ func (x *ListBranchesReply) String() string {
 func (*ListBranchesReply) ProtoMessage() {}
 
 func (x *ListBranchesReply) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[29]
+	mi := &file_pano_proto_msgTypes[31]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1994,7 +2130,7 @@ func (x *ListBranchesReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListBranchesReply.ProtoReflect.Descriptor instead.
 func (*ListBranchesReply) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{29}
+	return file_pano_proto_rawDescGZIP(), []int{31}
 }
 
 func (x *ListBranchesReply) GetBranches() []*BranchInfo {
@@ -2012,13 +2148,14 @@ type MergeRequest struct {
 	Strategy      string                 `protobuf:"bytes,4,opt,name=strategy,proto3" json:"strategy,omitempty"` // "" (report conflicts, apply nothing) | ours | theirs | lww
 	Author        string                 `protobuf:"bytes,5,opt,name=author,proto3" json:"author,omitempty"`
 	Message       string                 `protobuf:"bytes,6,opt,name=message,proto3" json:"message,omitempty"`
+	Picks         []*Pick                `protobuf:"bytes,7,rep,name=picks,proto3" json:"picks,omitempty"` // answers to the conflicts a first call reported; they win over strategy
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *MergeRequest) Reset() {
 	*x = MergeRequest{}
-	mi := &file_pano_proto_msgTypes[30]
+	mi := &file_pano_proto_msgTypes[32]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2030,7 +2167,7 @@ func (x *MergeRequest) String() string {
 func (*MergeRequest) ProtoMessage() {}
 
 func (x *MergeRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[30]
+	mi := &file_pano_proto_msgTypes[32]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2043,7 +2180,7 @@ func (x *MergeRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MergeRequest.ProtoReflect.Descriptor instead.
 func (*MergeRequest) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{30}
+	return file_pano_proto_rawDescGZIP(), []int{32}
 }
 
 func (x *MergeRequest) GetBoard() string {
@@ -2088,6 +2225,82 @@ func (x *MergeRequest) GetMessage() string {
 	return ""
 }
 
+func (x *MergeRequest) GetPicks() []*Pick {
+	if x != nil {
+		return x.Picks
+	}
+	return nil
+}
+
+// Pick is the answer for one conflict: take "ours" or "theirs".
+type Pick struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
+	Id            string                 `protobuf:"bytes,2,opt,name=id,proto3" json:"id,omitempty"`
+	Field         string                 `protobuf:"bytes,3,opt,name=field,proto3" json:"field,omitempty"` // empty: the delete-versus-change conflict of the object
+	Side          string                 `protobuf:"bytes,4,opt,name=side,proto3" json:"side,omitempty"`   // ours | theirs
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *Pick) Reset() {
+	*x = Pick{}
+	mi := &file_pano_proto_msgTypes[33]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *Pick) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*Pick) ProtoMessage() {}
+
+func (x *Pick) ProtoReflect() protoreflect.Message {
+	mi := &file_pano_proto_msgTypes[33]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use Pick.ProtoReflect.Descriptor instead.
+func (*Pick) Descriptor() ([]byte, []int) {
+	return file_pano_proto_rawDescGZIP(), []int{33}
+}
+
+func (x *Pick) GetKind() string {
+	if x != nil {
+		return x.Kind
+	}
+	return ""
+}
+
+func (x *Pick) GetId() string {
+	if x != nil {
+		return x.Id
+	}
+	return ""
+}
+
+func (x *Pick) GetField() string {
+	if x != nil {
+		return x.Field
+	}
+	return ""
+}
+
+func (x *Pick) GetSide() string {
+	if x != nil {
+		return x.Side
+	}
+	return ""
+}
+
 type Conflict struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Kind          string                 `protobuf:"bytes,1,opt,name=kind,proto3" json:"kind,omitempty"`
@@ -2103,7 +2316,7 @@ type Conflict struct {
 
 func (x *Conflict) Reset() {
 	*x = Conflict{}
-	mi := &file_pano_proto_msgTypes[31]
+	mi := &file_pano_proto_msgTypes[34]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2115,7 +2328,7 @@ func (x *Conflict) String() string {
 func (*Conflict) ProtoMessage() {}
 
 func (x *Conflict) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[31]
+	mi := &file_pano_proto_msgTypes[34]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2128,7 +2341,7 @@ func (x *Conflict) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Conflict.ProtoReflect.Descriptor instead.
 func (*Conflict) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{31}
+	return file_pano_proto_rawDescGZIP(), []int{34}
 }
 
 func (x *Conflict) GetKind() string {
@@ -2194,7 +2407,7 @@ type MergeReply struct {
 
 func (x *MergeReply) Reset() {
 	*x = MergeReply{}
-	mi := &file_pano_proto_msgTypes[32]
+	mi := &file_pano_proto_msgTypes[35]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -2206,7 +2419,7 @@ func (x *MergeReply) String() string {
 func (*MergeReply) ProtoMessage() {}
 
 func (x *MergeReply) ProtoReflect() protoreflect.Message {
-	mi := &file_pano_proto_msgTypes[32]
+	mi := &file_pano_proto_msgTypes[35]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -2219,7 +2432,7 @@ func (x *MergeReply) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use MergeReply.ProtoReflect.Descriptor instead.
 func (*MergeReply) Descriptor() ([]byte, []int) {
-	return file_pano_proto_rawDescGZIP(), []int{32}
+	return file_pano_proto_rawDescGZIP(), []int{35}
 }
 
 func (x *MergeReply) GetMerged() bool {
@@ -2340,7 +2553,17 @@ const file_pano_proto_rawDesc = "" +
 	"\x05value\x18\x02 \x01(\v2\r.pano.v1.EdgeR\x05value:\x028\x01\x1aI\n" +
 	"\fClientsEntry\x12\x10\n" +
 	"\x03key\x18\x01 \x01(\tR\x03key\x12#\n" +
-	"\x05value\x18\x02 \x01(\v2\r.pano.v1.MarkR\x05value:\x028\x01\"j\n" +
+	"\x05value\x18\x02 \x01(\v2\r.pano.v1.MarkR\x05value:\x028\x01\"$\n" +
+	"\fWatchRequest\x12\x14\n" +
+	"\x05board\x18\x01 \x01(\tR\x05board\"\xaa\x01\n" +
+	"\fVersionEvent\x12\x14\n" +
+	"\x05board\x18\x01 \x01(\tR\x05board\x12\x12\n" +
+	"\x04kind\x18\x02 \x01(\tR\x04kind\x12\x16\n" +
+	"\x06branch\x18\x03 \x01(\tR\x06branch\x12\x12\n" +
+	"\x04head\x18\x04 \x01(\tR\x04head\x12\x16\n" +
+	"\x06author\x18\x05 \x01(\tR\x06author\x12\x18\n" +
+	"\amessage\x18\x06 \x01(\tR\amessage\x12\x12\n" +
+	"\x04time\x18\a \x01(\x03R\x04time\"j\n" +
 	"\x10SubscribeRequest\x12\x14\n" +
 	"\x05board\x18\x01 \x01(\tR\x05board\x12\x16\n" +
 	"\x06branch\x18\x02 \x01(\tR\x06branch\x12\x14\n" +
@@ -2429,14 +2652,20 @@ const file_pano_proto_rawDesc = "" +
 	"\x13ListBranchesRequest\x12\x14\n" +
 	"\x05board\x18\x01 \x01(\tR\x05board\"D\n" +
 	"\x11ListBranchesReply\x12/\n" +
-	"\bbranches\x18\x01 \x03(\v2\x13.pano.v1.BranchInfoR\bbranches\"\x9a\x01\n" +
+	"\bbranches\x18\x01 \x03(\v2\x13.pano.v1.BranchInfoR\bbranches\"\xbf\x01\n" +
 	"\fMergeRequest\x12\x14\n" +
 	"\x05board\x18\x01 \x01(\tR\x05board\x12\x12\n" +
 	"\x04into\x18\x02 \x01(\tR\x04into\x12\x12\n" +
 	"\x04from\x18\x03 \x01(\tR\x04from\x12\x1a\n" +
 	"\bstrategy\x18\x04 \x01(\tR\bstrategy\x12\x16\n" +
 	"\x06author\x18\x05 \x01(\tR\x06author\x12\x18\n" +
-	"\amessage\x18\x06 \x01(\tR\amessage\"\xa0\x01\n" +
+	"\amessage\x18\x06 \x01(\tR\amessage\x12#\n" +
+	"\x05picks\x18\a \x03(\v2\r.pano.v1.PickR\x05picks\"T\n" +
+	"\x04Pick\x12\x12\n" +
+	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x0e\n" +
+	"\x02id\x18\x02 \x01(\tR\x02id\x12\x14\n" +
+	"\x05field\x18\x03 \x01(\tR\x05field\x12\x12\n" +
+	"\x04side\x18\x04 \x01(\tR\x04side\"\xa0\x01\n" +
 	"\bConflict\x12\x12\n" +
 	"\x04kind\x18\x01 \x01(\tR\x04kind\x12\x0e\n" +
 	"\x02id\x18\x02 \x01(\tR\x02id\x12\x14\n" +
@@ -2453,10 +2682,11 @@ const file_pano_proto_rawDesc = "" +
 	"\tconflicts\x18\x03 \x03(\v2\x11.pano.v1.ConflictR\tconflicts\x12)\n" +
 	"\x06commit\x18\x04 \x01(\v2\x11.pano.v1.LogEntryR\x06commit\x12\x10\n" +
 	"\x03ops\x18\x05 \x01(\x05R\x03ops\x12\x12\n" +
-	"\x04base\x18\x06 \x01(\tR\x04base2o\n" +
+	"\x04base\x18\x06 \x01(\tR\x04base2\xa8\x01\n" +
 	"\x05Board\x129\n" +
 	"\tSubscribe\x12\x19.pano.v1.SubscribeRequest\x1a\x0f.pano.v1.Update0\x01\x12+\n" +
-	"\x06Submit\x12\f.pano.v1.Txn\x1a\x0f.pano.v1.Result(\x010\x012\x99\x03\n" +
+	"\x06Submit\x12\f.pano.v1.Txn\x1a\x0f.pano.v1.Result(\x010\x01\x127\n" +
+	"\x05Watch\x12\x15.pano.v1.WatchRequest\x1a\x15.pano.v1.VersionEvent0\x012\x99\x03\n" +
 	"\aVersion\x123\n" +
 	"\x06Commit\x12\x16.pano.v1.CommitRequest\x1a\x11.pano.v1.LogEntry\x12-\n" +
 	"\x03Log\x12\x13.pano.v1.LogRequest\x1a\x11.pano.v1.LogReply\x120\n" +
@@ -2478,7 +2708,7 @@ func file_pano_proto_rawDescGZIP() []byte {
 	return file_pano_proto_rawDescData
 }
 
-var file_pano_proto_msgTypes = make([]protoimpl.MessageInfo, 40)
+var file_pano_proto_msgTypes = make([]protoimpl.MessageInfo, 43)
 var file_pano_proto_goTypes = []any{
 	(*Stamp)(nil),               // 0: pano.v1.Stamp
 	(*Op)(nil),                  // 1: pano.v1.Op
@@ -2489,97 +2719,103 @@ var file_pano_proto_goTypes = []any{
 	(*Edge)(nil),                // 6: pano.v1.Edge
 	(*Mark)(nil),                // 7: pano.v1.Mark
 	(*Snapshot)(nil),            // 8: pano.v1.Snapshot
-	(*SubscribeRequest)(nil),    // 9: pano.v1.SubscribeRequest
-	(*Update)(nil),              // 10: pano.v1.Update
-	(*Synced)(nil),              // 11: pano.v1.Synced
-	(*Txn)(nil),                 // 12: pano.v1.Txn
-	(*Result)(nil),              // 13: pano.v1.Result
-	(*Ack)(nil),                 // 14: pano.v1.Ack
-	(*Reject)(nil),              // 15: pano.v1.Reject
-	(*LogEntry)(nil),            // 16: pano.v1.LogEntry
-	(*CommitRequest)(nil),       // 17: pano.v1.CommitRequest
-	(*LogRequest)(nil),          // 18: pano.v1.LogRequest
-	(*LogReply)(nil),            // 19: pano.v1.LogReply
-	(*FieldChange)(nil),         // 20: pano.v1.FieldChange
-	(*Change)(nil),              // 21: pano.v1.Change
-	(*DiffRequest)(nil),         // 22: pano.v1.DiffRequest
-	(*DiffReply)(nil),           // 23: pano.v1.DiffReply
-	(*RevertRequest)(nil),       // 24: pano.v1.RevertRequest
-	(*RevertReply)(nil),         // 25: pano.v1.RevertReply
-	(*CreateBranchRequest)(nil), // 26: pano.v1.CreateBranchRequest
-	(*BranchInfo)(nil),          // 27: pano.v1.BranchInfo
-	(*ListBranchesRequest)(nil), // 28: pano.v1.ListBranchesRequest
-	(*ListBranchesReply)(nil),   // 29: pano.v1.ListBranchesReply
-	(*MergeRequest)(nil),        // 30: pano.v1.MergeRequest
-	(*Conflict)(nil),            // 31: pano.v1.Conflict
-	(*MergeReply)(nil),          // 32: pano.v1.MergeReply
-	nil,                         // 33: pano.v1.Op.FieldsEntry
-	nil,                         // 34: pano.v1.Card.FieldsEntry
-	nil,                         // 35: pano.v1.Card.YEntry
-	nil,                         // 36: pano.v1.Edge.FieldsEntry
-	nil,                         // 37: pano.v1.Snapshot.CardsEntry
-	nil,                         // 38: pano.v1.Snapshot.EdgesEntry
-	nil,                         // 39: pano.v1.Snapshot.ClientsEntry
+	(*WatchRequest)(nil),        // 9: pano.v1.WatchRequest
+	(*VersionEvent)(nil),        // 10: pano.v1.VersionEvent
+	(*SubscribeRequest)(nil),    // 11: pano.v1.SubscribeRequest
+	(*Update)(nil),              // 12: pano.v1.Update
+	(*Synced)(nil),              // 13: pano.v1.Synced
+	(*Txn)(nil),                 // 14: pano.v1.Txn
+	(*Result)(nil),              // 15: pano.v1.Result
+	(*Ack)(nil),                 // 16: pano.v1.Ack
+	(*Reject)(nil),              // 17: pano.v1.Reject
+	(*LogEntry)(nil),            // 18: pano.v1.LogEntry
+	(*CommitRequest)(nil),       // 19: pano.v1.CommitRequest
+	(*LogRequest)(nil),          // 20: pano.v1.LogRequest
+	(*LogReply)(nil),            // 21: pano.v1.LogReply
+	(*FieldChange)(nil),         // 22: pano.v1.FieldChange
+	(*Change)(nil),              // 23: pano.v1.Change
+	(*DiffRequest)(nil),         // 24: pano.v1.DiffRequest
+	(*DiffReply)(nil),           // 25: pano.v1.DiffReply
+	(*RevertRequest)(nil),       // 26: pano.v1.RevertRequest
+	(*RevertReply)(nil),         // 27: pano.v1.RevertReply
+	(*CreateBranchRequest)(nil), // 28: pano.v1.CreateBranchRequest
+	(*BranchInfo)(nil),          // 29: pano.v1.BranchInfo
+	(*ListBranchesRequest)(nil), // 30: pano.v1.ListBranchesRequest
+	(*ListBranchesReply)(nil),   // 31: pano.v1.ListBranchesReply
+	(*MergeRequest)(nil),        // 32: pano.v1.MergeRequest
+	(*Pick)(nil),                // 33: pano.v1.Pick
+	(*Conflict)(nil),            // 34: pano.v1.Conflict
+	(*MergeReply)(nil),          // 35: pano.v1.MergeReply
+	nil,                         // 36: pano.v1.Op.FieldsEntry
+	nil,                         // 37: pano.v1.Card.FieldsEntry
+	nil,                         // 38: pano.v1.Card.YEntry
+	nil,                         // 39: pano.v1.Edge.FieldsEntry
+	nil,                         // 40: pano.v1.Snapshot.CardsEntry
+	nil,                         // 41: pano.v1.Snapshot.EdgesEntry
+	nil,                         // 42: pano.v1.Snapshot.ClientsEntry
 }
 var file_pano_proto_depIdxs = []int32{
 	0,  // 0: pano.v1.Op.stamp:type_name -> pano.v1.Stamp
-	33, // 1: pano.v1.Op.fields:type_name -> pano.v1.Op.FieldsEntry
+	36, // 1: pano.v1.Op.fields:type_name -> pano.v1.Op.FieldsEntry
 	1,  // 2: pano.v1.Commit.ops:type_name -> pano.v1.Op
 	0,  // 3: pano.v1.Field.stamp:type_name -> pano.v1.Stamp
 	0,  // 4: pano.v1.Card.created:type_name -> pano.v1.Stamp
-	34, // 5: pano.v1.Card.fields:type_name -> pano.v1.Card.FieldsEntry
+	37, // 5: pano.v1.Card.fields:type_name -> pano.v1.Card.FieldsEntry
 	0,  // 6: pano.v1.Card.deleted:type_name -> pano.v1.Stamp
 	0,  // 7: pano.v1.Card.revived:type_name -> pano.v1.Stamp
-	35, // 8: pano.v1.Card.y:type_name -> pano.v1.Card.YEntry
+	38, // 8: pano.v1.Card.y:type_name -> pano.v1.Card.YEntry
 	0,  // 9: pano.v1.Edge.created:type_name -> pano.v1.Stamp
-	36, // 10: pano.v1.Edge.fields:type_name -> pano.v1.Edge.FieldsEntry
+	39, // 10: pano.v1.Edge.fields:type_name -> pano.v1.Edge.FieldsEntry
 	0,  // 11: pano.v1.Edge.deleted:type_name -> pano.v1.Stamp
 	0,  // 12: pano.v1.Edge.revived:type_name -> pano.v1.Stamp
-	37, // 13: pano.v1.Snapshot.cards:type_name -> pano.v1.Snapshot.CardsEntry
-	38, // 14: pano.v1.Snapshot.edges:type_name -> pano.v1.Snapshot.EdgesEntry
-	39, // 15: pano.v1.Snapshot.clients:type_name -> pano.v1.Snapshot.ClientsEntry
+	40, // 13: pano.v1.Snapshot.cards:type_name -> pano.v1.Snapshot.CardsEntry
+	41, // 14: pano.v1.Snapshot.edges:type_name -> pano.v1.Snapshot.EdgesEntry
+	42, // 15: pano.v1.Snapshot.clients:type_name -> pano.v1.Snapshot.ClientsEntry
 	8,  // 16: pano.v1.Update.snapshot:type_name -> pano.v1.Snapshot
 	2,  // 17: pano.v1.Update.commit:type_name -> pano.v1.Commit
-	11, // 18: pano.v1.Update.synced:type_name -> pano.v1.Synced
+	13, // 18: pano.v1.Update.synced:type_name -> pano.v1.Synced
 	1,  // 19: pano.v1.Txn.ops:type_name -> pano.v1.Op
-	14, // 20: pano.v1.Result.ack:type_name -> pano.v1.Ack
-	15, // 21: pano.v1.Result.reject:type_name -> pano.v1.Reject
-	16, // 22: pano.v1.LogReply.entries:type_name -> pano.v1.LogEntry
-	20, // 23: pano.v1.Change.fields:type_name -> pano.v1.FieldChange
-	21, // 24: pano.v1.DiffReply.changes:type_name -> pano.v1.Change
-	16, // 25: pano.v1.RevertReply.commit:type_name -> pano.v1.LogEntry
-	27, // 26: pano.v1.ListBranchesReply.branches:type_name -> pano.v1.BranchInfo
-	31, // 27: pano.v1.MergeReply.conflicts:type_name -> pano.v1.Conflict
-	16, // 28: pano.v1.MergeReply.commit:type_name -> pano.v1.LogEntry
-	3,  // 29: pano.v1.Card.FieldsEntry.value:type_name -> pano.v1.Field
-	5,  // 30: pano.v1.Card.YEntry.value:type_name -> pano.v1.YUpdates
-	3,  // 31: pano.v1.Edge.FieldsEntry.value:type_name -> pano.v1.Field
-	4,  // 32: pano.v1.Snapshot.CardsEntry.value:type_name -> pano.v1.Card
-	6,  // 33: pano.v1.Snapshot.EdgesEntry.value:type_name -> pano.v1.Edge
-	7,  // 34: pano.v1.Snapshot.ClientsEntry.value:type_name -> pano.v1.Mark
-	9,  // 35: pano.v1.Board.Subscribe:input_type -> pano.v1.SubscribeRequest
-	12, // 36: pano.v1.Board.Submit:input_type -> pano.v1.Txn
-	17, // 37: pano.v1.Version.Commit:input_type -> pano.v1.CommitRequest
-	18, // 38: pano.v1.Version.Log:input_type -> pano.v1.LogRequest
-	22, // 39: pano.v1.Version.Diff:input_type -> pano.v1.DiffRequest
-	24, // 40: pano.v1.Version.Revert:input_type -> pano.v1.RevertRequest
-	26, // 41: pano.v1.Version.CreateBranch:input_type -> pano.v1.CreateBranchRequest
-	28, // 42: pano.v1.Version.ListBranches:input_type -> pano.v1.ListBranchesRequest
-	30, // 43: pano.v1.Version.Merge:input_type -> pano.v1.MergeRequest
-	10, // 44: pano.v1.Board.Subscribe:output_type -> pano.v1.Update
-	13, // 45: pano.v1.Board.Submit:output_type -> pano.v1.Result
-	16, // 46: pano.v1.Version.Commit:output_type -> pano.v1.LogEntry
-	19, // 47: pano.v1.Version.Log:output_type -> pano.v1.LogReply
-	23, // 48: pano.v1.Version.Diff:output_type -> pano.v1.DiffReply
-	25, // 49: pano.v1.Version.Revert:output_type -> pano.v1.RevertReply
-	27, // 50: pano.v1.Version.CreateBranch:output_type -> pano.v1.BranchInfo
-	29, // 51: pano.v1.Version.ListBranches:output_type -> pano.v1.ListBranchesReply
-	32, // 52: pano.v1.Version.Merge:output_type -> pano.v1.MergeReply
-	44, // [44:53] is the sub-list for method output_type
-	35, // [35:44] is the sub-list for method input_type
-	35, // [35:35] is the sub-list for extension type_name
-	35, // [35:35] is the sub-list for extension extendee
-	0,  // [0:35] is the sub-list for field type_name
+	16, // 20: pano.v1.Result.ack:type_name -> pano.v1.Ack
+	17, // 21: pano.v1.Result.reject:type_name -> pano.v1.Reject
+	18, // 22: pano.v1.LogReply.entries:type_name -> pano.v1.LogEntry
+	22, // 23: pano.v1.Change.fields:type_name -> pano.v1.FieldChange
+	23, // 24: pano.v1.DiffReply.changes:type_name -> pano.v1.Change
+	18, // 25: pano.v1.RevertReply.commit:type_name -> pano.v1.LogEntry
+	29, // 26: pano.v1.ListBranchesReply.branches:type_name -> pano.v1.BranchInfo
+	33, // 27: pano.v1.MergeRequest.picks:type_name -> pano.v1.Pick
+	34, // 28: pano.v1.MergeReply.conflicts:type_name -> pano.v1.Conflict
+	18, // 29: pano.v1.MergeReply.commit:type_name -> pano.v1.LogEntry
+	3,  // 30: pano.v1.Card.FieldsEntry.value:type_name -> pano.v1.Field
+	5,  // 31: pano.v1.Card.YEntry.value:type_name -> pano.v1.YUpdates
+	3,  // 32: pano.v1.Edge.FieldsEntry.value:type_name -> pano.v1.Field
+	4,  // 33: pano.v1.Snapshot.CardsEntry.value:type_name -> pano.v1.Card
+	6,  // 34: pano.v1.Snapshot.EdgesEntry.value:type_name -> pano.v1.Edge
+	7,  // 35: pano.v1.Snapshot.ClientsEntry.value:type_name -> pano.v1.Mark
+	11, // 36: pano.v1.Board.Subscribe:input_type -> pano.v1.SubscribeRequest
+	14, // 37: pano.v1.Board.Submit:input_type -> pano.v1.Txn
+	9,  // 38: pano.v1.Board.Watch:input_type -> pano.v1.WatchRequest
+	19, // 39: pano.v1.Version.Commit:input_type -> pano.v1.CommitRequest
+	20, // 40: pano.v1.Version.Log:input_type -> pano.v1.LogRequest
+	24, // 41: pano.v1.Version.Diff:input_type -> pano.v1.DiffRequest
+	26, // 42: pano.v1.Version.Revert:input_type -> pano.v1.RevertRequest
+	28, // 43: pano.v1.Version.CreateBranch:input_type -> pano.v1.CreateBranchRequest
+	30, // 44: pano.v1.Version.ListBranches:input_type -> pano.v1.ListBranchesRequest
+	32, // 45: pano.v1.Version.Merge:input_type -> pano.v1.MergeRequest
+	12, // 46: pano.v1.Board.Subscribe:output_type -> pano.v1.Update
+	15, // 47: pano.v1.Board.Submit:output_type -> pano.v1.Result
+	10, // 48: pano.v1.Board.Watch:output_type -> pano.v1.VersionEvent
+	18, // 49: pano.v1.Version.Commit:output_type -> pano.v1.LogEntry
+	21, // 50: pano.v1.Version.Log:output_type -> pano.v1.LogReply
+	25, // 51: pano.v1.Version.Diff:output_type -> pano.v1.DiffReply
+	27, // 52: pano.v1.Version.Revert:output_type -> pano.v1.RevertReply
+	29, // 53: pano.v1.Version.CreateBranch:output_type -> pano.v1.BranchInfo
+	31, // 54: pano.v1.Version.ListBranches:output_type -> pano.v1.ListBranchesReply
+	35, // 55: pano.v1.Version.Merge:output_type -> pano.v1.MergeReply
+	46, // [46:56] is the sub-list for method output_type
+	36, // [36:46] is the sub-list for method input_type
+	36, // [36:36] is the sub-list for extension type_name
+	36, // [36:36] is the sub-list for extension extendee
+	0,  // [0:36] is the sub-list for field type_name
 }
 
 func init() { file_pano_proto_init() }
@@ -2587,12 +2823,12 @@ func file_pano_proto_init() {
 	if File_pano_proto != nil {
 		return
 	}
-	file_pano_proto_msgTypes[10].OneofWrappers = []any{
+	file_pano_proto_msgTypes[12].OneofWrappers = []any{
 		(*Update_Snapshot)(nil),
 		(*Update_Commit)(nil),
 		(*Update_Synced)(nil),
 	}
-	file_pano_proto_msgTypes[13].OneofWrappers = []any{
+	file_pano_proto_msgTypes[15].OneofWrappers = []any{
 		(*Result_Ack)(nil),
 		(*Result_Reject)(nil),
 	}
@@ -2602,7 +2838,7 @@ func file_pano_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_pano_proto_rawDesc), len(file_pano_proto_rawDesc)),
 			NumEnums:      0,
-			NumMessages:   40,
+			NumMessages:   43,
 			NumExtensions: 0,
 			NumServices:   2,
 		},

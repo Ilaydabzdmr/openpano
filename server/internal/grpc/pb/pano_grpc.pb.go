@@ -28,6 +28,7 @@ const _ = grpc.SupportPackageIsVersion9
 const (
 	Board_Subscribe_FullMethodName = "/pano.v1.Board/Subscribe"
 	Board_Submit_FullMethodName    = "/pano.v1.Board/Submit"
+	Board_Watch_FullMethodName     = "/pano.v1.Board/Watch"
 )
 
 // BoardClient is the client API for Board service.
@@ -44,6 +45,13 @@ type BoardClient interface {
 	// Txn must name the board and the client; later ones only need cs and ops.
 	// A result comes back for every transaction, in the order the board decided.
 	Submit(ctx context.Context, opts ...grpc.CallOption) (grpc.BidiStreamingClient[Txn, Result], error)
+	// Watch sends a VersionEvent every time the history of a board changes: a
+	// commit, revert or merge moved a branch head, or a branch was made. Read
+	// replicas serve it too (they forward the leader's events). The stream
+	// never carries data, only "look again": ask Version.Log / ListBranches.
+	// If the watcher falls behind, events are dropped and one kind "resync"
+	// takes their place.
+	Watch(ctx context.Context, in *WatchRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[VersionEvent], error)
 }
 
 type boardClient struct {
@@ -86,6 +94,25 @@ func (c *boardClient) Submit(ctx context.Context, opts ...grpc.CallOption) (grpc
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type Board_SubmitClient = grpc.BidiStreamingClient[Txn, Result]
 
+func (c *boardClient) Watch(ctx context.Context, in *WatchRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[VersionEvent], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &Board_ServiceDesc.Streams[2], Board_Watch_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[WatchRequest, VersionEvent]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Board_WatchClient = grpc.ServerStreamingClient[VersionEvent]
+
 // BoardServer is the server API for Board service.
 // All implementations must embed UnimplementedBoardServer
 // for forward compatibility.
@@ -100,6 +127,13 @@ type BoardServer interface {
 	// Txn must name the board and the client; later ones only need cs and ops.
 	// A result comes back for every transaction, in the order the board decided.
 	Submit(grpc.BidiStreamingServer[Txn, Result]) error
+	// Watch sends a VersionEvent every time the history of a board changes: a
+	// commit, revert or merge moved a branch head, or a branch was made. Read
+	// replicas serve it too (they forward the leader's events). The stream
+	// never carries data, only "look again": ask Version.Log / ListBranches.
+	// If the watcher falls behind, events are dropped and one kind "resync"
+	// takes their place.
+	Watch(*WatchRequest, grpc.ServerStreamingServer[VersionEvent]) error
 	mustEmbedUnimplementedBoardServer()
 }
 
@@ -115,6 +149,9 @@ func (UnimplementedBoardServer) Subscribe(*SubscribeRequest, grpc.ServerStreamin
 }
 func (UnimplementedBoardServer) Submit(grpc.BidiStreamingServer[Txn, Result]) error {
 	return status.Error(codes.Unimplemented, "method Submit not implemented")
+}
+func (UnimplementedBoardServer) Watch(*WatchRequest, grpc.ServerStreamingServer[VersionEvent]) error {
+	return status.Error(codes.Unimplemented, "method Watch not implemented")
 }
 func (UnimplementedBoardServer) mustEmbedUnimplementedBoardServer() {}
 func (UnimplementedBoardServer) testEmbeddedByValue()               {}
@@ -155,6 +192,17 @@ func _Board_Submit_Handler(srv interface{}, stream grpc.ServerStream) error {
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type Board_SubmitServer = grpc.BidiStreamingServer[Txn, Result]
 
+func _Board_Watch_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(WatchRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(BoardServer).Watch(m, &grpc.GenericServerStream[WatchRequest, VersionEvent]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type Board_WatchServer = grpc.ServerStreamingServer[VersionEvent]
+
 // Board_ServiceDesc is the grpc.ServiceDesc for Board service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -173,6 +221,11 @@ var Board_ServiceDesc = grpc.ServiceDesc{
 			Handler:       _Board_Submit_Handler,
 			ServerStreams: true,
 			ClientStreams: true,
+		},
+		{
+			StreamName:    "Watch",
+			Handler:       _Board_Watch_Handler,
+			ServerStreams: true,
 		},
 	},
 	Metadata: "pano.proto",

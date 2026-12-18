@@ -27,6 +27,11 @@ type Follower struct {
 	Client pb.BoardClient
 	Log    *slog.Logger
 
+	// Publish gets every history event the leader announces (a commit, merge,
+	// revert or new branch there), so watchers of the replica hear it too. Set
+	// it before Follow; nil means the replica does not forward events.
+	Publish func(board.VersionEvent)
+
 	// MaxBackoff caps the wait between reconnect attempts (default 3s).
 	MaxBackoff time.Duration
 
@@ -57,6 +62,46 @@ func (f *Follower) Follow(id string, b *board.Board) {
 		defer f.wg.Done()
 		f.run(id, b)
 	}()
+	if f.Publish != nil {
+		f.wg.Add(1)
+		go func() {
+			defer f.wg.Done()
+			f.watch(id)
+		}()
+	}
+}
+
+// watch forwards the leader's history events of one board. After a break it
+// publishes a "resync" so watchers reload what they may have missed.
+func (f *Follower) watch(id string) {
+	wait := 100 * time.Millisecond
+	for f.ctx.Err() == nil {
+		stream, err := f.Client.Watch(f.ctx, &pb.WatchRequest{Board: id})
+		if err == nil {
+			f.Publish(board.VersionEvent{Board: id, Kind: board.EvResync}) // (re)connected: anything may have happened
+			for {
+				ev, rerr := stream.Recv()
+				if rerr != nil {
+					err = rerr
+					break
+				}
+				wait = 100 * time.Millisecond
+				f.Publish(panogrpc.VersionEventFromPB(ev))
+			}
+		}
+		if f.ctx.Err() != nil {
+			return
+		}
+		f.Log.Debug("replica watch ended, will reconnect", "board", id, "err", err)
+		select {
+		case <-time.After(wait):
+		case <-f.ctx.Done():
+			return
+		}
+		if wait *= 2; wait > 3*time.Second {
+			wait = 3 * time.Second
+		}
+	}
 }
 
 // Stop ends every follower goroutine and waits for them.

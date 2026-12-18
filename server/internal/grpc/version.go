@@ -6,6 +6,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/pano-playground/server/internal/board"
 	"github.com/pano-playground/server/internal/doc"
 	"github.com/pano-playground/server/internal/grpc/pb"
 	"github.com/pano-playground/server/internal/vcs"
@@ -152,7 +153,11 @@ func (s *Server) Merge(_ context.Context, r *pb.MergeRequest) (*pb.MergeReply, e
 	if err != nil {
 		return nil, err
 	}
-	res, err := svc.Merge(r.GetBoard(), r.GetInto(), r.GetFrom(), r.GetStrategy(), r.GetAuthor(), r.GetMessage())
+	var picks []doc.Pick
+	for _, p := range r.GetPicks() {
+		picks = append(picks, doc.Pick{Kind: p.GetKind(), ID: p.GetId(), Field: p.GetField(), Side: p.GetSide()})
+	}
+	res, err := svc.MergeWith(r.GetBoard(), r.GetInto(), r.GetFrom(), vcs.MergeOptions{Strategy: r.GetStrategy(), Picks: picks, Author: r.GetAuthor(), Message: r.GetMessage()})
 	if err != nil {
 		return nil, vcErr(err)
 	}
@@ -161,4 +166,33 @@ func (s *Server) Merge(_ context.Context, r *pb.MergeRequest) (*pb.MergeReply, e
 		out.Conflicts = append(out.Conflicts, conflictToPB(c))
 	}
 	return out, nil
+}
+
+// VersionEventToPB and VersionEventFromPB convert a history event (also used by the replica follower).
+func VersionEventToPB(e board.VersionEvent) *pb.VersionEvent {
+	return &pb.VersionEvent{Board: e.Board, Kind: e.Kind, Branch: e.Branch, Head: e.Head, Author: e.Author, Message: e.Message, Time: e.Time}
+}
+
+func VersionEventFromPB(e *pb.VersionEvent) board.VersionEvent {
+	return board.VersionEvent{Board: e.GetBoard(), Kind: e.GetKind(), Branch: e.GetBranch(), Head: e.GetHead(), Author: e.GetAuthor(), Message: e.GetMessage(), Time: e.GetTime()}
+}
+
+// Watch streams the history events of one board until the caller leaves.
+// It works on a replica too: the follower feeds the replica's hub.
+func (s *Server) Watch(r *pb.WatchRequest, stream pb.Board_WatchServer) error {
+	if !board.ValidID(r.GetBoard()) {
+		return status.Error(codes.InvalidArgument, "bad board id")
+	}
+	ch, cancel := s.Hub.WatchVersions(r.GetBoard())
+	defer cancel()
+	for {
+		select {
+		case ev := <-ch:
+			if err := stream.Send(VersionEventToPB(ev)); err != nil {
+				return err
+			}
+		case <-stream.Context().Done():
+			return nil
+		}
+	}
 }

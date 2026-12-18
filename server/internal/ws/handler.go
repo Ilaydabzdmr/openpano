@@ -96,6 +96,7 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	ctx, stop := context.WithCancel(ctx)
 	defer stop()
 	go writeLoop(ctx, conn, cl, stop, h.Log)
+	go h.forwardEvents(ctx, boardID, bd, cl)
 
 	bd.Join(cl, since)
 	defer bd.Leave(cl)

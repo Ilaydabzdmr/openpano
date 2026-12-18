@@ -339,3 +339,31 @@ func TestReplicaCarriesStrokesAndLines(t *testing.T) {
 		}
 	})
 }
+
+// A watcher on the replica hears version events published on the leader.
+func TestReplicaForwardsVersionEvents(t *testing.T) {
+	l := startLeader(t, t.TempDir(), "127.0.0.1:0")
+	r := startReplica(t, t.TempDir(), l.addr)
+	r.f.Publish = r.hub.PublishVersion
+	write(t, l, "a", 1, card("a", "c1", 1))
+	if _, err := r.hub.Get("room"); err != nil {
+		t.Fatal(err)
+	}
+	ch, cancel := r.hub.WatchVersions("room")
+	defer cancel()
+	deadline := time.After(5 * time.Second)
+	tick := time.NewTicker(50 * time.Millisecond)
+	defer tick.Stop()
+	for {
+		select {
+		case ev := <-ch:
+			if ev.Kind == board.EvCommit && ev.Head == "h1" && ev.Message == "m" {
+				return
+			}
+		case <-tick.C:
+			l.hub.PublishVersion(board.VersionEvent{Board: "room", Kind: board.EvCommit, Branch: "main", Head: "h1", Message: "m"})
+		case <-deadline:
+			t.Fatal("replica never heard the leader's event")
+		}
+	}
+}

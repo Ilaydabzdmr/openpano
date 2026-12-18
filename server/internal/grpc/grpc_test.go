@@ -469,3 +469,39 @@ func TestVersionRPCsMatchWebSocketCommands(t *testing.T) {
 }
 
 func stampDoc(client string) doc.Stamp { return doc.Stamp{Wall: clock.Add(1), Client: client} }
+
+// Board.Watch streams the version events of one board, and only that board.
+func TestWatchStreamsVersionEvents(t *testing.T) {
+	e := start(t, 0)
+	ctx := ctx5(t)
+	w, err := e.bc.Watch(ctx, &pb.WatchRequest{Board: "wch"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	st, _ := e.bc.Submit(ctx)
+	_ = st.Send(&pb.Txn{Board: "wch", Client: "w", Cs: 1, Ops: []*pb.Op{createCard("w", "a", "one")}})
+	st.Recv()
+	// events of another board must not arrive
+	_, _ = e.vc.Commit(ctx, &pb.CommitRequest{Board: "other", Message: "x"})
+	c, err := e.vc.Commit(ctx, &pb.CommitRequest{Board: "wch", Author: "ann", Message: "m1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// the stream may start with a resync; skip it
+	var ev *pb.VersionEvent
+	for {
+		if ev, err = w.Recv(); err != nil {
+			t.Fatal(err)
+		}
+		if ev.Kind != "resync" {
+			break
+		}
+	}
+	if ev.Board != "wch" || ev.Kind != "commit" || ev.Head != c.Hash || ev.Author != "ann" || ev.Message != "m1" {
+		t.Fatalf("event %v", ev)
+	}
+	bad, _ := e.bc.Watch(ctx, &pb.WatchRequest{Board: "../bad"})
+	if _, err := bad.Recv(); status.Code(err) != codes.InvalidArgument {
+		t.Fatalf("bad board: %v", err)
+	}
+}

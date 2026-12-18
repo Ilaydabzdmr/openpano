@@ -56,6 +56,9 @@ func main() {
 	hub := board.NewHub(cfg)
 	defer hub.Close()
 	var svc *vcs.Service
+	if follower != nil {
+		follower.Publish = hub.PublishVersion // history events of the leader reach this replica's watchers
+	}
 	if follower == nil {
 		svc = vcs.NewService(hub, false)
 	} else {

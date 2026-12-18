@@ -1,23 +1,26 @@
 package ws
 
 import (
+	"context"
 	"encoding/json"
 	"errors"
 
 	"github.com/pano-playground/server/internal/board"
+	"github.com/pano-playground/server/internal/doc"
 	"github.com/pano-playground/server/internal/vcs"
 )
 
 // vcArgs is the union of every argument a version command takes.
 type vcArgs struct {
-	Message  string `json:"message"`
-	Expect   string `json:"expect"`
-	Ref      string `json:"ref"`
-	Limit    int    `json:"limit"`
-	From     string `json:"from"`
-	To       string `json:"to"`
-	Name     string `json:"name"`
-	Strategy string `json:"strategy"`
+	Message  string     `json:"message"`
+	Expect   string     `json:"expect"`
+	Ref      string     `json:"ref"`
+	Limit    int        `json:"limit"`
+	From     string     `json:"from"`
+	To       string     `json:"to"`
+	Name     string     `json:"name"`
+	Strategy string     `json:"strategy"`
+	Picks    []doc.Pick `json:"picks"` // merge: the user's answer per conflict
 }
 
 type vcReply struct {
@@ -65,7 +68,7 @@ func (h *Handler) runVC(boardID, branch, author string, m inbound) vcReply {
 	case "branch.list":
 		data, err = h.Svc.Branches(boardID)
 	case "merge":
-		data, err = h.Svc.Merge(boardID, branch, a.From, a.Strategy, author, a.Message)
+		data, err = h.Svc.MergeWith(boardID, branch, a.From, vcs.MergeOptions{Strategy: a.Strategy, Picks: a.Picks, Author: author, Message: a.Message})
 	default:
 		return fail(&vcs.Error{Code: "bad_request", Msg: "unknown command " + m.Cmd})
 	}
@@ -77,3 +80,24 @@ func (h *Handler) runVC(boardID, branch, author string, m inbound) vcReply {
 }
 
 func isNoBranch(err error) bool { return errors.Is(err, board.ErrNoBranch) }
+
+// vcEvent is the frame sent to every open connection of a board when its history changes.
+type vcEvent struct {
+	T string `json:"t"` // "vc.event"
+	board.VersionEvent
+}
+
+// forwardEvents sends the version events of the board to one connection until ctx ends.
+// Sending goes through the board's Reply, which never blocks.
+func (h *Handler) forwardEvents(ctx context.Context, boardID string, bd *board.Board, cl *board.Client) {
+	ch, cancel := h.Hub.WatchVersions(boardID)
+	defer cancel()
+	for {
+		select {
+		case ev := <-ch:
+			bd.Reply(cl, mustJSON(vcEvent{T: "vc.event", VersionEvent: ev}))
+		case <-ctx.Done():
+			return
+		}
+	}
+}

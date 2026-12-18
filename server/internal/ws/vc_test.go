@@ -125,3 +125,72 @@ func TestVersionCommandsWithoutServiceSayUnsupported(t *testing.T) {
 		t.Fatalf("got %v", e)
 	}
 }
+
+// A commit made on one connection is announced to every other open connection of the board, on any branch.
+func TestVersionEventsReachOtherConnections(t *testing.T) {
+	base := setupVC(t, true)
+	a, actx := dial(t, base+"/?board=room1", "u1")
+	b, bctx := dial(t, base+"/?board=room1", "u2")
+	readUntil(t, a, actx, "sync")
+	readUntil(t, b, bctx, "sync")
+	addCard(t, a, actx, "u1", 1, "c1", "one")
+	r := vc(t, a, actx, "1", "commit", map[string]any{"message": "ilk"})
+	head := r["data"].(map[string]any)["hash"].(string)
+	ev := readUntil(t, b, bctx, "vc.event")
+	if ev["kind"] != "commit" || ev["branch"] != "main" || ev["head"] != head || ev["board"] != "room1" {
+		t.Fatalf("event: %v", ev)
+	}
+	// a branch made on a: u2 hears it; a connection on that branch hears later commits of main too
+	vc(t, a, actx, "2", "branch.create", map[string]any{"name": "dal"})
+	if ev := readUntil(t, b, bctx, "vc.event"); ev["kind"] != "branch" || ev["branch"] != "dal" {
+		t.Fatalf("branch event: %v", ev)
+	}
+	c, cctx := dial(t, base+"/?board=room1&branch=dal", "u3")
+	readUntil(t, c, cctx, "sync")
+	addCard(t, a, actx, "u1", 2, "c2", "two")
+	vc(t, a, actx, "3", "commit", map[string]any{})
+	if ev := readUntil(t, c, cctx, "vc.event"); ev["kind"] != "commit" || ev["branch"] != "main" {
+		t.Fatalf("event on the branch connection: %v", ev)
+	}
+}
+
+// Merge conflicts come back as a list; the second call carries one pick per conflict.
+func TestMergePicksOverWebSocket(t *testing.T) {
+	base := setupVC(t, true)
+	a, actx := dial(t, base+"/?board=room1", "u1")
+	readUntil(t, a, actx, "sync")
+	addCard(t, a, actx, "u1", 1, "c1", "one")
+	vc(t, a, actx, "1", "commit", nil)
+	vc(t, a, actx, "2", "branch.create", map[string]any{"name": "dal"})
+	b, bctx := dial(t, base+"/?board=room1&branch=dal", "u2")
+	readUntil(t, b, bctx, "sync")
+	setText := func(c *websocket.Conn, ctx context.Context, who string, cs int, text string) {
+		raw, _ := json.Marshal(map[string]any{"t": "txn", "cs": cs, "ops": []any{map[string]any{
+			"type": "card.set", "id": "c1", "fields": map[string]any{"text": text},
+			"stamp": map[string]any{"w": time.Now().UnixMilli() + int64(cs)*10, "c": 0, "n": who},
+		}}})
+		if err := c.Write(ctx, websocket.MessageText, raw); err != nil {
+			t.Fatal(err)
+		}
+		readUntil(t, c, ctx, "commit")
+	}
+	setText(b, bctx, "u2", 1, "theirs")
+	vc(t, b, bctx, "1", "commit", nil)
+	setText(a, actx, "u1", 2, "ours")
+	vc(t, a, actx, "3", "commit", nil)
+
+	r := vc(t, a, actx, "4", "merge", map[string]any{"from": "dal"})
+	d := r["data"].(map[string]any)
+	if d["merged"] != false || len(d["conflicts"].([]any)) != 1 {
+		t.Fatalf("first call: %v", d)
+	}
+	r = vc(t, a, actx, "5", "merge", map[string]any{"from": "dal", "picks": []any{
+		map[string]any{"kind": "card", "id": "c1", "field": "text", "side": "theirs"},
+	}})
+	if r["t"] != "vc.ok" || r["data"].(map[string]any)["merged"] != true {
+		t.Fatalf("with picks: %v", r)
+	}
+	if e := vc(t, a, actx, "6", "merge", map[string]any{"from": "dal", "picks": []any{map[string]any{"kind": "card", "id": "c1", "side": "mine"}}}); e["code"] != "bad_request" {
+		t.Fatalf("bad pick: %v", e)
+	}
+}

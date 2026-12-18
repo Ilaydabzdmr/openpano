@@ -98,6 +98,28 @@ service Board {
   // Txn must name the board and the client; later ones only need cs and ops.
   // A result comes back for every transaction, in the order the board decided.
   rpc Submit(stream Txn) returns (stream Result);
+
+  // Watch sends a VersionEvent every time the history of a board changes: a
+  // commit, revert or merge moved a branch head, or a branch was made. Read
+  // replicas serve it too (they forward the leader's events). The stream
+  // never carries data, only "look again": ask Version.Log / ListBranches.
+  // If the watcher falls behind, events are dropped and one kind "resync"
+  // takes their place.
+  rpc Watch(WatchRequest) returns (stream VersionEvent);
+}
+
+message WatchRequest {
+  string board = 1;
+}
+
+message VersionEvent {
+  string board = 1;
+  string kind = 2;   // commit | revert | merge | branch | resync
+  string branch = 3;
+  string head = 4;   // commit hash the branch points to now
+  string author = 5;
+  string message = 6;
+  int64 time = 7;    // ms
 }
 
 message SubscribeRequest {
@@ -250,6 +272,15 @@ message MergeRequest {
   string strategy = 4; // "" (report conflicts, apply nothing) | ours | theirs | lww
   string author = 5;
   string message = 6;
+  repeated Pick picks = 7; // answers to the conflicts a first call reported; they win over strategy
+}
+
+// Pick is the answer for one conflict: take "ours" or "theirs".
+message Pick {
+  string kind = 1;
+  string id = 2;
+  string field = 3; // empty: the delete-versus-change conflict of the object
+  string side = 4;  // ours | theirs
 }
 
 message Conflict {
