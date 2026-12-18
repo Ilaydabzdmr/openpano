@@ -3,6 +3,11 @@
 // actor), same sequence numbers. Field values stay raw JSON bytes because a
 // field value is any JSON value (see PROTOCOL.md, "alanlar").
 //
+// Auth: every call needs gRPC metadata `authorization: Bearer <personal token>`
+// (create one with `pano login` or POST /api/auth/token). Missing or wrong
+// token: UNAUTHENTICATED. No access to the board: PERMISSION_DENIED. Rate
+// limit: RESOURCE_EXHAUSTED. Open streams end when access ends.
+//
 // Regenerate the Go code with `make proto` in server/ (see README).
 syntax = "proto3";
 

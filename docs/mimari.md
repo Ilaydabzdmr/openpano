@@ -383,10 +383,37 @@ farklı alan olduğundan eşzamanlı eklemeler birleşir. Silme `""` (tombstone)
 120 bayt). Sunucu adrese gitmez, önizleme yalnız kullanıcı verdiyse çıkar. Renk, dosya, görsel ve yorum kartlarındaki değişiklikler
 yalnız arayüzdedir.
 
+## 14. Kimlik, kapı çalma ve hız sınırı (M6, parça 2)
+
+**Hesaplar.** Yerel hesaplar `<data>/.auth/state.json` içinde durur (nokta ile başladığı için pano kimliği sayılmaz, `Hub.Existing` onu atlar). Parola argon2id ile saklanır; oturum ve kişisel token'ın yalnız sha256'sı yazılır. İlk kaydolan hesap yönetici (admin) olur; sonrası için `-open-registration` ya da yöneticinin `POST /api/admin/users` ile hesap açması gerekir. Kimlik tek bir arayüzün arkasındadır (`Auth.Identify(r)`: çerez ya da `Authorization: Bearer`); OAuth uygulanmadı, ama aynı arayüze takılabilir.
+
+**Oturum ve CSRF.** Çerez `HttpOnly`, `SameSite=Lax` ve TLS'te `Secure`. Çerezle gelen, durum değiştiren (GET dışı) HTTP isteği `X-CSRF-Token` ister (çift gönderim: `GET /api/auth/me` değeri verir); Bearer token'lı istek muaftır, çünkü tarayıcı onu kendiliğinden eklemez. Giriş ve kayıt `Origin` denetler, WebSocket'in `-origins` denetimi eskisi gibidir.
+
+**Sahip.** Var olmayan bir panoyu ilk açan (ana dal) onun sahibi olur; kopya (`NoCreate`) kimseyi sahip yapmaz. **Eski panolar için kural (migration):** hesaplardan önce var olan panoların sahibi yoktur; onlara yalnız yöneticiler doğrudan girer, öbürleri kapı çalar. Yönetici `PUT /api/boards/{id}/members` içinde `owner` alanıyla panoyu birine devredebilir. Roller: yok, konuk (izinli), üye, sahip, yönetici; sahip ve yönetici kapıyı yönetir.
+
+**Kapı.** Doğrudan girmeyen bağlantıya sunucu `{"t":"door","state":"closed"}` yollar ve pano verisi göndermez; yalnız `knock`, `cancel` kabul eder (kuyruktaki `txn`/`cursor` yok sayılır, bağlantı kapanmaz). Sahibin ve yöneticilerin bağlantısına `knocks` listesi canlı akar, `admit`/`deny` ile cevaplanır. Kabul bir izin (grant) yaratır: (pano, kullanıcı) başına, `now - kabul < 8 saat` ve (bağlı bağlantı var ya da son ayrılıştan en çok 1 dakika geçmiş). Böylece sayfa yenilemesi kapıdan geri çevrilmez. Bağlı biri her 3 saniyede ve her işlemde yeniden denetlenir; erişim biterse bağlantı "access ended" ile kapanır.
+
+**Zorlanan yerler.** WS katılımı ve her `txn`/`cursor`/`vc`; `/api/blobs` yükleme ve indirme (`blob.Handler.Gate`); gRPC `Board` ve `Version` çağrılarının hepsi (`authorize`), akışlar her 5 saniyede yeniden denetlenip erişim giderse kesilir; kopya lider bağlantısı, yalnız yönetici token'ı ile (`-leader-token-file` ya da `PANO_LEADER_TOKEN`) veri alır. Kopyanın kendi hesapları ve erişim listesi vardır. gRPC'de `authorization: Bearer <token>` metadata'sı şarttır; token `POST /api/auth/token` ile alınır, CLI'da `pano login`.
+
+**Hız sınırı (token bucket).** İşlem: kullanıcı başına 200/sn (adres 2 katı, patlama 2 katı); dosya yükleme 60/dk; kapı çalma 6/dk; giriş denemesi adres başına 20/dk. Bir (adres, kullanıcı adı) çifti art arda 5 kez yanlış girerse 2 sn'den başlayıp ikiye katlanan (en çok 15 dk) bekleme gelir. Bayraklar: `-limit-ops`, `-limit-blobs`, `-limit-knocks`, `-limit-logins`; 0 sınırı kapatır. Aşılırsa WS işlemi `rate limit: ...` nedeniyle reddedilir, gRPC `ResourceExhausted`, HTTP 429 ve `Retry-After` döner. Adres, `-trust-proxy` kapalıyken bağlantının uzak adresidir.
+
+**Tehdit modeli.**
+
+| Tehdit | Önlem |
+|---|---|
+| Girişsiz biri pano okur/yazar | WS, blob, gRPC kimlik ister (HTTP 401, `Unauthenticated`) |
+| Girişli ama izinsiz biri | Rol yoksa kapı; veri, snapshot, blob ve gRPC `PermissionDenied` ile kapalı |
+| Başka sitenin sayfası çerezle yazdırır | `SameSite=Lax`, CSRF belirteci, `Origin` denetimi |
+| Parola tahmini | argon2id, giriş sınırı ve üstel bekleme |
+| Çalınmış token | Yalnız hash saklanır; `DELETE /api/auth/tokens/{id}` ile iptal |
+| Kapıyı çalarak yığmak | Dakikada 6 çalma; bekleyen sahibe tek satır |
+| Pano kimliği ile dizin gezme | Kimlik regex'i; `.auth` regex'e uymaz |
+
+**Bilinen sınırlar (özet).** İzinler bellektedir: **sunucu yeniden başlarsa tüm konuk izinleri düşer** ve konuklar yeniden kapıyı çalar (sahip, yönetici ve üyeler etkilenmez, onların kaydı diskte). Hız sınırı sayaçları da süreç içidir. TLS'i bir ters vekil (reverse proxy) sağlar; `-trust-proxy` ile `X-Forwarded-*` okunur.
+
 ## Bilinen sınırlar
 
-- Kimlik doğrulama, yetki, hız sınırı yok. `-origins` yalnız tarayıcı kökenini sınırlar. Bir istemci başkasının adına yazamaz
-  (damga `client` kontrolü) ama bağlantı kimliği rastgele bir dizedir.
+- Kimlik, kapı çalma ve hız sınırı bölüm 14'tedir; sınırları orada (izinler bellekte, harici kimlik sağlayıcı yok). Bir istemci başkasının adına yazamaz (damga `client` kontrolü); bağlantı kimliği hâlâ rastgele bir dizedir ama sunucu görünen adı hesaptan alır.
 - Panolar bellekte yaşar ve süreç kapanana dek kapanmaz (boşta pano boşaltma yok).
 - `cs` işaretleri 24 saat tutulur; daha eski bir yeniden gönderim çift uygulanabilir (kart yaratma yine "id kullanılmış" ile reddedilir,
   `set` ise zararsız).
@@ -398,5 +425,5 @@ yalnız arayüzdedir.
 - Versiyonlama: ref CAS'ı yalnız süreç içi (bir veri dizini = bir süreç). Merge'de ortak ata, ortak atalar içinden en
   yenisidir (criss-cross tarihçede en iyi birleştirme değil). Eski istemciler `restore` işlemlerini tanımaz; sunucu ve
   istemci birlikte güncellenmeli. Tombstone GC ve delta saklama açık.
-- gRPC kapısında kimlik doğrulama ve TLS yok; adres yerel kalmalı. Kopya failover yapmaz, yalnız ana dalı izler.
+- gRPC kapısında TLS yok (token düz metin gider); açık ağda bir TLS sonlandırıcının arkasına konmalı. Kopya failover yapmaz, yalnız ana dalı izler.
 - Zengin metin yalnız not ve belge kartında, düz metin olarak; sıkıştırma yok (bölüm 10). To-do ve başlık hâlâ LWW. Kalan kart türleri: [yol-haritasi.md](yol-haritasi.md).

@@ -124,6 +124,21 @@ Varlık ve imleç. WAL'a yazılmaz, `seq` almaz, kaybolması önemsizdir. İmle�
 Sunucu bir istemcinin gönderim tamponu (512 mesaj) dolarsa onu bekletmez, bağlantıyı `1013` koduyla
 keser; istemci yeniden bağlanıp `since` ile eksiklerini ister.
 
+## Kimlik ve kapı (M6)
+
+Sunucu kimlik ayarlıysa (`panod` varsayılanı) `/ws` yükseltmesi çerez ya da `Authorization: Bearer` ister; yoksa HTTP 401, WebSocket açılmaz.
+Görünen ad hesabın kullanıcı adıdır (`hello.name` yok sayılır). `hello`'dan sonra:
+
+- Doğrudan girebilen (sahip, yönetici, üye, geçerli izni olan) için doğrudan `sync` gelir, ardından `{"t":"role","role":"owner|admin|member|guest","user":"<hesap id>"}`.
+- Doğrudan giremeyen için önce `{"t":"door","state":"closed","owner":"<ad>"}` gelir ve pano verisi yoktur. Bu aşamada istemci
+  `{"t":"knock"}` (bekleme: `door` `waiting`) ve `{"t":"cancel"}` yollar; sahip `admit`/`deny` derse `door` `open` (ardından `sync`, `role`) ya da `rejected` gelir.
+  Çalma sınırı aşılırsa `door` `closed` ile `"limited": <sn>` gelir. Bu aşamada gelen `txn`/`cursor` yok sayılır; `open`'dan sonra yeniden gönderilmeli.
+- Sahip ve yönetici bağlantısına `{"t":"knocks","list":[{"id":"<hesap id>","name":"...","at":<ms>}]}` canlı gelir; `{"t":"admit","user":"<id>"}` ve `{"t":"deny","user":"<id>"}` ile cevaplanır.
+- Erişim biterse (izin süresi, üyelikten çıkarılma) sunucu bağlantıyı "access ended" ile kapatır; yeniden bağlanan kapıyı görür.
+- İşlem hız sınırı aşılırsa `reject` `reason` `rate limit: ...` olur.
+
+Bu çerçeveleri bilmeyen eski istemci kapıdan geçemez. Kimlik ayarsız sunucuda (yalnız test) hiçbiri gelmez.
+
 ## Sürüm kontrolü (version control), eklenti
 
 Eski istemciler bu bölümü hiç bilmeden çalışmaya devam eder; `v` 1 kalır. Sunucu özelliği `sync`
@@ -203,7 +218,7 @@ başına yeni bir `commit` olur, kartın `y.text` listesine eklenir (snapshot'ta
 ## gRPC kapısı (M3)
 
 Şema: [`pano.proto`](pano.proto) (paket `pano.v1`). WebSocket ile aynı op, damga ve commit modeli; aynı doğrulama.
-`Op.fields` içindeki değerler JSON baytlarıdır (WebSocket'teki ham JSON ile aynı). Kimlik doğrulama yoktur.
+`Op.fields` içindeki değerler JSON baytlarıdır (WebSocket'teki ham JSON ile aynı). Her çağrı `authorization: Bearer <kişisel token>` metadata'sı taşır (token `POST /api/auth/token` ya da `pano login`); yoksa `Unauthenticated`, pano izni yoksa `PermissionDenied`, hız sınırı `ResourceExhausted`. Açık akışlar erişim giderse kesilir.
 
 **`Board.Subscribe(SubscribeRequest{board, branch, since, full}) returns (stream Update)`**
 `Update`, `Snapshot`, `Commit` ya da `Synced{seq}` taşır. `since` tarihçe içindeyse yalnız `seq > since` commit'leri gelir;

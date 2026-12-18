@@ -116,16 +116,21 @@ Alan bazlı LWW, aynı metni iki kişi aynı anda yazınca birini kaybeder. Not 
 - Çizgi kartlara bağlanmaz (uçlar serbest noktadır); `drawing` kartı yaratıldıktan sonra yalnız taşınır ve boyutlanır.
 - Çizim fırçaları basittir: tek kalem, sabit renk ve boyut listesi, silgi bir çizgiyi bütün siler.
 
-## M6 birleştirmeyi tamamla (parça 1 bitti, parça 2 sırada)
+## M6 birleştirmeyi tamamla (bitti)
 
 - [x] **Revert/merge ve Yjs metni** (parça 1). Sunucu `card.yreset` ile Y listesini değiştirir; merge iki listenin birleşimidir. Karar: mimari.md bölüm 10.
-- [x] **Alan alan çakışma çözümü** (parça 1). Geçmiş panelinde her çakışma için `ours`/`theirs` seçimi; protokolde `merge` `picks`. CLI'da sürüm komutu olmadığından `pano merge` eklenmedi.
+- [x] **Alan alan çakışma çözümü** (parça 1). Geçmiş panelinde her çakışma için `ours`/`theirs` seçimi; protokolde `merge` `picks`. CLI'da `pano branch` ve `pano merge` (`--pick kind/id[/field]=ours|theirs`) var.
 - [x] **Canlı bildirim** (parça 1). WS `vc.event`, gRPC `Board.Watch`, kopya lider olaylarını iletir; Geçmiş paneli kendini yeniler.
-- [ ] **Parça 2:**
-- **Kimlik ve pano erişimi ("kapı çalma" modeli).** Şu an herkes her panoya yazabiliyor; başkaları kullanacaksa bu şart.
-  - Her panonun bir sahibi var. Sahip (ve isteğe bağlı bir yönetici rolü) doğrudan girer. Başkası "kapı çalar"; sahip bir bekleme kutusu görür ve "İçeri al" ya da reddet der.
-  - İzin oturum başınadır. Kullanıcı ayrılınca biter; sayfa yenilemesi düşürmesin diye yaklaşık 1 dakikalık yeniden bağlanma toleransı vardır. En çok 8 saat geçerlidir.
-  - Sunucuda zorlanır: WS katılımı, op gönderimi, `/api/blobs` ve gRPC (token ile kimlik) izni denetler. İzni olmayan ne anlık görüntü ne canlı akış alır. Ardından hız sınırı.
+- [x] **Kimlik ve pano erişimi, "kapı çalma"** (parça 2). Yerel hesaplar (argon2id), oturum çerezi ve kişisel token; sahip ve yönetici doğrudan girer, başkası kapıyı çalar, sahip bekleme kutusundan "İçeri al" ya da "Reddet" der. İzin oturum başınadır (ayrılınca yaklaşık 1 dakika tolerans, en çok 8 saat). WS katılımı, op gönderimi, `/api/blobs`, gRPC ve kopya bağlantısında sunucuda zorlanır; kullanıcı ve adres başına hız sınırı vardır. Karar ve tehdit modeli: mimari.md bölüm 14.
+
+**Açık kalanlar (M6):**
+
+- Harici kimlik sağlayıcı (OAuth/OIDC) yok; arayüz takılabilir (`auth.Auth` kimliği `Identify` ile çözer) ama uygulaması yok.
+- Parola sıfırlama, e-posta doğrulama ve iki adımlı doğrulama yok; yönetici hesabı yeni parola veremez (yalnız yeni hesap açar).
+- Kapı izinleri bellektedir: sunucu yeniden başlarsa herkes yeniden kapıyı çalar (üyeler ve sahip etkilenmez).
+- Hız sınırı sayaçları süreç içidir; birden çok süreç (kopya dahil) her biri kendi sınırını tutar.
+- Sahip yalnız yönetici eliyle devredilir (`PUT /api/boards/{id}/members`, `owner`); pano silme ve yönetici arayüzü yok (hesap açmak için `POST /api/admin/users`).
+- Dallar kendi panosu sayılmaz: erişim ana panonun sahibine göre, ama dal kendi canlı panosu olarak bağlanır; dal başına ayrı üye listesi yok.
 
 ## Ayrıca (sıra bağımsız)
 

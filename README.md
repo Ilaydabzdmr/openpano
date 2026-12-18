@@ -51,8 +51,10 @@ npm install
 npm run dev
 ```
 
-Sonra iki sekmede aynı panoyu aç: <http://localhost:5173/?board=demo&name=Ayla> ve
-<http://localhost:5173/?board=demo&name=Berk>. Adres çubuğuna `board` ve `name` yazmazsan giriş formu çıkar.
+İlk açılışta kayıt ekranı çıkar: ilk hesap yönetici olur. Başka biri için ya `panod -open-registration`
+ile açık kayıt, ya da yöneticinin hesap açması gerekir. Aynı panoyu iki tarayıcı profilinde dene: panoyu
+ilk açan sahibi olur, ikinci kullanıcı kapıyı çalar, sahip sağ üstteki kutudan "İçeri al" der.
+Adres: <http://localhost:5173/?board=demo> (`board` yoksa pano seçme formu çıkar).
 
 Tek süreçte (derlenmiş ön yüzü sunucu sunar):
 
@@ -63,12 +65,18 @@ cd ../server && go run ./cmd/panod -static ../web/dist   # http://127.0.0.1:8787
 
 Sunucu bayrakları: `-addr` (127.0.0.1:8787), `-data` (./data), `-static`, `-origins`
 (izin verilen WebSocket origin kalıpları), `-snapshot-every` (1000 commit), `-ytext` (not metni için Yjs; varsayılan kapalı), `-max-blob` (bir dosya yüklemesinin sınırı, 25 MiB).
-Kimlik doğrulama yok: istemci rastgele bir id ve görünen ad gönderir.
+Kimlik ve erişim: `-open-registration` (herkes hesap açabilsin; kapalıyken yalnız ilk hesap ve yöneticinin açtıkları),
+`-trust-proxy` (ters vekilin arkasında `X-Forwarded-*` oku), `-leader-token-file` (kopya: liderin yönetici token'ı; ya da
+`PANO_LEADER_TOKEN`), hız sınırları `-limit-ops` (200/sn), `-limit-blobs` (60/dk), `-limit-knocks` (6/dk), `-limit-logins`
+(20/dk); 0 sınırı kapatır. Hesaplar `<data>/.auth/` altındadır. Kapı izinleri bellektedir, sunucu açılınca konuklar yeniden
+kapıyı çalar. Eski (hesaplardan önceki) panoların sahibi yoktur: yalnız yönetici girer, başkası kapı çalar, yönetici devredebilir.
+Ayrıntı: [docs/mimari.md](docs/mimari.md#14-kimlik-kapı-çalma-ve-hız-sınırı-m6-parça-2).
 
 ## Komut satırı (pano) ve gRPC
 
 `panod` WebSocket'in yanında gRPC dinler (`-grpc-addr`, varsayılan `127.0.0.1:8788`, boş bırakılırsa kapalı).
-Kimlik doğrulama yok; adres yerel kalmalı.
+gRPC ve CLI kişisel token ister: önce `./pano login -u ad` (parola `PANO_PASSWORD` ya da stdin; token
+`~/.config/pano/token`, 0600; `PANO_TOKEN` onu ezer), `./pano logout` çıkarır. Açık ağda TLS sonlandırıcı koy.
 
 ```sh
 cd server && go build -o pano ./cmd/pano       # --addr ya da PANO_ADDR ile adres
@@ -79,6 +87,8 @@ cd server && go build -o pano ./cmd/pano       # --addr ya da PANO_ADDR ile adre
 ./pano commit oda -m "ilk hâl"         # sürüm kaydı
 ./pano log oda                         # --json ile makine okuması için
 ./pano revert oda <commit|dal>
+./pano branch oda deneme            # dal aç; ./pano branch oda listeler
+./pano merge oda deneme --into main     # çakışmayı yalnız bildirir; --strategy ya da --pick card/ab/text=theirs ile çözülür
 ```
 
 Salt okunur kopya: `panod -addr :8789 -grpc-addr 127.0.0.1:8790 -data ./kopya -replica-of 127.0.0.1:8788`.
@@ -134,7 +144,7 @@ docs/       mimari, kararlar, yol haritası
 
 ## Sınırlar
 
-Kimlik doğrulama, yetkilendirme ve hız sınırı yok (gRPC dahil); yalnız yerel denemeler için. Ayrıntı:
+Kimlik, kapı çalma ve hız sınırı var (WS, blob, gRPC); OAuth, parola sıfırlama ve TLS yok, izinler bellekte. Ayrıntı:
 [docs/mimari.md](docs/mimari.md#bilinen-sinirlar).
 
 ## Lisans
