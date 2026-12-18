@@ -7,6 +7,7 @@
 //	pano log    <board> [--ref r] [-n limit]
 //	pano commit <board> [-m message]
 //	pano revert <board> <commit-or-branch> [-m message]
+//	pano branch <board> [<name>]   pano merge <board> <from>   pano login -u <user>   pano logout
 //
 // Output is for people; --json prints machine readable JSON instead.
 package main
@@ -36,8 +37,14 @@ usage: pano [--addr host:port] [--json] <command> [args]
   log    <board> [--ref r] [-n limit]                  version history
   commit <board> [-m message] [--branch b]            record a version
   revert <board> <commit|branch> [-m message]         make the board look like that version
+  branch <board> [<name> [--from ref]]                list branches, or make one
+  merge  <board> <from> [--into b] [--strategy s] [--pick kind/id/field=ours|theirs]
+                                                       merge a branch; without --strategy conflicts are only reported
+  login  [--http URL] -u <user>                        get a personal token (password: $PANO_PASSWORD or stdin)
+  logout                                               revoke and forget the token
 
---addr defaults to $PANO_ADDR or 127.0.0.1:8788. There is no authentication.
+--addr defaults to $PANO_ADDR or 127.0.0.1:8788. The token comes from $PANO_TOKEN or the file
+pano login wrote (~/.config/pano/token, mode 0600).
 `
 
 func main() {
@@ -56,6 +63,7 @@ type app struct {
 	err    io.Writer
 	json   bool
 	author string
+	addr   string
 }
 
 func run(ctx context.Context, args []string, in io.Reader, out, errw io.Writer) int {
@@ -77,17 +85,19 @@ func run(ctx context.Context, args []string, in io.Reader, out, errw io.Writer) 
 		fmt.Fprint(out, usage)
 		return 0
 	}
-	conn, err := grpc.NewClient(*addr, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	dopts := append([]grpc.DialOption{grpc.WithTransportCredentials(insecure.NewCredentials())}, dialCreds()...)
+	conn, err := grpc.NewClient(*addr, dopts...)
 	if err != nil {
 		fmt.Fprintln(errw, "error:", err)
 		return 1
 	}
 	defer conn.Close()
-	a := &app{ctx: ctx, conn: conn, in: in, out: out, err: errw, json: *asJSON, author: *author}
+	a := &app{ctx: ctx, conn: conn, in: in, out: out, err: errw, json: *asJSON, author: *author, addr: *addr}
 
 	cmds := map[string]func([]string) error{
 		"watch": a.watch, "apply": a.apply, "export": a.export, "import": a.importCmd,
 		"log": a.log, "commit": a.commit, "revert": a.revert,
+		"login": a.login, "logout": a.logout, "branch": a.branch, "merge": a.merge,
 	}
 	f, ok := cmds[cmd]
 	if !ok {
