@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { open } from './auth';
 
 test('two tabs typing in one note at the same time both survive', async ({ browser }) => {

@@ -1,4 +1,4 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import { open } from './auth';
 
 const board = () => `s${Date.now().toString(36)}${Math.floor(Math.random() * 1e6).toString(36)}`;
