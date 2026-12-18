@@ -242,7 +242,7 @@ func TestValidatorRules(t *testing.T) {
 		{"set on tombstone is allowed (no-op)", []Op{set("c2", st(3, "A"), "text", `"x"`)}, ""},
 		{"duplicate create", []Op{create("c1", st(3, "A"), nil)}, "already used"},
 		{"create over tombstone", []Op{create("c2", st(3, "A"), nil)}, "already used"},
-		{"unknown kind", []Op{{Type: OpCardCreate, ID: "k", Kind: "table", Stamp: st(3, "A")}}, "unknown card kind"},
+		{"unknown kind", []Op{{Type: OpCardCreate, ID: "k", Kind: "sketch", Stamp: st(3, "A")}}, "unknown card kind"},
 		{"field not allowed", []Op{set("c1", st(3, "A"), "evil", `1`)}, "not allowed"},
 		{"pos wrong type", []Op{set("c1", st(3, "A"), "pos", `{"x":"a","y":1}`)}, "want {x,y}"},
 		{"pos extra key", []Op{set("c1", st(3, "A"), "pos", `{"x":1,"y":1,"z":2}`)}, "want {x,y}"},

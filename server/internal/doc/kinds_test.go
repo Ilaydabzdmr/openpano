@@ -54,7 +54,7 @@ func TestKindFieldValidation(t *testing.T) {
 		{"file ok", "file", map[string]string{"hash": `"` + goodHash + `"`, "name": `"r.pdf"`}, true},
 		{"file long name", "file", map[string]string{"name": `"` + strings.Repeat("a", 300) + `"`}, false},
 		{"placement common", "file", map[string]string{"pos": `{"x":1,"y":2}`, "size": `{"w":3,"h":4}`, "color": `"#fff"`}, true},
-		{"unknown kind", "table", nil, false},
+		{"unknown kind", "sketch", nil, false},
 		{"note keeps old fields", "note", map[string]string{"text": `"x"`, "title": `"y"`, "items": `[]`}, true},
 		{"note url", "note", map[string]string{"url": `"https://x.org"`}, false},
 	}

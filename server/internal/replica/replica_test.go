@@ -285,3 +285,29 @@ func TestReplicaBootstrapsFromSnapshot(t *testing.T) {
 	write(t, l2, "w", 13, card("w", "s13", 13))
 	converge(t, l2, r)
 }
+
+// Column and table cards reach the replica with their nesting and cell fields.
+func TestReplicaCarriesNestingAndTableFields(t *testing.T) {
+	l := startLeader(t, t.TempDir(), "127.0.0.1:0")
+	card("w", "warm", 0) // starts the shared clock
+	mk := func(id, kind string, f map[string]string) doc.Op {
+		fs := map[string]json.RawMessage{}
+		for k, v := range f {
+			fs[k] = json.RawMessage(v)
+		}
+		return doc.Op{Type: doc.OpCardCreate, ID: id, Kind: kind, Stamp: doc.Stamp{Wall: clock.Add(1), Client: "w"}, Fields: fs}
+	}
+	write(t, l, "w", 1, mk("col", "column", nil), mk("n1", "note", map[string]string{"parent": `"col"`, "order": `"V"`}),
+		mk("tb", "table", map[string]string{"row.r1": `"V"`, "col.c1": `"V"`, "cell.r1.c1": `"x"`}))
+	r := startReplica(t, t.TempDir(), l.addr)
+	if _, err := r.hub.Get("room"); err != nil {
+		t.Fatal(err)
+	}
+	converge(t, l, r)
+	bd, _ := r.hub.Get("room")
+	bd.Inspect(func(s *doc.State) {
+		if c := s.Children("col"); len(c) != 1 || c[0] != "n1" || s.Cell("tb", "r1", "c1") != "x" {
+			t.Errorf("replica: children %v cell %q", c, s.Cell("tb", "r1", "c1"))
+		}
+	})
+}

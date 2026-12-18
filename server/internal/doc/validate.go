@@ -8,6 +8,7 @@ import (
 	"math"
 	"net/url"
 	"regexp"
+	"strings"
 )
 
 // Limits protect the server from oversized or hostile input.
@@ -61,11 +62,47 @@ var cardSpecs = map[string]map[string]bool{
 	"audio": fieldSet("pos", "size", "color", "hash", "title", "name"),
 	"video": fieldSet("pos", "size", "color", "hash", "title", "name"),
 	"file":  fieldSet("pos", "size", "color", "hash", "title", "name"),
+	// nesting and structured kinds (M5 part 2)
+	"column":   fieldSet("pos", "size", "color", "title", "collapsed"),
+	"table":    fieldSet("pos", "size", "color", "title"), // plus row.*, col.*, cell.*.* (dynamicField)
+	"document": fieldSet("pos", "size", "color", "title", "text"),
+	"map":      fieldSet("pos", "size", "color", "lat", "lng", "zoom", "label"),
 }
+
+// A card of any kind except a column may sit in a column: parent names the column,
+// order is its fractional-index key there (tree.go). Added to every spec at start-up.
+func init() {
+	for kind, spec := range cardSpecs {
+		if kind != "column" {
+			spec["parent"], spec["order"] = true, true
+		}
+	}
+}
+
+var (
+	rowColRe = regexp.MustCompile(`^(row|col)\.[A-Za-z0-9_-]{1,32}$`)
+	cellRe   = regexp.MustCompile(`^cell\.[A-Za-z0-9_-]{1,32}\.[A-Za-z0-9_-]{1,32}$`)
+)
+
+const maxCellBytes = 2000
+
+// allowFor says which field names a card of this kind may carry. Table fields are
+// open-ended (one per row, column and cell), so they are matched by pattern.
+func allowFor(kind string) func(string) bool {
+	spec := cardSpecs[kind]
+	return func(name string) bool {
+		if spec[name] {
+			return true
+		}
+		return kind == "table" && (rowColRe.MatchString(name) || cellRe.MatchString(name))
+	}
+}
+
+func setAllow(m map[string]bool) func(string) bool { return func(n string) bool { return m[n] } }
 
 // maxField caps the byte length of string fields that need a tighter limit than MaxFieldBytes.
 var maxField = map[string]int{"url": 2048, "name": 255, "author": 64, "alt": 1024, "value": 9}
-var edgeFields = map[string]bool{"label": true, "color": true}
+var edgeFields = setAllow(map[string]bool{"label": true, "color": true})
 
 // ErrDuplicate is returned by Validator.Check when the transaction was
 // already accepted (same client, same or older cs). It is not a failure: the
@@ -192,8 +229,11 @@ func (v *Validator) checkOp(client string, op *Op, cards, edges, gone map[string
 		if ex, _ := v.cardExists(op.ID, cards, gone); ex {
 			return errors.New("card id already used")
 		}
-		f, err := v.checkFields(op.Fields, spec)
+		f, err := v.checkFields(op.Fields, allowFor(op.Kind))
 		if err != nil {
+			return err
+		}
+		if err := v.checkParent(op.ID, f, cards, gone); err != nil {
 			return err
 		}
 		op.Fields = f
@@ -206,7 +246,7 @@ func (v *Validator) checkOp(client string, op *Op, cards, edges, gone map[string
 		if ex, alive := v.cardExists(op.ID, cards, gone); !ex || alive {
 			return errors.New("card is not deleted")
 		}
-		f, err := v.checkFields(op.Fields, cardSpecs[v.kindOf(op.ID)])
+		f, err := v.checkFields(op.Fields, allowFor(v.kindOf(op.ID)))
 		if err != nil {
 			return err
 		}
@@ -237,9 +277,15 @@ func (v *Validator) checkOp(client string, op *Op, cards, edges, gone map[string
 		if len(op.Fields) == 0 {
 			return errors.New("no fields")
 		}
-		f, err := v.checkFields(op.Fields, cardSpecs[v.kindOf(op.ID)])
+		f, err := v.checkFields(op.Fields, allowFor(v.kindOf(op.ID)))
+		if err != nil {
+			return err
+		}
+		if err := v.checkParent(op.ID, f, cards, gone); err != nil {
+			return err
+		}
 		op.Fields = f
-		return err
+		return nil
 	case OpCardYUpdate:
 		if !v.lim.YText {
 			return errors.New("unknown op type")
@@ -247,8 +293,8 @@ func (v *Validator) checkOp(client string, op *Op, cards, edges, gone map[string
 		if ex, alive := v.cardExists(op.ID, cards, gone); !ex || !alive {
 			return errors.New("unknown card")
 		}
-		if c := v.st.Cards[op.ID]; c != nil && c.Kind != "note" {
-			return errors.New("rich text is for notes only")
+		if c := v.st.Cards[op.ID]; c != nil && c.Kind != "note" && c.Kind != "document" {
+			return errors.New("rich text is for notes and documents only")
 		}
 		if len(op.Fields) != 1 {
 			return errors.New("want exactly one field")
@@ -300,13 +346,13 @@ func (v *Validator) checkOp(client string, op *Op, cards, edges, gone map[string
 }
 
 // checkFields validates the fields and returns a compacted copy of the map.
-func (v *Validator) checkFields(fields map[string]json.RawMessage, allowed map[string]bool) (map[string]json.RawMessage, error) {
+func (v *Validator) checkFields(fields map[string]json.RawMessage, allowed func(string) bool) (map[string]json.RawMessage, error) {
 	if fields == nil {
 		return nil, nil
 	}
 	out := make(map[string]json.RawMessage, len(fields))
 	for name, raw := range fields {
-		if !allowed[name] {
+		if !allowed(name) {
 			return nil, fmt.Errorf("field %q not allowed", name)
 		}
 		if len(raw) > v.lim.MaxFieldBytes || (maxField[name] > 0 && len(raw) > 6*maxField[name]) {
@@ -358,6 +404,29 @@ func (v *Validator) checkYFields(id string, fields map[string]json.RawMessage) (
 	return out, nil
 }
 
+// checkParent: a card may name as parent only a live column, and never itself. Null
+// (server unset) and "" mean "not in a column". The server's own restore ops skip
+// this: a revert may bring back a card whose column is gone, and the card then
+// simply shows on the board (tree.go).
+func (v *Validator) checkParent(id string, f map[string]json.RawMessage, cards, gone map[string]bool) error {
+	raw, ok := f["parent"]
+	if !ok || (v.server && string(raw) == "null") {
+		return nil
+	}
+	var p string
+	_ = json.Unmarshal(raw, &p) // type already checked
+	if p == "" {
+		return nil
+	}
+	if p == id {
+		return errors.New("a card cannot be its own parent")
+	}
+	if _, alive := v.cardExists(p, cards, gone); !alive || v.kindOf(p) != "column" {
+		return errors.New("parent is not a live column")
+	}
+	return nil
+}
+
 func finite(p *float64) bool { return p != nil && !math.IsNaN(*p) && !math.IsInf(*p, 0) }
 
 func strictDecode(raw []byte, dst any) error {
@@ -367,6 +436,20 @@ func strictDecode(raw []byte, dst any) error {
 }
 
 func checkFieldType(name string, raw []byte) error {
+	if strings.HasPrefix(name, "row.") || strings.HasPrefix(name, "col.") {
+		var s string // "" removes the row or column
+		if err := json.Unmarshal(raw, &s); err != nil || (s != "" && !ValidKey(s)) {
+			return errors.New("want a fractional index key or \"\" (removed)")
+		}
+		return nil
+	}
+	if strings.HasPrefix(name, "cell.") {
+		var s string
+		if err := json.Unmarshal(raw, &s); err != nil || len(s) > maxCellBytes {
+			return fmt.Errorf("want a string of at most %d bytes", maxCellBytes)
+		}
+		return nil
+	}
 	switch name {
 	case "pos":
 		var p struct{ X, Y *float64 }
@@ -413,7 +496,31 @@ func checkFieldType(name string, raw []byte) error {
 		if err := json.Unmarshal(raw, &s); err != nil || !hashRe.MatchString(s) {
 			return errors.New("want a 64 character lowercase hex SHA-256")
 		}
-	case "resolved":
+	case "parent":
+		var s string
+		if err := json.Unmarshal(raw, &s); err != nil || (s != "" && !idRe.MatchString(s)) {
+			return errors.New("want a column id or \"\"")
+		}
+	case "order":
+		var s string
+		if err := json.Unmarshal(raw, &s); err != nil || !ValidKey(s) {
+			return errors.New("want a fractional index key (digits 0-9A-Za-z, not ending in 0)")
+		}
+	case "lat", "lng":
+		var f *float64
+		lim := 90.0
+		if name == "lng" {
+			lim = 180
+		}
+		if err := json.Unmarshal(raw, &f); err != nil || !finite(f) || *f < -lim || *f > lim {
+			return fmt.Errorf("want a number between -%g and %g", lim, lim)
+		}
+	case "zoom":
+		var f *float64
+		if err := json.Unmarshal(raw, &f); err != nil || !finite(f) || *f != math.Trunc(*f) || *f < 0 || *f > 19 {
+			return errors.New("want a whole number from 0 to 19")
+		}
+	case "resolved", "collapsed":
 		var b bool
 		if err := json.Unmarshal(raw, &b); err != nil {
 			return errors.New("want true or false")
