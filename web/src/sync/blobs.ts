@@ -1,6 +1,8 @@
 // Files for image, audio, video and file cards: the bytes go to the server's
 // blob store, the card keeps only the SHA-256 the server answers with.
 
+import { csrfHeader } from '../auth';
+
 export type Uploaded = { hash: string; size: number; fresh: boolean };
 
 /** Types the server accepts (server/internal/blob). A file with another type is refused before upload. */
@@ -18,7 +20,8 @@ export const kindOfType = (type: string): 'image' | 'audio' | 'video' | 'file' =
 export const uploadBlob = async (base: string, board: string, file: Blob, doFetch: typeof fetch = fetch): Promise<Uploaded> => {
   const res = await doFetch(`${base}/api/blobs?board=${encodeURIComponent(board)}`, {
     method: 'POST',
-    headers: { 'Content-Type': typeOf(file) },
+    credentials: 'include',
+    headers: { 'Content-Type': typeOf(file), ...csrfHeader() },
     body: file,
   });
   const body = (await res.json().catch(() => ({}))) as Partial<Uploaded> & { error?: string };

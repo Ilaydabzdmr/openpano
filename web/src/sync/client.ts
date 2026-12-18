@@ -12,7 +12,7 @@
 import * as Y from 'yjs';
 import { applyCommit, applyOp, cloneState, emptyState } from './doc';
 import { Clock } from './hlc';
-import { VcError, type Commit, type Op, type Peer, type ServerMsg, type Stamp, type State, type VcEvent } from './types';
+import { VcError, type Commit, type DoorState, type Knock, type Role, type Op, type Peer, type ServerMsg, type Stamp, type State, type VcEvent } from './types';
 
 export const PROTOCOL_VERSION = 1;
 
@@ -69,6 +69,16 @@ export class BoardClient {
   readonly name: string;
   status: Status = 'connecting';
   peers: Peer[] = [];
+  /** Door of the board: 'open' once the server let us in (or at once for owner, admin and members). */
+  door: DoorState | 'connecting' = 'connecting';
+  doorOwner = '';
+  /** Seconds until we may knock again, when the server's knock limit was hit. */
+  doorLimited = 0;
+  role: Role | null = null;
+  /** Account id of this connection (the server decides it, not the hello). */
+  userId = '';
+  /** People waiting outside; only the owner and admins receive this. */
+  knocks: Knock[] = [];
   cursors = new Map<string, Cursor>();
   docVersion = 0;
   ephVersion = 0;
@@ -173,6 +183,9 @@ export class BoardClient {
       this.ws = null;
       this.failVc('offline', 'connection lost');
       this.setStatus('offline');
+      this.door = 'connecting';
+      this.role = null;
+      this.knocks = [];
       this.peers = [];
       this.cursors.clear();
       this.bumpEph();
@@ -192,6 +205,31 @@ export class BoardClient {
     ws?.close();
     this.failVc('offline', 'connection closed');
     this.setStatus('offline');
+  }
+
+  // ---- door ----
+
+  /** Knock on the door; the owner (or an admin) answers from their inbox. */
+  knock(): void {
+    this.rawSend({ t: 'knock' });
+  }
+  /** Take the knock back. */
+  cancelKnock(): void {
+    this.rawSend({ t: 'cancel' });
+  }
+  /** Owner or admin: let someone in / turn them away. */
+  admit(user: string): void {
+    this.rawSend({ t: 'admit', user });
+  }
+  deny(user: string): void {
+    this.rawSend({ t: 'deny', user });
+  }
+  /** True once the board has been shown at least once (a later drop keeps showing it). */
+  get everSynced(): boolean {
+    return this.hasSynced;
+  }
+  get canManage(): boolean {
+    return this.role === 'owner' || this.role === 'admin';
   }
 
   private scheduleReconnect() {
@@ -241,6 +279,7 @@ export class BoardClient {
           for (const c of m.commits ?? []) this.applyConfirmed(c);
         }
         this.hasSynced = true;
+        this.door = 'open';
         this.retry = 0;
         this.setStatus('online');
         this.bumpDoc();
@@ -279,6 +318,23 @@ export class BoardClient {
       case 'presence':
         this.peers = m.peers;
         if (!this.peers.some((p) => p.id !== this.clientId)) this.cursors.clear();
+        this.bumpEph();
+        return;
+      case 'door':
+        this.door = m.state;
+        this.doorOwner = m.owner ?? '';
+        this.doorLimited = m.limited ?? 0;
+        // Anything sent while the door was shut was dropped by the server: send it again.
+        if (m.state === 'open') for (const p of this.pending) { p.sentGen = -1; this.sendPending(p, this.gen); }
+        this.bumpEph();
+        return;
+      case 'role':
+        this.role = m.role;
+        this.userId = m.user;
+        this.bumpEph();
+        return;
+      case 'knocks':
+        this.knocks = m.list ?? [];
         this.bumpEph();
         return;
       case 'cursor':

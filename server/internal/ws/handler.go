@@ -361,7 +361,8 @@ func (s *session) door(ctx context.Context, frames <-chan inbound, conn *websock
 					wt, answer = nil, nil
 				}
 				state("closed", nil)
-			case "ping":
+			case "ping", "txn", "cursor":
+				// a reconnecting page may still send what it had queued; the client resends after "open"
 			default:
 				conn.Close(websocket.StatusPolicyViolation, "the door is closed")
 				return auth.RoleNone

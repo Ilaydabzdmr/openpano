@@ -29,6 +29,12 @@ export type State = {
   clients: Record<string, Mark>;
 };
 
+/** Where this connection stands at the board's door (see protocol/PROTOCOL.md). */
+export type DoorState = 'closed' | 'waiting' | 'rejected' | 'open';
+export type Role = 'guest' | 'member' | 'owner' | 'admin';
+/** Someone waiting outside; `id` is the account id the owner answers with. */
+export type Knock = { id: string; name: string; at: number };
+
 export type Peer = { id: string; name: string };
 
 export type ServerMsg =
@@ -39,6 +45,9 @@ export type ServerMsg =
   | { t: 'ack'; cs: number; dup: boolean }
   | { t: 'presence'; peers: Peer[] }
   | { t: 'cursor'; id: string; x: number | null; y: number | null }
+  | { t: 'door'; state: DoorState; owner?: string; limited?: number }
+  | { t: 'role'; role: Role; user: string }
+  | { t: 'knocks'; list: Knock[] }
   | { t: 'vc.ok'; rid: string; data?: unknown }
   | { t: 'vc.err'; rid: string; code: string; reason: string }
   | ({ t: 'vc.event' } & VcEvent);
