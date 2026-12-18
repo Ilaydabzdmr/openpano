@@ -276,6 +276,38 @@ Kararlar: kopya yalnız ana dalı izler ve sürüm komutları (commit, merge) su
 Bilinen sınırlar: güncelleme listesi sıkıştırılmaz (sunucuda Yjs yok); büyük notta açılış, listenin tamamını uygulamak kadar
 sürer. Sınır 100 bin güncelleme ya da 64 MiB; dolunca yeni güncelleme reddedilir.
 
+## 11. Kart türleri ve dosyalar (M5, parça 1)
+
+**Alan beyaz listesi.** Her kart türü hangi alanları taşıyabileceğini `cardSpecs` içinde bildirir
+(`internal/doc/validate.go`). `pos`, `size`, `color` her türde vardır. Listede olmayan alan işlemi reddettirir. Alanın
+değeri `checkFieldType` ile alan adına göre denetlenir (dize, boyut sınırı, url için http/https, `value` için hex renk,
+`board` için pano kimliği, `hash` için 64 haneli küçük harfli hex). `note`, `heading`, `todo` eski geniş kümeyi korur,
+çünkü daha önce yazılmış panolar geçerli kalmalı. `card.set` kartın türünü şu sırayla bulur: aynı işlem, aynı gruptaki
+kabul edilmiş işlemler, durum. Reddedilen işlem türü de geride bırakmaz (atomiklik).
+
+| tür | alanlar |
+| --- | --- |
+| `link` | `url`, `title`, `description` |
+| `swatch` | `value`, `title` |
+| `boardlink` | `board`, `title` |
+| `comment` | `text`, `author`, `resolved` |
+| `image` | `hash`, `title`, `alt`, `name` |
+| `audio`, `video`, `file` | `hash`, `title`, `name` |
+
+Sunucu `link` adresine hiç gitmez (önizleme, başlık çekme yok). Arayüz adresi yalnız http/https ise bağlantı olarak gösterir.
+
+**Dosyalar.** Baytlar kartta değil, panonun içerik adresli deposunda (`data/<pano>/objects`, M2 ile aynı depo, `PutBlob`)
+durur; kart yalnız SHA-256'sını (`hash`) taşır. Böylece WAL, snapshot, gRPC ve versiyonlama büyük bayt görmez.
+`POST /api/blobs?board=ID` gövdesi ham bayttır, `Content-Type` izin listesinde olmalıdır (SVG ve HTML yok: betik
+taşıyabilir). Cevap `{hash,size,fresh}`; aynı bayt ikinci kez gelirse `200` ve `fresh:false` (yazılmaz). Sınır aşılırsa
+`413` (`Content-Length` ya da okurken `MaxBytesReader`), tür dışıysa `415`, görsel denen bayt görsel değilse `415`.
+`GET /api/blobs/HASH?board=ID` bayt döner; olmayan hash `404`, bayt olmayan bir nesne (commit, tree) de `404`.
+Dönen tür **baytlardan** bulunur (yükleyicinin beyanından değil); görsel/ses/video/pdf satır içi, gerisi `attachment`
+ve `application/octet-stream`. Her cevapta `nosniff` ve `Content-Security-Policy: sandbox` vardır. Tarayıcıdan çağrı,
+WebSocket ile aynı `-origins` kalıplarına (ya da aynı kökene) bağlıdır. Kimlik doğrulama yok (aşağıda).
+
+Sınırlar: blob GC yok, kart yaratılırken `hash`'in varlığı denetlenmez, salt okunur kopyada uç nokta kapalı.
+
 ## Bilinen sınırlar
 
 - Kimlik doğrulama, yetki, hız sınırı yok. `-origins` yalnız tarayıcı kökenini sınırlar. Bir istemci başkasının adına yazamaz
@@ -284,11 +316,11 @@ sürer. Sınır 100 bin güncelleme ya da 64 MiB; dolunca yeni güncelleme redde
 - `cs` işaretleri 24 saat tutulur; daha eski bir yeniden gönderim çift uygulanabilir (kart yaratma yine "id kullanılmış" ile reddedilir,
   `set` ise zararsız).
 - Sayfa yenilenince bekleyen (gönderilmemiş) işlemler kaybolur; yalnız bağlantı kopmaları korunur.
-- Yalnız `note`, `heading`, `todo` kartları ve kenarlar; kenar uç noktası (handle) bilgisi saklanmaz.
+- Kart türleri: `note`, `heading`, `todo`, `link`, `swatch`, `boardlink`, `comment`, `image`, `audio`, `video`, `file` (bölüm 11); sütun, tablo, belge, harita, eskiz yok. Kenar uç noktası (handle) bilgisi saklanmaz.
 - Boyutlandırma arayüzde yok (`size` alanı protokolde var).
 - Tombstone ve `clients` işaretleri dışında GC yok.
 - Versiyonlama: ref CAS'ı yalnız süreç içi (bir veri dizini = bir süreç). Merge'de ortak ata, ortak atalar içinden en
   yenisidir (criss-cross tarihçede en iyi birleştirme değil). Eski istemciler `restore` işlemlerini tanımaz; sunucu ve
   istemci birlikte güncellenmeli. Tombstone GC ve delta saklama açık.
 - gRPC kapısında kimlik doğrulama ve TLS yok; adres yerel kalmalı. Kopya failover yapmaz, yalnız ana dalı izler.
-- Zengin metin yalnız not kartında, düz metin olarak; sıkıştırma yok (bölüm 10). To-do ve başlık hâlâ LWW. Görsel kartlar: [yol-haritasi.md](yol-haritasi.md).
+- Zengin metin yalnız not kartında, düz metin olarak; sıkıştırma yok (bölüm 10). To-do ve başlık hâlâ LWW. Kalan kart türleri: [yol-haritasi.md](yol-haritasi.md).

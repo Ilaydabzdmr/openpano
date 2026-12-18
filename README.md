@@ -23,6 +23,7 @@ varlık (presence). Yol haritası: [docs/yol-haritasi.md](docs/yol-haritasi.md).
 | Okuma ölçeklenir mi, tek yazıcı bozulur mu? | Salt okunur kopya (`-replica-of`): lideri `Subscribe` ile izler, yazmayı lider bilgisiyle reddeder; lider düşerse kaldığı `seq`'ten devam eder | [docs/mimari.md](docs/mimari.md#9-grpc-kapisi-ve-salt-okunur-kopya-m3) |
 | Yavaş abone sistemi yavaşlatır mı? | Hayır: tamponu dolan abone kesilir (`UNAVAILABLE`), `since` ile geri döner | [docs/mimari.md](docs/mimari.md#9-grpc-kapisi-ve-salt-okunur-kopya-m3) |
 | Aynı notu iki kişi aynı anda yazarsa? | `-ytext`: not metni Yjs CRDT'si; sunucu birleştirmez, sıralar, WAL'a yazar, yayar; sürüm ve kopya aynı listeyi taşır, revert/merge metne dokunmaz | [docs/mimari.md](docs/mimari.md#10-zengin-metin-yjs-m4) |
+| Dosya ve bağlantı kartları nasıl tutulur? | Kart yalnız alanlarını ve dosyanın SHA-256'sını taşır; baytlar panonun içerik adresli deposunda (`POST /api/blobs`, tekilleştirme, boyut ve tür sınırı). Her tür kendi alan listesini bildirir | [docs/mimari.md](docs/mimari.md#11-kart-türleri-ve-dosyalar-m5-parça-1) |
 
 Mesaj biçimi: [protocol/PROTOCOL.md](protocol/PROTOCOL.md).
 
@@ -58,7 +59,7 @@ cd ../server && go run ./cmd/panod -static ../web/dist   # http://127.0.0.1:8787
 ```
 
 Sunucu bayrakları: `-addr` (127.0.0.1:8787), `-data` (./data), `-static`, `-origins`
-(izin verilen WebSocket origin kalıpları), `-snapshot-every` (1000 commit), `-ytext` (not metni için Yjs; varsayılan kapalı).
+(izin verilen WebSocket origin kalıpları), `-snapshot-every` (1000 commit), `-ytext` (not metni için Yjs; varsayılan kapalı), `-max-blob` (bir dosya yüklemesinin sınırı, 25 MiB).
 Kimlik doğrulama yok: istemci rastgele bir id ve görünen ad gönderir.
 
 ## Komut satırı (pano) ve gRPC

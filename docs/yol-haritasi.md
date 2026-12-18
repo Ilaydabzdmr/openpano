@@ -22,7 +22,7 @@ Yapılanlar (ayrıntı: [mimari.md](mimari.md#7-geri-getirme-restore-karari-m2),
 
 Kalanlar:
 
-- Görsel baytları için HTTP uç noktası (`/api/blobs`): depo API'si (`PutBlob/GetBlob`) hazır, uç nokta M5 ile birlikte.
+- Görsel baytları için HTTP uç noktası (`/api/blobs`): M5 birinci parçada yapıldı.
 - Yeni bir commit'in açık diğer sekmelere canlı bildirimi (şimdilik panel kendi işlemlerinde ve açılırken tazelenir).
 - Çapraz (criss-cross) tarihçelerde tek ortak ata seçimi; birden çok aday için özyinelemeli birleştirme.
 - Merge canlı `ours` ile `from` dalının **commit'lenmiş** ucunu karşılaştırır.
@@ -63,15 +63,34 @@ Alan bazlı LWW, aynı metni iki kişi aynı anda yazınca birini kaybeder. Not 
 - Kalan: Yjs güncellemesinin içeriği sunucuda doğrulanmaz (yalnız base64 ve boyut); bozuk bir güncelleme istemcide
   atlanır, ama kötü niyetli biri metni silebilir. Yetki işi ile birlikte.
 
-## M5 kalan kart türleri
+## M5 kalan kart türleri (parça 1 bitti)
 
-Bağlantı (link), görsel, sütun, pano bağlantısı, yorum, tablo, çizgi, eskiz, çizim, renk örneği, belge, ses, harita, video,
-dosya. Gerektirdikleri:
+Üç parçaya bölündü.
 
-- Dosya içeren türler (görsel, ses, video, dosya) için nesne deposu (M2'nin content-addressed deposu ile ortak) ve yükleme uç noktası.
-- Sütun ve iç içe kartlar için sıralı liste birleştirme (CRDT ya da kesirli indeks).
-- Çizim/eskiz (stroke listesi) için ekleme-ağırlıklı yapı: stroke'lar değişmez, tek tek eklenir/silinir.
-- Her tür için alan beyaz listesi ve doğrulaması (`internal/doc/validate.go`).
+**Parça 1 (bitti):**
+
+- Tür başına alan beyaz listesi ve doğrulaması: `internal/doc/validate.go` içinde `cardSpecs` (tür -> alan kümesi) ve
+  `checkFieldType` (alan adı -> tür denetimi). Yeni tür bir satır. `card.set` kartın kendi türünün listesine göre denetlenir
+  (tür aynı işlemde, aynı gruptaki önceki işlemde ya da durumda aranır).
+- Yalnız alanlardan oluşan türler: `link` (url, title, description; sunucu adrese hiç gitmez, yalnız http/https kabul),
+  `swatch` (value = hex renk), `boardlink` (board = hedef pano kimliği), `comment` (text, author, resolved).
+- Dosya yükleme: `internal/blob`, `POST /api/blobs?board=ID` ve `GET /api/blobs/HASH?board=ID`. SHA-256 ile tekilleştirme
+  (aynı bayt ikinci kez yazılmaz), boyut sınırı (`-max-blob`, 25 MiB), tür izin listesi, tür ve içerik uyumu (görsel
+  denen bayt görsel olmalı). Kart yalnız `hash` taşır. Dosya türleri: `image`, `audio`, `video`, `file`.
+- Arayüz: araç çubuğunda + Link, + Color, + Board link, + Comment, + File (dosyanın türüne göre kart türü seçilir).
+- M2'deki "büyük yüklemede gizli, sonra görünür" davranışı bu uç nokta için geçerli değil: yükleme eşzamanlıdır, kart
+  yüklemeden sonra yaratılır; ayrı bir gizli durum yok.
+
+**Parça 1'den kalanlar:**
+
+- Blob'lar hiçbir şeyden erişilemez sayılmıyor ve silinmiyor (kart silinse de bayt depoda kalır); blob GC yok.
+- Kart yaratılırken `hash`'in depoda olup olmadığına bakılmaz (doğrulayıcı depoya erişmez); istemci önce yükler.
+- Salt okunur kopyada `/api/blobs` kapalı (kopya blob'ları çoğaltmıyor).
+- Yükleme belleğe okunur (en çok `-max-blob`); akışlı yazma ve parça parça yükleme yok.
+
+**Parça 2:** sütun ve iç içe kartlar (sıralı liste birleştirme: CRDT ya da kesirli indeks), tablo.
+
+**Parça 3:** belge, harita, çizgi, eskiz/çizim (stroke listesi; stroke'lar değişmez, tek tek eklenir/silinir).
 
 ## Ayrıca (sıra bağımsız)
 

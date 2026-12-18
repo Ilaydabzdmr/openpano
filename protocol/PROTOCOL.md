@@ -24,7 +24,7 @@ Sıralama: önce `w`, sonra `c`, sonra `n` (metin sırasıyla). Büyük olan kaz
 
 | `type` | alanlar | anlamı |
 | --- | --- | --- |
-| `card.create` | `id`, `kind`, `fields`, `stamp` | Yeni kart. `kind`: `note`, `heading`, `todo`. |
+| `card.create` | `id`, `kind`, `fields`, `stamp` | Yeni kart. `kind`: `note`, `heading`, `todo`, `link`, `swatch`, `boardlink`, `comment`, `image`, `audio`, `video`, `file`. Her türün alan listesi sabittir (aşağıda). |
 | `card.set` | `id`, `fields`, `stamp` | Verilen alanları yazar; her alan ayrı birleşir. |
 | `card.delete` | `id`, `stamp` | Kartı siler (kalıcı, bkz. mimari belgesi). |
 | `edge.create` | `id`, `from`, `to`, `fields`, `stamp` | İki kart arasında kenar. İki uç da canlı olmalı. |
@@ -151,6 +151,24 @@ gelen `txn` içinde `unknown op type` ile reddedilir. Bunlar normal `commit` mes
 aynı biçimde gelir. `fields` içindeki `null` "bu alan yok" demektir. Bu op'ları bilmeyen eski bir
 istemci birleştirme kuralını yanlış çalıştırır; sürüm kontrolünü açan sunucu ile istemci birlikte güncellenmelidir.
 Karar ve gerekçe: `docs/mimari.md`, bölüm 7.
+
+## Kart türleri ve dosyalar (M5)
+
+Her tür yalnız kendi alanlarını taşır; başka alan `field "x" not allowed` ile reddedilir. Ortak: `pos {x,y}`, `size {w,h}`,
+`color` (dize). Türler: `link` (`url` boş ya da http/https, en çok 2048 bayt; `title`; `description`), `swatch`
+(`value` = `#rgb`, `#rrggbb` ya da `#rrggbbaa`; `title`), `boardlink` (`board` pano kimliği ya da boş; `title`),
+`comment` (`text`, `author` en çok 64 bayt, `resolved` bool), `image` (`hash`, `title`, `alt`, `name`), `audio`, `video`,
+`file` (`hash`, `title`, `name` en çok 255 bayt). `hash`: dosya baytlarının SHA-256 değeri, 64 küçük harfli hex. Kart
+şekli (op, snapshot, `pano.proto`) değişmedi; yeni türler yalnız yeni `kind` değeri ve yeni alan adlarıdır.
+
+**Dosya yükleme (HTTP, WebSocket dışı):**
+
+- `POST /api/blobs?board=ID`, gövde ham bayt, `Content-Type` izin listesinde (png, jpeg, gif, webp, mp3/ogg/wav/mp4/webm/aac ses,
+  mp4/webm/ogg/quicktime video, pdf, zip, düz metin, octet-stream). Cevap `201 {"hash","size","fresh":true}`; aynı bayt
+  daha önce yüklenmişse `200` ve `fresh:false`. Hatalar `{"error":...}`: `400` (pano kimliği, boş gövde), `403` (köken),
+  `413` (`-max-blob`, varsayılan 25 MiB), `415` (tür).
+- `GET /api/blobs/HASH?board=ID` baytları döner (`404` yoksa, `400` hash biçimi bozuksa). Tür baytlardan bulunur.
+- Önce yükle, sonra `card.create` ile `hash`'i yaz. Sunucu kart yaratılırken hash'in varlığına bakmaz.
 
 ## Zengin metin, eklenti (M4)
 
