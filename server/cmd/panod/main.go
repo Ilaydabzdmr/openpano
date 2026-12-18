@@ -16,6 +16,7 @@ import (
 	"google.golang.org/grpc"
 	"google.golang.org/grpc/credentials/insecure"
 
+	"github.com/pano-playground/server/internal/blob"
 	"github.com/pano-playground/server/internal/board"
 	grpcgate "github.com/pano-playground/server/internal/grpc"
 	"github.com/pano-playground/server/internal/replica"
@@ -33,6 +34,7 @@ func main() {
 	replicaOf := flag.String("replica-of", "", "run as a read-only replica of the panod whose gRPC address this is (main branches only; writes are refused)")
 	leaderWS := flag.String("leader-ws", "", "replica only: WebSocket URL of the leader, passed on in write refusals")
 	ytext := flag.Bool("ytext", false, "rich text for notes: accept Yjs updates (card.yupdate); the server stores and forwards them, it does not merge")
+	maxBlob := flag.Int64("max-blob", blob.DefaultMax, "size limit of one uploaded file in bytes (image, audio, video, file cards)")
 	flag.Parse()
 
 	log := slog.New(slog.NewTextHandler(os.Stderr, nil))
@@ -68,6 +70,11 @@ func main() {
 	mux := http.NewServeMux()
 	mux.Handle("/ws", &ws.Handler{Hub: hub, Svc: svc, OriginPatterns: strings.Split(*origins, ","), Log: log})
 	mux.HandleFunc("/healthz", func(w http.ResponseWriter, _ *http.Request) { _, _ = w.Write([]byte("ok")) })
+	if follower == nil { // a replica has no write path, so no uploads
+		bh := &blob.Handler{Dir: *data, Max: *maxBlob, Origins: strings.Split(*origins, ","), ValidID: board.ValidID, Log: log}
+		mux.Handle("/api/blobs", bh)
+		mux.Handle("/api/blobs/", bh)
+	}
 	if *static != "" {
 		mux.Handle("/", http.FileServer(http.Dir(*static)))
 	}
