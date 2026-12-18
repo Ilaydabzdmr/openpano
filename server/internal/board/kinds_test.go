@@ -2,6 +2,7 @@ package board
 
 import (
 	"encoding/json"
+	"fmt"
 	"testing"
 
 	"github.com/pano-playground/server/internal/doc"
@@ -111,6 +112,65 @@ func TestNestingKindsSurviveWALReplayAndSnapshot(t *testing.T) {
 		got := stateOf(again).Content()
 		if string(got.Cards["m"].Fields["label"]) != `"Istanbul"` || string(got.Cards["n1"].Fields["order"]) != `"W"` {
 			t.Fatalf("snapEvery %d: fields: %+v", snapEvery, got.Cards)
+		}
+	}
+}
+
+func strokeVal(n int) string {
+	return fmt.Sprintf(`{"c":"#1E1E1E","w":3,"p":[%d,%d,%d,%d]}`, n, n, n+5, n+9)
+}
+
+// Line, sketch and drawing cards: strokes written by two clients come back after a restart,
+// a deleted stroke stays deleted, a changed stroke is refused.
+func TestLineAndStrokesSurviveWALReplayAndSnapshot(t *testing.T) {
+	for _, snapEvery := range []int{1000, 2} {
+		cfg := testCfg(t.TempDir())
+		cfg.SnapshotEvery = snapEvery
+		b, err := Open(cfg)
+		if err != nil {
+			t.Fatal(err)
+		}
+		c1, c2 := NewClient("a1", "a", 256), NewClient("b1", "b", 256)
+		b.Join(c1, -1)
+		until(t, c1, "sync")
+		b.Join(c2, -1)
+		until(t, c2, "sync")
+		mk := func(client, id, kind string, f map[string]string) doc.Op {
+			fs := map[string]json.RawMessage{}
+			for k, v := range f {
+				fs[k] = json.RawMessage(v)
+			}
+			return doc.Op{Type: doc.OpCardCreate, ID: id, Kind: kind, Stamp: stampFor(client), Fields: fs}
+		}
+		set := func(client, id, name, val string) doc.Op {
+			return doc.Op{Type: doc.OpCardSet, ID: id, Stamp: stampFor(client), Fields: map[string]json.RawMessage{name: json.RawMessage(val)}}
+		}
+		b.Submit(c1, 1, []doc.Op{
+			mk("a1", "ln", "line", map[string]string{"x1": `10`, "y1": `10`, "x2": `100`, "y2": `60`, "bend": `5`, "endArrow": `true`}),
+			mk("a1", "sk", "sketch", nil),
+		})
+		until(t, c1, "commit")
+		b.Submit(c1, 2, []doc.Op{set("a1", "sk", "strokes.a1", strokeVal(1))})
+		until(t, c1, "commit")
+		b.Submit(c2, 1, []doc.Op{set("b1", "sk", "strokes.b1", strokeVal(2)), set("b1", "sk", "strokes.b2", strokeVal(3))})
+		until(t, c2, "commit")
+		b.Submit(c2, 2, []doc.Op{set("b1", "sk", "strokes.b2", `""`)})
+		until(t, c2, "commit")
+		b.Submit(c1, 3, []doc.Op{set("a1", "sk", "strokes.a1", strokeVal(7))})
+		until(t, c1, "reject")
+		b.Close()
+		again := openBoard(t, cfg)
+		stateOf(again)
+		var ids []string
+		var ln int
+		again.Inspect(func(s *doc.State) {
+			for _, k := range s.Strokes("sk") {
+				ids = append(ids, k.ID)
+			}
+			ln = len(s.Cards["ln"].Fields)
+		})
+		if len(ids) != 2 || ids[0] != "a1" || ids[1] != "b1" || ln != 6 {
+			t.Fatalf("snapEvery %d: strokes %v, line fields %d", snapEvery, ids, ln)
 		}
 	}
 }

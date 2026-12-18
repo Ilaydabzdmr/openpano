@@ -67,6 +67,13 @@ var cardSpecs = map[string]map[string]bool{
 	"table":    fieldSet("pos", "size", "color", "title"), // plus row.*, col.*, cell.*.* (dynamicField)
 	"document": fieldSet("pos", "size", "color", "title", "text"),
 	"map":      fieldSet("pos", "size", "color", "lat", "lng", "zoom", "label"),
+	// line and strokes (M5 part 3). A line is a card of its own: both ends are points
+	// relative to the card's top left, bend is the sideways bulge of the curve.
+	"line": fieldSet("pos", "size", "color", "x1", "y1", "x2", "y2", "bend", "startArrow", "endArrow", "dashed", "weight", "label"),
+	// sketch sits on the board with a fixed frame; drawing is a free-hand layer with no frame.
+	// Both hold their strokes as strokes.<id> fields (strokes.go).
+	"sketch":  fieldSet("pos", "size", "color", "title"),
+	"drawing": fieldSet("pos", "size", "color"),
 }
 
 // A card of any kind except a column may sit in a column: parent names the column,
@@ -94,6 +101,9 @@ func allowFor(kind string) func(string) bool {
 		if spec[name] {
 			return true
 		}
+		if (kind == "sketch" || kind == "drawing") && strokeFieldRe.MatchString(name) {
+			return true
+		}
 		return kind == "table" && (rowColRe.MatchString(name) || cellRe.MatchString(name))
 	}
 }
@@ -119,14 +129,16 @@ type Validator struct {
 	edges   map[string]bool // created in batch
 	gone    map[string]bool // cards deleted in batch
 	clients map[string]uint64
-	server  bool              // server-made ops: restore allowed, null (= unset) field values allowed
-	kinds   map[string]string // kinds of cards created in batch
-	cur     map[string]string // kinds of cards created by the transaction being checked
+	server  bool                            // server-made ops: restore allowed, null (= unset) field values allowed
+	kinds   map[string]string               // kinds of cards created in batch
+	cur     map[string]string               // kinds of cards created by the transaction being checked
+	str     map[string]map[string]strokeRec // stroke fields written earlier in the batch (strokes.go)
+	curStr  map[string]map[string]strokeRec // ... by the transaction being checked
 }
 
 // NewValidator starts a batch on top of st.
 func NewValidator(st *State, lim Limits) *Validator {
-	return &Validator{st: st, lim: lim, cards: map[string]bool{}, edges: map[string]bool{}, gone: map[string]bool{}, clients: map[string]uint64{}, kinds: map[string]string{}}
+	return &Validator{st: st, lim: lim, cards: map[string]bool{}, edges: map[string]bool{}, gone: map[string]bool{}, clients: map[string]uint64{}, kinds: map[string]string{}, str: map[string]map[string]strokeRec{}}
 }
 
 // kindOf is the kind of a card the transaction, the batch or the state knows.
@@ -187,6 +199,7 @@ func (v *Validator) Check(client string, cs uint64, in []Op) ([]Op, error) {
 	edges := map[string]bool{}
 	gone := map[string]bool{}
 	v.cur = map[string]string{}
+	v.curStr = map[string]map[string]strokeRec{}
 	for i := range ops {
 		if err := v.checkOp(client, &ops[i], cards, edges, gone); err != nil {
 			return nil, fmt.Errorf("op %d (%s): %w", i, ops[i].Type, err)
@@ -204,6 +217,7 @@ func (v *Validator) Check(client string, cs uint64, in []Op) ([]Op, error) {
 	for k, kind := range v.cur {
 		v.kinds[k] = kind
 	}
+	v.commitStrokes()
 	if cs != 0 {
 		v.clients[client] = cs
 	}
@@ -234,6 +248,9 @@ func (v *Validator) checkOp(client string, op *Op, cards, edges, gone map[string
 			return err
 		}
 		if err := v.checkParent(op.ID, f, cards, gone); err != nil {
+			return err
+		}
+		if err := v.checkStrokes(op.ID, f); err != nil {
 			return err
 		}
 		op.Fields = f
@@ -282,6 +299,9 @@ func (v *Validator) checkOp(client string, op *Op, cards, edges, gone map[string
 			return err
 		}
 		if err := v.checkParent(op.ID, f, cards, gone); err != nil {
+			return err
+		}
+		if err := v.checkStrokes(op.ID, f); err != nil {
 			return err
 		}
 		op.Fields = f
@@ -443,6 +463,9 @@ func checkFieldType(name string, raw []byte) error {
 		}
 		return nil
 	}
+	if isStrokeField(name) {
+		return checkStrokeValue(raw)
+	}
 	if strings.HasPrefix(name, "cell.") {
 		var s string
 		if err := json.Unmarshal(raw, &s); err != nil || len(s) > maxCellBytes {
@@ -520,7 +543,17 @@ func checkFieldType(name string, raw []byte) error {
 		if err := json.Unmarshal(raw, &f); err != nil || !finite(f) || *f != math.Trunc(*f) || *f < 0 || *f > 19 {
 			return errors.New("want a whole number from 0 to 19")
 		}
-	case "resolved", "collapsed":
+	case "x1", "y1", "x2", "y2", "bend":
+		var f *float64
+		if err := json.Unmarshal(raw, &f); err != nil || !finite(f) || math.Abs(*f) > 1e6 {
+			return errors.New("want a number within 1e6")
+		}
+	case "weight":
+		var f *float64
+		if err := json.Unmarshal(raw, &f); err != nil || !finite(f) || *f < 1 || *f > 32 {
+			return errors.New("want a number from 1 to 32")
+		}
+	case "resolved", "collapsed", "startArrow", "endArrow", "dashed":
 		var b bool
 		if err := json.Unmarshal(raw, &b); err != nil {
 			return errors.New("want true or false")

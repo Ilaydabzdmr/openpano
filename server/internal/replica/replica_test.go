@@ -311,3 +311,31 @@ func TestReplicaCarriesNestingAndTableFields(t *testing.T) {
 		}
 	})
 }
+
+// Strokes and lines reach the replica; a deleted stroke is deleted there too.
+func TestReplicaCarriesStrokesAndLines(t *testing.T) {
+	l := startLeader(t, t.TempDir(), "127.0.0.1:0")
+	card("w", "warm", 0)
+	mk := func(id, kind string, f map[string]string) doc.Op {
+		fs := map[string]json.RawMessage{}
+		for k, v := range f {
+			fs[k] = json.RawMessage(v)
+		}
+		return doc.Op{Type: doc.OpCardCreate, ID: id, Kind: kind, Stamp: doc.Stamp{Wall: clock.Add(1), Client: "w"}, Fields: fs}
+	}
+	stroke := func(n string) string { return `{"c":"#000","w":2,"p":[` + n + `,` + n + `,9,9]}` }
+	write(t, l, "w", 1, mk("sk", "sketch", map[string]string{"strokes.a": stroke("1"), "strokes.b": stroke("2")}),
+		mk("ln", "line", map[string]string{"x1": `0`, "y1": `0`, "x2": `9`, "y2": `9`, "endArrow": `true`}))
+	write(t, l, "w", 2, doc.Op{Type: doc.OpCardSet, ID: "sk", Stamp: doc.Stamp{Wall: clock.Add(1), Client: "w"}, Fields: map[string]json.RawMessage{"strokes.b": json.RawMessage(`""`)}})
+	r := startReplica(t, t.TempDir(), l.addr)
+	if _, err := r.hub.Get("room"); err != nil {
+		t.Fatal(err)
+	}
+	converge(t, l, r)
+	bd, _ := r.hub.Get("room")
+	bd.Inspect(func(s *doc.State) {
+		if k := s.Strokes("sk"); len(k) != 1 || k[0].ID != "a" || string(s.Cards["ln"].Fields["endArrow"].Value) != "true" {
+			t.Errorf("replica strokes %+v", k)
+		}
+	})
+}
