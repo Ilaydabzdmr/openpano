@@ -52,7 +52,10 @@ func entryToPB(e *vcs.LogEntry) *pb.LogEntry {
 	return &pb.LogEntry{Hash: string(e.Hash), Tree: string(e.Tree), Parents: ps, Author: e.Author, Message: e.Message, Time: e.Time, Seq: e.Seq}
 }
 
-func (s *Server) Commit(_ context.Context, r *pb.CommitRequest) (*pb.LogEntry, error) {
+func (s *Server) Commit(ctx context.Context, r *pb.CommitRequest) (*pb.LogEntry, error) {
+	if err := s.authorize(ctx, r.GetBoard(), false); err != nil {
+		return nil, err
+	}
 	svc, err := s.svc()
 	if err != nil {
 		return nil, err
@@ -64,7 +67,10 @@ func (s *Server) Commit(_ context.Context, r *pb.CommitRequest) (*pb.LogEntry, e
 	return entryToPB(e), nil
 }
 
-func (s *Server) Log(_ context.Context, r *pb.LogRequest) (*pb.LogReply, error) {
+func (s *Server) Log(ctx context.Context, r *pb.LogRequest) (*pb.LogReply, error) {
+	if err := s.authorize(ctx, r.GetBoard(), false); err != nil {
+		return nil, err
+	}
 	svc, err := s.svc()
 	if err != nil {
 		return nil, err
@@ -84,7 +90,10 @@ func (s *Server) Log(_ context.Context, r *pb.LogRequest) (*pb.LogReply, error) 
 	return out, nil
 }
 
-func (s *Server) Diff(_ context.Context, r *pb.DiffRequest) (*pb.DiffReply, error) {
+func (s *Server) Diff(ctx context.Context, r *pb.DiffRequest) (*pb.DiffReply, error) {
+	if err := s.authorize(ctx, r.GetBoard(), false); err != nil {
+		return nil, err
+	}
 	svc, err := s.svc()
 	if err != nil {
 		return nil, err
@@ -104,7 +113,10 @@ func (s *Server) Diff(_ context.Context, r *pb.DiffRequest) (*pb.DiffReply, erro
 	return out, nil
 }
 
-func (s *Server) Revert(_ context.Context, r *pb.RevertRequest) (*pb.RevertReply, error) {
+func (s *Server) Revert(ctx context.Context, r *pb.RevertRequest) (*pb.RevertReply, error) {
+	if err := s.authorize(ctx, r.GetBoard(), false); err != nil {
+		return nil, err
+	}
 	svc, err := s.svc()
 	if err != nil {
 		return nil, err
@@ -116,7 +128,10 @@ func (s *Server) Revert(_ context.Context, r *pb.RevertRequest) (*pb.RevertReply
 	return &pb.RevertReply{Commit: entryToPB(res.Commit), Ops: int32(res.Ops), Seq: res.Seq}, nil
 }
 
-func (s *Server) CreateBranch(_ context.Context, r *pb.CreateBranchRequest) (*pb.BranchInfo, error) {
+func (s *Server) CreateBranch(ctx context.Context, r *pb.CreateBranchRequest) (*pb.BranchInfo, error) {
+	if err := s.authorize(ctx, r.GetBoard(), false); err != nil {
+		return nil, err
+	}
 	svc, err := s.svc()
 	if err != nil {
 		return nil, err
@@ -128,7 +143,10 @@ func (s *Server) CreateBranch(_ context.Context, r *pb.CreateBranchRequest) (*pb
 	return &pb.BranchInfo{Name: b.Name, Head: string(b.Head)}, nil
 }
 
-func (s *Server) ListBranches(_ context.Context, r *pb.ListBranchesRequest) (*pb.ListBranchesReply, error) {
+func (s *Server) ListBranches(ctx context.Context, r *pb.ListBranchesRequest) (*pb.ListBranchesReply, error) {
+	if err := s.authorize(ctx, r.GetBoard(), false); err != nil {
+		return nil, err
+	}
 	svc, err := s.svc()
 	if err != nil {
 		return nil, err
@@ -148,7 +166,10 @@ func conflictToPB(c doc.Conflict) *pb.Conflict {
 	return &pb.Conflict{Kind: c.Kind, Id: c.ID, Field: c.Field, Base: c.Base, Ours: c.Ours, Theirs: c.Theirs, Resolved: c.Resolved}
 }
 
-func (s *Server) Merge(_ context.Context, r *pb.MergeRequest) (*pb.MergeReply, error) {
+func (s *Server) Merge(ctx context.Context, r *pb.MergeRequest) (*pb.MergeReply, error) {
+	if err := s.authorize(ctx, r.GetBoard(), false); err != nil {
+		return nil, err
+	}
 	svc, err := s.svc()
 	if err != nil {
 		return nil, err
@@ -183,6 +204,11 @@ func (s *Server) Watch(r *pb.WatchRequest, stream pb.Board_WatchServer) error {
 	if !board.ValidID(r.GetBoard()) {
 		return status.Error(codes.InvalidArgument, "bad board id")
 	}
+	ctx, release, err := s.hold(stream.Context(), r.GetBoard(), false)
+	if err != nil {
+		return err
+	}
+	defer release()
 	ch, cancel := s.Hub.WatchVersions(r.GetBoard())
 	defer cancel()
 	for {
@@ -191,7 +217,7 @@ func (s *Server) Watch(r *pb.WatchRequest, stream pb.Board_WatchServer) error {
 			if err := stream.Send(VersionEventToPB(ev)); err != nil {
 				return err
 			}
-		case <-stream.Context().Done():
+		case <-ctx.Done():
 			return nil
 		}
 	}

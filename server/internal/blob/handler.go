@@ -50,6 +50,9 @@ type Handler struct {
 	NoSync  bool     // skip fsync (tests)
 	Origins []string // host patterns allowed to call from a browser, like the WebSocket ones
 	ValidID func(string) bool
+	// Gate decides who may touch a board's blobs. It answers the HTTP error itself and
+	// returns false to stop. nil: open (tests).
+	Gate func(w http.ResponseWriter, r *http.Request, board string, upload bool) bool
 	Log     *slog.Logger
 
 	mu     sync.Mutex
@@ -112,7 +115,8 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Access-Control-Allow-Origin", o)
 		w.Header().Set("Vary", "Origin")
 		w.Header().Set("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
-		w.Header().Set("Access-Control-Allow-Headers", "Content-Type")
+		w.Header().Set("Access-Control-Allow-Headers", "Content-Type, X-CSRF-Token, Authorization")
+		w.Header().Set("Access-Control-Allow-Credentials", "true")
 	}
 	if r.Method == http.MethodOptions {
 		w.WriteHeader(http.StatusNoContent)
@@ -121,6 +125,9 @@ func (h *Handler) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	board := r.URL.Query().Get("board")
 	if h.ValidID != nil && !h.ValidID(board) {
 		fail(w, http.StatusBadRequest, "bad board id")
+		return
+	}
+	if h.Gate != nil && !h.Gate(w, r, board, r.Method == http.MethodPost) {
 		return
 	}
 	rest := strings.TrimPrefix(strings.TrimPrefix(r.URL.Path, "/api/blobs"), "/")

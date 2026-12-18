@@ -4,12 +4,11 @@
 // outgoing message is what the board pushed to a board.Client, renamed to
 // protobuf. The version commands call vcs.Service, the same as ws does.
 //
-// There is no authentication here (see docs/mimari.md): bind it to a trusted
-// address.
+// Every call needs "authorization: Bearer <personal token>" metadata and the
+// same board access the web door enforces (see docs/mimari.md, section 14).
 package grpcgate
 
 import (
-	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -23,6 +22,7 @@ import (
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 
+	"github.com/pano-playground/server/internal/auth"
 	"github.com/pano-playground/server/internal/board"
 	"github.com/pano-playground/server/internal/doc"
 	"github.com/pano-playground/server/internal/grpc/pb"
@@ -40,9 +40,11 @@ type Server struct {
 	pb.UnimplementedBoardServer
 	pb.UnimplementedVersionServer
 
-	Hub    *board.Hub
-	Svc    *vcs.Service // nil: version RPCs answer UNIMPLEMENTED
-	Logger *slog.Logger
+	Hub     *board.Hub
+	Svc     *vcs.Service // nil: version RPCs answer UNIMPLEMENTED
+	Logger  *slog.Logger
+	Recheck time.Duration // how often streams re-check access (default 5s)
+	Auth    *auth.Auth    // nil: no accounts, everything open (unit tests only)
 
 	// SendBuffer is how many messages a subscriber may fall behind before it
 	// is cut off (default 512, same as the WebSocket door).
@@ -60,6 +62,9 @@ func (s *Server) Register(g *grpc.Server) {
 // NewGRPC returns a grpc.Server with the pano services registered.
 func NewGRPC(s *Server, opts ...grpc.ServerOption) *grpc.Server {
 	opts = append([]grpc.ServerOption{grpc.MaxRecvMsgSize(maxTxnBytes + 4096)}, opts...)
+	if s.Auth != nil {
+		opts = append(opts, grpc.ChainUnaryInterceptor(s.unaryAuth), grpc.ChainStreamInterceptor(s.streamAuth))
+	}
 	g := grpc.NewServer(opts...)
 	s.Register(g)
 	return g
@@ -112,6 +117,11 @@ var errCutOff = status.Error(codes.Unavailable, "subscriber too slow, cut off: s
 
 // Subscribe implements pb.BoardServer.
 func (s *Server) Subscribe(req *pb.SubscribeRequest, stream grpc.ServerStreamingServer[pb.Update]) error {
+	ctx, release, err := s.hold(stream.Context(), req.GetBoard(), false)
+	if err != nil {
+		return err
+	}
+	defer release()
 	bd, err := s.open(req.GetBoard(), req.GetBranch())
 	if err != nil {
 		return err
@@ -124,7 +134,6 @@ func (s *Server) Subscribe(req *pb.SubscribeRequest, stream grpc.ServerStreaming
 	}
 	bd.Join(cl, since)
 	defer bd.Leave(cl)
-	ctx := stream.Context()
 	for {
 		select {
 		case raw, ok := <-cl.Send:
@@ -178,14 +187,18 @@ func (s *Server) Submit(stream grpc.BidiStreamingServer[pb.Txn, pb.Result]) erro
 	if !board.ValidID(first.GetClient()) {
 		return status.Error(codes.InvalidArgument, "first message needs a valid client id")
 	}
+	// Submit is the one call that may bring a board into being; its caller then owns it.
+	ctx, release, err := s.hold(stream.Context(), first.GetBoard(), first.GetBranch() == "" || first.GetBranch() == vcs.MainBranch)
+	if err != nil {
+		return err
+	}
+	defer release()
 	bd, err := s.open(first.GetBoard(), first.GetBranch())
 	if err != nil {
 		return err
 	}
 	cl := board.NewClient(first.GetClient(), "grpc", s.buf())
 	cl.Hidden, cl.SkipSync = true, true
-	ctx, cancel := context.WithCancel(stream.Context())
-	defer cancel()
 	bd.Join(cl, -1)
 	defer bd.Leave(cl)
 
@@ -277,6 +290,9 @@ func (s *Server) Submit(stream grpc.BidiStreamingServer[pb.Txn, pb.Result]) erro
 		case m := <-recv:
 			if m.GetCs() == 0 {
 				return status.Error(codes.InvalidArgument, "cs must be > 0")
+			}
+			if err := s.allowOps(ctx, len(m.Ops)); err != nil {
+				return err
 			}
 			mu.Lock()
 			pending[m.Cs] = true
