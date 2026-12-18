@@ -53,7 +53,7 @@ var cardSpecs = map[string]map[string]bool{
 	"note":      fieldSet("pos", "size", "color", "text", "title", "items"),
 	"heading":   fieldSet("pos", "size", "color", "text", "title", "items"),
 	"todo":      fieldSet("pos", "size", "color", "text", "title", "items"),
-	"link":      fieldSet("pos", "size", "color", "url", "title", "description"),
+	"link":      fieldSet("pos", "size", "color", "url", "title", "description", "image", "site"),
 	"swatch":    fieldSet("pos", "size", "color", "value", "title"),
 	"boardlink": fieldSet("pos", "size", "color", "board", "title"),
 	"comment":   fieldSet("pos", "size", "color", "text", "author", "resolved"),
@@ -111,7 +111,7 @@ func allowFor(kind string) func(string) bool {
 func setAllow(m map[string]bool) func(string) bool { return func(n string) bool { return m[n] } }
 
 // maxField caps the byte length of string fields that need a tighter limit than MaxFieldBytes.
-var maxField = map[string]int{"url": 2048, "name": 255, "author": 64, "alt": 1024, "value": 9}
+var maxField = map[string]int{"url": 2048, "name": 255, "author": 64, "alt": 1024, "value": 9, "site": 120, "image": 2048}
 var edgeFields = setAllow(map[string]bool{"label": true, "color": true})
 
 // ErrDuplicate is returned by Validator.Check when the transaction was
@@ -484,7 +484,7 @@ func checkFieldType(name string, raw []byte) error {
 		if err := strictDecode(raw, &p); err != nil || !finite(p.W) || !finite(p.H) || *p.W <= 0 || *p.H <= 0 {
 			return errors.New("want {w,h} positive numbers")
 		}
-	case "text", "title", "color", "label", "description", "author", "alt", "name":
+	case "text", "title", "color", "label", "description", "author", "alt", "name", "site":
 		var s string
 		if err := json.Unmarshal(raw, &s); err != nil {
 			return errors.New("want string")
@@ -492,7 +492,7 @@ func checkFieldType(name string, raw []byte) error {
 		if n := maxField[name]; n > 0 && len(s) > n {
 			return fmt.Errorf("longer than %d bytes", n)
 		}
-	case "url":
+	case "url", "image": // image: a preview picture address the user gave; the server never fetches it
 		var s string
 		if err := json.Unmarshal(raw, &s); err != nil {
 			return errors.New("want string")
