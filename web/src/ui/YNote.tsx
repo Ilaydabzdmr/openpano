@@ -36,7 +36,7 @@ export const applyDiff = (ytext: Y.Text, next: string) => {
  * keep what they wrote. A plain textarea bound to a Y.Text; the caret is moved
  * with remote edits so it does not jump.
  */
-export const YNote = ({ id, legacy }: { id: string; legacy: string }) => {
+export const YNote = ({ id, legacy, label = "Note text", rows = 4 }: { id: string; legacy: string; label?: string; rows?: number }) => {
   const client = useClient();
   const ydoc = useMemo(() => client.yDoc(id), [client, id]);
   const ytext = useMemo(() => ydoc.getText('t'), [ydoc]);
@@ -87,8 +87,8 @@ export const YNote = ({ id, legacy }: { id: string; legacy: string }) => {
   return (
     <textarea
       ref={ref}
-      rows={4}
-      aria-label="Note text"
+      rows={rows}
+      aria-label={label}
       className="nodrag nowheel"
       value={value}
       onChange={(e) => {

@@ -11,7 +11,9 @@ import {
   type NodeChangeset,
 } from '@xyflow/react';
 import { viewOf } from '../sync/doc';
+import { parentOf } from '../sync/nest';
 import { CardNode, type CardData } from './CardNode';
+import { moveIntoColumn, slotAt } from './CardContent';
 import { Cursors } from './Cursors';
 import { useClient } from './context';
 import { Toolbar } from './Toolbar';
@@ -23,7 +25,7 @@ type CardNodeT = Node<CardData, 'card'>;
 export const Board = ({ board, branch, onBranch }: { board: string; branch: string; onBranch: (name: string) => void }) => {
   const client = useClient();
   const version = useSyncExternalStore(client.subscribeDoc, client.getDocVersion);
-  const { screenToFlowPosition } = useReactFlow();
+  const { screenToFlowPosition, getIntersectingNodes } = useReactFlow();
   const [rfNodes, setRfNodes] = useState<CardNodeT[]>([]);
 
   // The document is the source of truth. React Flow keeps its own bookkeeping
@@ -32,7 +34,8 @@ export const Board = ({ board, branch, onBranch }: { board: string; branch: stri
     const view = viewOf(client.getView());
     setRfNodes((prev) => {
       const old = new Map(prev.map((n) => [n.id, n]));
-      return Object.entries(view.cards).map(([id, c]) => {
+      // a card inside a column is drawn by the column, not on the canvas
+      return Object.entries(view.cards).filter(([id]) => !parentOf(view.cards, id)).map(([id, c]) => {
         const f = c.fields as { pos?: { x: number; y: number } };
         return {
           ...old.get(id),
@@ -46,13 +49,16 @@ export const Board = ({ board, branch, onBranch }: { board: string; branch: stri
   }, [client, version]);
 
   const edges: Edge[] = useMemo(
-    () =>
-      Object.entries(viewOf(client.getView()).edges).map(([id, e]) => ({
+    () => {
+      const view = viewOf(client.getView());
+      const onCanvas = (id: string) => !parentOf(view.cards, id);
+      return Object.entries(view.edges).filter(([, e]) => onCanvas(e.from) && onCanvas(e.to)).map(([id, e]) => ({
         id,
         source: e.from,
         target: e.to,
         label: typeof e.fields.label === 'string' ? e.fields.label : undefined,
-      })),
+      }));
+    },
     // eslint-disable-next-line react-hooks/exhaustive-deps
     [client, version],
   );
@@ -68,6 +74,21 @@ export const Board = ({ board, branch, onBranch }: { board: string; branch: stri
       }
     },
     [client],
+  );
+
+  /** A card dropped on a column goes into it, at the slot under the pointer. */
+  const onNodeDragStop = useCallback(
+    (e: React.MouseEvent | MouseEvent | TouchEvent, node: Node) => {
+      const cards = viewOf(client.getView()).cards;
+      if (cards[node.id]?.kind === 'column') return;
+      const col = getIntersectingNodes(node).find((n) => n.id !== node.id && cards[n.id]?.kind === 'column');
+      if (!col) return;
+      const list = document.querySelector(`[data-testid="column-items-${col.id}"]`);
+      const y = 'clientY' in e ? e.clientY : (e.changedTouches[0]?.clientY ?? 0);
+      moveIntoColumn(client, col.id, node.id, list ? slotAt(list, y, node.id) : Number.MAX_SAFE_INTEGER);
+      client.flush();
+    },
+    [client, getIntersectingNodes],
   );
 
   const onConnect = useCallback(
@@ -90,6 +111,7 @@ export const Board = ({ board, branch, onBranch }: { board: string; branch: stri
         nodeTypes={nodeTypes}
         onNodesChange={onNodesChange}
         onConnect={onConnect}
+        onNodeDragStop={onNodeDragStop}
         onNodesDelete={(ns) => client.submit(ns.map((n) => ({ type: 'card.delete' as const, id: n.id })))}
         onEdgesDelete={(es) => client.submit(es.map((e) => ({ type: 'edge.delete' as const, id: e.id })))}
         connectionMode={ConnectionMode.Loose}

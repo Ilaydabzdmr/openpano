@@ -4,6 +4,7 @@ import { useClient, colorFor } from './context';
 import { HistoryPanel } from './HistoryPanel';
 import { httpBase } from '../config';
 import { kindOfType, uploadBlob } from '../sync/blobs';
+import { newTableFields } from './structured';
 
 const initials = (name: string) => name.trim().slice(0, 2).toUpperCase();
 
@@ -33,12 +34,16 @@ export const Toolbar = ({ board, branch, onBranch }: { board: string; branch: st
     }
   };
 
-  const add = (kind: 'note' | 'heading' | 'todo' | 'link' | 'swatch' | 'boardlink' | 'comment') => {
+  const add = (kind: 'note' | 'heading' | 'todo' | 'link' | 'swatch' | 'boardlink' | 'comment' | 'column' | 'table' | 'document' | 'map') => {
     const pos = spot();
     if (kind === 'link') client.createCard('link', { pos, url: '', title: '' });
     if (kind === 'swatch') client.createCard('swatch', { pos, value: '#1a73e8' });
     if (kind === 'boardlink') client.createCard('boardlink', { pos, board: '', title: '' });
     if (kind === 'comment') client.createCard('comment', { pos, text: '', author: client.name, resolved: false });
+    if (kind === 'column') client.createCard('column', { pos, title: '' });
+    if (kind === 'table') client.createCard('table', { pos, ...newTableFields() });
+    if (kind === 'document') client.createCard('document', { pos, title: '', text: '' });
+    if (kind === 'map') client.createCard('map', { pos, label: '' });
     if (kind === 'note') client.createCard('note', { pos, text: '' });
     if (kind === 'heading') client.createCard('heading', { pos, text: '' });
     if (kind === 'todo') client.createCard('todo', { pos, title: 'To-do', items: [] });
@@ -62,6 +67,10 @@ export const Toolbar = ({ board, branch, onBranch }: { board: string; branch: st
       <button data-testid="add-swatch" onClick={() => add('swatch')}>+ Color</button>
       <button data-testid="add-boardlink" onClick={() => add('boardlink')}>+ Board link</button>
       <button data-testid="add-comment" onClick={() => add('comment')}>+ Comment</button>
+      <button data-testid="add-column" onClick={() => add('column')}>+ Column</button>
+      <button data-testid="add-table" onClick={() => add('table')}>+ Table</button>
+      <button data-testid="add-document" onClick={() => add('document')}>+ Document</button>
+      <button data-testid="add-map" onClick={() => add('map')}>+ Map</button>
       <label className="file-button" title="Image, audio, video or any file (up to 25 MB)">
         + File
         <input data-testid="upload" type="file" hidden onChange={(e) => {

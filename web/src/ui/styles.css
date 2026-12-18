@@ -85,3 +85,58 @@ button, input, textarea { font: inherit; }
 .kind.media a { color: #1a56b8; word-break: break-all; }
 .file-button { padding: 4px 10px; border: 1px solid #c8ccd1; background: #fff; border-radius: 6px; cursor: pointer; }
 .upload-error { color: #a1261b; font-size: 12px; }
+
+/* column, table, document, map (M5 part 2). Look follows the reference: grey column, serif centered title, white stacked cards. */
+.card.column { width: 260px; background: #f3f3f3; border-color: #e2e2e2; }
+.column-head { position: relative; padding: 6px 28px 6px; text-align: center; }
+.column-head .title { width: 100%; text-align: center; font-family: Georgia, 'Times New Roman', serif; font-weight: 700; font-size: 17px; border: 0; background: transparent; outline: none; }
+.column-head .count { position: absolute; left: 8px; top: 10px; font-size: 11px; color: #8a8a8a; }
+.column-head .collapse { position: absolute; top: 8px; right: 8px; width: 22px; height: 22px; border: 0; border-radius: 4px; background: transparent; color: #8a8a8a; cursor: pointer; opacity: 0; }
+.card:hover .collapse, .card.selected .collapse { opacity: 1; }
+.column-items { display: flex; flex-direction: column; gap: 8px; padding: 0 8px 8px; border-radius: 4px; min-height: 40px; }
+.column-items.over { outline: 2px dashed #4c7cf5; outline-offset: -2px; }
+.column-empty { padding: 20px 12px; border: 1.5px dashed #d6d6d6; border-radius: 3px; color: #a0a0a0; font-size: 12px; text-align: center; }
+.stacked { position: relative; border-radius: 3px; background: #fff; box-shadow: 0 1px 2px rgb(0 0 0 / 14%); overflow: hidden; }
+.stacked.note { background: #fff8c5; }
+.stacked-actions { position: absolute; top: 4px; right: 4px; display: flex; gap: 4px; opacity: 0; z-index: 1; }
+.stacked:hover .stacked-actions { opacity: 1; }
+.stacked-actions button, .stacked-actions .grip { border: 0; background: rgb(255 255 255 / 85%); border-radius: 4px; font-size: 12px; line-height: 18px; padding: 0 5px; color: #6b6b6b; cursor: pointer; }
+.stacked-actions .grip { cursor: grab; letter-spacing: -2px; }
+
+.card.table { width: auto; min-width: 280px; }
+.table-body { padding: 0; overflow: auto; }
+.table-body .title { font-weight: 700; font-size: 15px; padding: 8px 12px 4px; border-bottom: 0; }
+.table-body table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: 13px; }
+.table-body th { position: relative; padding: 4px; background: #f1f1f1; color: #8a8a8a; font-size: 11px; font-weight: 600; border: 1px solid #e6e6e6; }
+.table-body td { height: 30px; padding: 0 8px; border: 1px solid #e6e6e6; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; cursor: text; }
+.table-body td input { width: 100%; padding: 0; border: 0; font: inherit; outline: none; background: transparent; }
+.table-body .rownum { width: 30px; padding: 0; background: #f1f1f1; color: #8a8a8a; font-size: 11px; text-align: center; position: relative; }
+.table-body .x { position: absolute; top: 0; right: 1px; border: 0; background: none; color: #a0a0a0; cursor: pointer; opacity: 0; font-size: 12px; padding: 0 2px; }
+.table-body th:hover .x, .table-body .rownum:hover .x { opacity: 1; }
+.table-actions { display: flex; gap: 6px; padding: 6px 8px; }
+.table-actions button { border: 0; background: none; color: #6b6b6b; font-size: 12px; cursor: pointer; }
+.table-actions button:hover { color: #1f2328; }
+
+.card.document { width: 240px; }
+.document-body { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 12px; padding: 12px 16px; grid-template-columns: none; cursor: default; }
+.document-body .doc-icon { color: #6b6b6b; font-size: 26px; line-height: 1; }
+.doc-text { display: flex; flex-direction: column; gap: 4px; min-width: 0; flex: 1; }
+.doc-text strong { font-family: Georgia, serif; font-size: 16px; }
+.doc-text span { color: #8a8a8a; font-size: 12.5px; display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
+.document-body .open { background: none; border: 0; color: #1a56b8; cursor: pointer; font-size: 12px; padding: 0; }
+.doc-overlay { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: rgb(0 0 0 / 35%); }
+.doc-sheet { width: min(720px, 92vw); max-height: 88vh; display: flex; flex-direction: column; gap: 8px; padding: 24px 28px; border-radius: 8px; background: #fff; box-shadow: 0 8px 32px rgb(0 0 0 / 25%); }
+.doc-sheet .doc-title { border: 0; outline: none; font-family: Georgia, serif; font-size: 26px; font-weight: 700; }
+.doc-sheet textarea { flex: 1; border: 0; outline: none; resize: none; font-size: 15px; line-height: 1.6; min-height: 320px; }
+.doc-close { align-self: flex-end; padding: 5px 14px; border: 1px solid #c8ccd1; background: #fff; border-radius: 6px; cursor: pointer; }
+
+.card.map { width: 300px; }
+.map-card { position: relative; padding: 0; gap: 0; }
+.map-card iframe { width: 100%; height: 180px; border: 0; display: block; pointer-events: none; }
+.map-card.live iframe { pointer-events: auto; }
+.map-card.live { box-shadow: inset 0 0 0 2px #4c7cf5; }
+.map-hint { position: absolute; top: 8px; left: 50%; z-index: 1; padding: 3px 9px; border-radius: 10px; background: rgb(30 30 30 / 72%); color: #fff; font-size: 11px; white-space: nowrap; opacity: 0; transform: translateX(-50%); transition: opacity 0.15s; pointer-events: none; }
+.map-card:hover .map-hint { opacity: 1; }
+.map-card .map-label { padding: 8px 12px 0; font-weight: 600; font-size: 13px; border-bottom: 0; }
+.map-card .open { padding: 2px 12px 8px; }
+.map-empty { padding: 12px; }
