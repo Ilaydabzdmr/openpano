@@ -1,4 +1,4 @@
-# Mimari ve kararlar (M1 - M4)
+# Mimari ve kararlar (M1 - M6)
 
 Bu belge neyin neden öyle yapıldığını anlatır. Mesaj biçimi için [protocol/PROTOCOL.md](../protocol/PROTOCOL.md).
 
@@ -216,6 +216,21 @@ bir commit olarak kaydedilir (kaynak ref ilerlemez).
 uygulanmaz; `ours`, `theirs` ya da `lww` (damgası yeni olan) seçilirse sonuç tek transaction ile uygulanır ve iki
 ebeveynli bir merge commit'i yazılır. Ortak ata: ortak atalar arasında başkasının atası olmayanlardan en yeni olan.
 
+**Alan alan çözüm (M6).** Çakışma listesi her kalem için `ours` ve `theirs` değerini taşır. Çağıran `picks` ile
+(`{kind, id, field, side}`, `side` = `ours` | `theirs`; bir yan sildi öbürü değiştirdiyse `field` boş) kalem kalem seçer;
+`doc.Merge3Picks` seçimi stratejiden önce uygular, seçilmeyen çakışma kalırsa **hiçbir şey uygulanmaz** (tutarlılık: yarım
+birleştirme yok). Seçimi tanınmayan `side` olan istek `bad_request`. Arayüz: Geçmiş panelinde her çakışma için iki seçenek,
+hepsi seçilince "Seçimleri uygula"; aynı `merge` komutu `picks` ile yeniden gider. Seçim ile merge arasında dal ilerlediyse
+yeni çakışmalar yeniden listelenir.
+
+**Canlı bildirim (M6).** `board.Hub` pano kimliğine göre bir olay yolu (`Watchers`) tutar. `vcs.Service`, commit, revert, merge
+ve dal açma bitince `VersionEvent{board, kind, branch, head, author, message, time}` yayınlar (`kind`: `commit`, `revert`,
+`merge`, `branch`, `resync`). Yayın **asla bloklamaz**: izleyicinin tamponu 64; dolarsa olay atılır ve yer açılınca tek bir
+`resync` kuyruğa girer ("bir şey kaçırdın, listeyi yeniden çek"). WebSocket kapısı bağlantıya `vc.event` karesi iter
+(her bağlantı kendi panosunun tüm dallarındaki olayları alır; `branch` alanı hangisi olduğunu söyler); gRPC'de `Board.Watch`
+aynı olayları akıtır. İstemci olayı alınca log ve dal listesini yeniler (150 ms'de birleştirir); WS yeniden bağlanınca da yerelde
+bir `resync` üretir.
+
 ## 9. gRPC kapısı ve salt okunur kopya (M3)
 
 **Kapı.** `internal/grpc`, `internal/ws` ile yan yana duran ikinci bir kapıdır. Doğrulama ve sıralama kopyalanmadı:
@@ -240,6 +255,10 @@ Böylece tek yazıcı kuralı bozulmaz: sıra numarasını yalnız lider verir, 
 100 ms'den 3 sn'ye artan beklemeyle yeniden dener ve kendi `seq`'inden devam eder; kopya yeniden başlarsa da kendi
 WAL'ından başlar. Kopya da `Subscribe` sunar (art arda kopya).
 
+Kopya sürüm komutlarını sunmaz ama **olayları iletir**: takipçi, liderin `Board.Watch` akışını açar ve gelen olayları kendi
+hub'ına yayınlar (`Follower.Publish`), böylece kopyaya bağlı sekmelerin Geçmiş paneli de canlı yenilenir. Akış her (yeniden)
+bağlanışta bir `resync` yayınlar; lider düşünce kaçan olayın telafisi budur.
+
 Kararlar: kopya yalnız ana dalı izler ve sürüm komutları (commit, merge) sunmaz; `Version` RPC'leri `Branch` yerine
 `CreateBranch` ve `ListBranches` diye ikiye ayrıldı; gRPC'de kimlik doğrulama yok (aşağıdaki sınırlar).
 
@@ -262,16 +281,25 @@ Kararlar: kopya yalnız ana dalı izler ve sürüm komutları (commit, merge) su
 - **Düz `text` yansısı:** istemci yazmayı bıraktıktan 1 sn sonra (ya da odak çıkınca) `text` LWW alanını Y metninin düz
   hâliyle günceller. Amaç: commit diff'inde okunur bir şey görünsün, `-ytext`'siz sunucuya dönülürse metin kalsın.
 
-**Versiyonlama ile ilişki (karar).** En basit doğru seçim: Y listesi sürümün **parçası**, ama diff/revert/merge onu görmez.
+**Versiyonlama ile ilişki (karar, M6).** Y listesi sürümün parçası ve revert/merge onu da geri getirir.
 
-- `commit` ve `dal`: kart blob'u `Card`'ın JSON'u olduğundan `y` içinde; dal ve `checkout` aynı metinle başlar (`TestVersionKeepsRichText`).
+- `commit` ve `dal`: kart blob'u `Card`'ın JSON'u olduğundan `y` içinde; ek depolama yok (`TestVersionKeepsRichText`).
 - `diff`: yalnız düz `text` yansısını gösterir (Y baytları göstermek anlamsız).
-- `revert`: `Reconcile` alanları düzeltir, Y'ye dokunmaz. Notun metni LWW `text` olarak eski değere döner ama editör Y'yi
-  gösterdiği için ekranda görünmez (Y boş olan, yani revert'in yeni yarattığı kartta eski `text` tohumlanır). Neden:
-  Y'de "geri al" eklemeli bir güncelleme olmak zorunda; bunu üretmek için sunucuda Yjs gerekir.
-- `merge`: iki dalın Y listeleri birleştirilmez; ana dalın Y'si kalır. İleride: iki listenin birleşimi (Yjs için doğru
-  birleştirme) ya da "ortak ön ek + iki tarafın farkı" mümkün ve Go tarafında yapılabilir, çünkü güncelleme listesi opak bir küme.
-- Bedel: sürümü geri almak not metnini geri almaz. Karşılığı: sunucu Yjs'i bilmez, tek yazıcı ve WAL aynı kalır.
+- **Yeni op: `card.yreset`.** Yalnız sunucu üretir (`$server` damgası; istemciden gelirse `unknown op type`). `fields: {"text": [base64, ...]}`
+  kartın Y listesini **değiştirir**; boş liste listeyi siler. `Reconcile` (revert ve merge'ün ortak yolu) hedef içerikteki Y
+  listesi canlıdan farklıysa kart başına, alan başına bir `card.yreset` üretir. Silinmiş kartın Y'si `restore` ile birlikte geri gelir.
+- **Neden böyle.** İki yol vardı: (a) istemci, eski metne götüren ters bir Yjs güncellemesi üretir; (b) sunucu listeyi eski
+  listeyle değiştirir. (a) geri almayı o an bağlı bir istemciye bağlar ve sunucu tek başına revert yapamaz; (b) tek başına çalışır.
+  Sürümde Y zaten saklı olduğundan (b) ek depolama istemez. Sunucu yine Yjs'i çözmez, listeyi opak bir küme olarak ele alır.
+- **Merge = birleşim.** Yjs güncellemeleri değişmeli ve idempotent olduğundan iki tarafın listesinin birleşimi (önce bizimki,
+  tekrarsız) doğru Yjs birleşimidir. Hiçbir taraf kaybolmaz (`TestMergeUnionsRichTextOfBothBranches`). Tek istisna: düz `text`
+  yansısı çakışıp biri seçilmişse (pick ya da strateji) seçilen tarafın listesi kazanır; yoksa ekranda seçilmeyen taraf görünürdü.
+- **İstemci.** Bir Yjs dokümanı güncelleme "unutamaz"; bu yüzden `card.yreset` gelince istemci `Y.Doc` nesnesini yenisiyle
+  değiştirir (onaylı liste + bu istemcinin bekleyen güncellemeleri), editör `onYReset` ile yeni dokümana bağlanır.
+  Yeniden bağlanmada snapshot eldeki dokümandan farklıysa (ör. araya bir revert girdi) doküman aynı yolla değişir.
+- **Bedel.** Revert sırasında biri yazıyorsa o metin ezilir (geri alma "o hâle dön" demektir; sunucu "araya yazılanı koru" demez).
+  Merge'de ezilen yoktur. Merge sonrası düz `text` yansısı birleşimden farklı olabilir; bir sonraki düzenlemede yansı düzelir.
+  `-ytext`'siz sunucuda hiçbir şey değişmez; revert ve merge eskisi gibi `text` alanıyla çalışır.
 
 Bilinen sınırlar: güncelleme listesi sıkıştırılmaz (sunucuda Yjs yok); büyük notta açılış, listenin tamamını uygulamak kadar
 sürer. Sınır 100 bin güncelleme ya da 64 MiB; dolunca yeni güncelleme reddedilir.
@@ -366,6 +394,7 @@ yalnız arayüzdedir.
 - Kart türleri: `note`, `heading`, `todo`, `link`, `swatch`, `boardlink`, `comment`, `image`, `audio`, `video`, `file` (bölüm 11), `column`, `table`, `document`, `map` (bölüm 12); eskiz ve çizgi yok. Kenar uç noktası (handle) bilgisi saklanmaz.
 - Boyutlandırma arayüzde yok (`size` alanı protokolde var).
 - Tombstone ve `clients` işaretleri dışında GC yok.
+- Sürüm olayları en çok bir kez ve sırayla gelir ama garanti değildir (tampon dolarsa `resync` gelir); kopya yalnız ana dalın olaylarını yayınlar.
 - Versiyonlama: ref CAS'ı yalnız süreç içi (bir veri dizini = bir süreç). Merge'de ortak ata, ortak atalar içinden en
   yenisidir (criss-cross tarihçede en iyi birleştirme değil). Eski istemciler `restore` işlemlerini tanımaz; sunucu ve
   istemci birlikte güncellenmeli. Tombstone GC ve delta saklama açık.

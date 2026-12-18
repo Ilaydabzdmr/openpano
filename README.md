@@ -18,11 +18,12 @@ varlık (presence). Yol haritası: [docs/yol-haritasi.md](docs/yol-haritasi.md).
 | Bağlantı koparsa? | Optimistic istemci, seq ile eksik op'ları ister | [docs/mimari.md](docs/mimari.md#6-istemci) |
 | Eski bir hâle dönülebilir mi? | Commit, log, alan bazlı diff, revert (tek transaction, geri alma da bir commit); silinen kart aynı id ile döner | [docs/mimari.md](docs/mimari.md#7-geri-getirme-restore-karari-m2) |
 | Pano dallanabilir mi? | Dal ayrı bir canlı pano (kendi actor ve WAL'ı); alan bazlı üç yönlü merge, çakışma listesi ya da LWW | [docs/mimari.md](docs/mimari.md#8-versiyonlama-depo-dal-merge-m2) |
+| Merge çakışması nasıl çözülür, başkası commit atınca görürüm mü? | Geçmiş panelinde alan alan seçim (`picks`); commit, merge ve dal olayları `vc.event` (WS) ve `Board.Watch` (gRPC) ile açık sekmelere ve kopyalara anında gider | [docs/mimari.md](docs/mimari.md#8-versiyonlama-depo-dal-merge-m2) |
 | Commit ve dallar çökmeye dayanır mı? | İçeriğe göre adreslenen nesne deposu (SHA-256), önce nesne sonra ref, atomik yazım; `kill -9` + `fsck` testi | [docs/mimari.md](docs/mimari.md#8-versiyonlama-depo-dal-merge-m2) |
 | Tarayıcı dışından yazılıp okunabilir mi? | gRPC kapısı: `Board.Subscribe` (commit akışı, `since` ile devam) ve `Board.Submit` (çift yönlü); WebSocket ile aynı doğrulama ve aynı actor | [protocol/PROTOCOL.md](protocol/PROTOCOL.md#grpc-kapisi-m3) |
 | Okuma ölçeklenir mi, tek yazıcı bozulur mu? | Salt okunur kopya (`-replica-of`): lideri `Subscribe` ile izler, yazmayı lider bilgisiyle reddeder; lider düşerse kaldığı `seq`'ten devam eder | [docs/mimari.md](docs/mimari.md#9-grpc-kapisi-ve-salt-okunur-kopya-m3) |
 | Yavaş abone sistemi yavaşlatır mı? | Hayır: tamponu dolan abone kesilir (`UNAVAILABLE`), `since` ile geri döner | [docs/mimari.md](docs/mimari.md#9-grpc-kapisi-ve-salt-okunur-kopya-m3) |
-| Aynı notu iki kişi aynı anda yazarsa? | `-ytext`: not metni Yjs CRDT'si; sunucu birleştirmez, sıralar, WAL'a yazar, yayar; sürüm ve kopya aynı listeyi taşır, revert/merge metne dokunmaz | [docs/mimari.md](docs/mimari.md#10-zengin-metin-yjs-m4) |
+| Aynı notu iki kişi aynı anda yazarsa? | `-ytext`: not metni Yjs CRDT'si; sunucu birleştirmez, sıralar, WAL'a yazar, yayar; sürüm ve kopya aynı listeyi taşır, revert metni geri getirir, merge iki tarafın metnini birleştirir | [docs/mimari.md](docs/mimari.md#10-zengin-metin-yjs-m4) |
 | Sütun, tablo, belge, harita? | Sütun çocukları `parent` + `order` (kesirli indeks) alanlarıyla sıralanır, CRDT yok; tablo hücre başına alandır; belge Yjs yolunu paylaşır; harita yalnız koordinat tutar | [docs/mimari.md](docs/mimari.md#12-sütun-tablo-belge-ve-harita-m5-parça-2) |
 | Dosya ve bağlantı kartları nasıl tutulur? | Kart yalnız alanlarını ve dosyanın SHA-256'sını taşır; baytlar panonun içerik adresli deposunda (`POST /api/blobs`, tekilleştirme, boyut ve tür sınırı). Her tür kendi alan listesini bildirir | [docs/mimari.md](docs/mimari.md#11-kart-türleri-ve-dosyalar-m5-parça-1) |
 | Aynı eskize iki kişi aynı anda çizerse? | Her çizgi kendi alanı (`strokes.<id>`), yazma-bir-kez; silme tombstone. İkisinin çizgisi de kalır; sınırlar sunucuda | [docs/mimari.md](docs/mimari.md#13-çizgi-eskiz-ve-çizim-m5-parça-3) |
@@ -104,7 +105,7 @@ cd web && npm test
 # iki tarayıcı sekmesiyle uçtan uca (sunucuları kendisi başlatır; 5173 ve 8787 boş olmalı)
 cd web && PW_CHANNEL=chrome npm run e2e     # sistem Chrome'u ile
 cd web && npm run e2e                       # Playwright'ın kendi Chromium'u ile (npx playwright install chromium)
-cd web && PW_CHANNEL=chrome npm run e2e:ytext   # sunucu -ytext ile: iki sekme aynı notta aynı anda yazar
+cd web && PW_CHANNEL=chrome npm run e2e:ytext   # yalnız Yjs spec'i (e2e sunucusu zaten -ytext ile açılır; kapatmak için PANO_NO_YTEXT=1)
 ```
 
 Birleştirme kuralları iki dilde yazıldı ve aynı test dosyasıyla sınanıyor:

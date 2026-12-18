@@ -147,7 +147,7 @@ Komutlar, bağlantının dalı üzerinde çalışır (`?branch=`; yoksa `main`).
 | `revert` | `to` (hash ya da dal), `message?` | `{commit: {hash, ...}, ops, seq}`. Pano `to` sürümünün içeriğine **tek bir transaction** ile döner; herkes bunu normal bir `commit` mesajı olarak görür. Geçmiş silinmez, geri dönüş de yeni bir commit'tir. |
 | `branch.create` | `name`, `from?` | `{name, head}`. `from` bir hash ise dal o commit'ten, dal adı (ya da boş = `main`) ise o dalın **canlı** hâlinden başlar. Kaynak dal ilerlemez. Yeni dal ayrı bir canlı panodur (kendi WAL'ı). |
 | `branch.list` | yok | `[{name, head}]`, `main` önce. |
-| `merge` | `from`, `strategy?`, `message?` | `{merged, upToDate, conflicts, commit, ops}`. `from` dalının ucu, bağlantının dalının canlı hâline alan düzeyinde üç yönlü birleştirilir. `strategy`: boş (çakışma varsa `conflicts` döner, hiçbir şey uygulanmaz), `ours`, `theirs`, `lww` (damgası yeni olan kazanır). Sonuç iki ebeveynli bir commit. |
+| `merge` | `from`, `strategy?`, `picks?`, `message?` | `{merged, upToDate, conflicts, commit, ops}`. `from` dalının ucu, bağlantının dalının canlı hâline alan düzeyinde üç yönlü birleştirilir. `strategy`: boş (çakışma varsa `conflicts` döner, hiçbir şey uygulanmaz), `ours`, `theirs`, `lww` (damgası yeni olan kazanır). `conflicts` kalemleri `{kind, id, field?, base?, ours?, theirs?}` taşır. `picks`: `[{kind, id, field?, side}]`, `side` `ours` ya da `theirs` (bir yan sildi öbürü değiştirdiyse `field` yok); seçim stratejiden önce uygulanır, çakışma açıkta kalırsa hiçbir şey uygulanmaz. Geçersiz `side` `bad_request`. Sonuç iki ebeveynli bir commit. |
 
 Hata kodları: `bad_request`, `not_found`, `ref_moved`, `conflict` (aynı adlı dal), `unsupported`, `storage`.
 Hata sonrası bağlantı açık kalır.
@@ -158,6 +158,16 @@ gelen `txn` içinde `unknown op type` ile reddedilir. Bunlar normal `commit` mes
 aynı biçimde gelir. `fields` içindeki `null` "bu alan yok" demektir. Bu op'ları bilmeyen eski bir
 istemci birleştirme kuralını yanlış çalıştırır; sürüm kontrolünü açan sunucu ile istemci birlikte güncellenmelidir.
 Karar ve gerekçe: `docs/mimari.md`, bölüm 7.
+
+**`card.yreset`** (yalnız sunucu, `-ytext` açıkken): `{"type":"card.yreset","id":"<kart>","stamp":...,"fields":{"text":["<base64>", ...]}}`
+kartın Yjs güncelleme listesini değiştirir; boş liste siler. `revert` ve `merge` üretir. Alan başına bir op'tur ve listede en çok
+100 bin güncelleme, 64 MiB olabilir. İstemci, bu op gelince o kartın `Y.Doc`'unu yenisiyle değiştirmelidir (Yjs güncellemeyi unutamaz).
+Karar: `docs/mimari.md`, bölüm 10.
+
+**Sürüm olayı (`vc.event`).** Sunucu, bağlantının panosunda (herhangi bir dalda) commit, revert, merge ya da dal açılınca bir kare iter:
+`{"t":"vc.event","board":"...","kind":"commit|revert|merge|branch|resync","branch":"...","head":"<hash>","author":"...","message":"...","time":<ms>}`.
+Cevap değildir, `rid` taşımaz. `resync`: tampon taştı, olay kaçmış olabilir; listeyi yeniden çek. Bu kare olmadan da eski
+istemciler çalışır (bilinmeyen `t` yok sayılır).
 
 ## Kart türleri ve dosyalar (M5)
 
@@ -206,8 +216,12 @@ Tamponu dolan abone `UNAVAILABLE` ile kesilir; istemci son `seq` ile yeniden abo
 ya da `Reject{reason, leader}`. `cs` sıfır olamaz; aynı `cs` tekrarında `dup`. Salt okunur kopya her yazıyı
 `Reject{reason, leader}` ile reddeder. İstemci akışı kapatınca bekleyen cevaplar gelir, sonra akış biter.
 
+**`Board.Watch(WatchRequest{board}) returns (stream VersionEvent)`**
+Panonun sürüm olaylarını akıtır (alanlar WebSocket'teki `vc.event` ile aynı; `time` ms). Geçersiz pano kimliği `INVALID_ARGUMENT`.
+Tampon taşarsa `kind="resync"` gelir. Kopya da sunar: liderin olaylarını iletir ve her yeniden bağlanışta bir `resync` verir.
+
 **`Version`** servisi WebSocket'teki `vc.*` komutlarının karşılığıdır: `Commit`, `Log`, `Diff`, `Revert`,
-`CreateBranch`, `ListBranches`, `Merge`. Hata kodları: `bad_request` INVALID_ARGUMENT, `not_found` NOT_FOUND,
+`CreateBranch`, `ListBranches`, `Merge` (`MergeRequest.picks` ile alan alan çözüm). Hata kodları: `bad_request` INVALID_ARGUMENT, `not_found` NOT_FOUND,
 `ref_moved` ve `conflict` FAILED_PRECONDITION. Sürüm kontrolü kapalı ya da kopya ise UNIMPLEMENTED.
 
 Kod üretimi: `cd server && make proto` (protoc ile `protoc-gen-go`, `protoc-gen-go-grpc` gerekir). Üretilen kod repoda.

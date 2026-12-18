@@ -116,11 +116,12 @@ Alan bazlı LWW, aynı metni iki kişi aynı anda yazınca birini kaybeder. Not 
 - Çizgi kartlara bağlanmaz (uçlar serbest noktadır); `drawing` kartı yaratıldıktan sonra yalnız taşınır ve boyutlanır.
 - Çizim fırçaları basittir: tek kalem, sabit renk ve boyut listesi, silgi bir çizgiyi bütün siler.
 
-## M6 birleştirmeyi tamamla
+## M6 birleştirmeyi tamamla (parça 1 bitti, parça 2 sırada)
 
-- **Revert/merge ve Yjs metni.** `-ytext` açıkken revert ve merge not/belge metnini de geri getirmeli. İki yol: (a) istemci, eski metne götüren bir ters Yjs güncellemesi üretir; (b) sunucu her commit için Yjs'siz bir metin anlık görüntüsü tutar ve Y listesini onunla değiştirir. Ödünleşim: (a) eşzamanlı yazıyı korur ama geri alma istemciye bağlıdır; (b) sunucuda tek başına çalışır ama o sırada yazılan metin ezilir ve commit başına depolama artar. Açık tasarım sorusu.
-- **Alan alan çakışma çözümü.** Geçmiş panelinde merge çakışmalarını alan alan seçtiren arayüz. Protokol çakışma listesini zaten döndürüyor; bugün merge yalnız LWW.
-- **Canlı bildirim.** Yeni commit ve dalları açık diğer sekmelere ve gRPC izleyicilerine anında duyurmak.
+- [x] **Revert/merge ve Yjs metni** (parça 1). Sunucu `card.yreset` ile Y listesini değiştirir; merge iki listenin birleşimidir. Karar: mimari.md bölüm 10.
+- [x] **Alan alan çakışma çözümü** (parça 1). Geçmiş panelinde her çakışma için `ours`/`theirs` seçimi; protokolde `merge` `picks`. CLI'da sürüm komutu olmadığından `pano merge` eklenmedi.
+- [x] **Canlı bildirim** (parça 1). WS `vc.event`, gRPC `Board.Watch`, kopya lider olaylarını iletir; Geçmiş paneli kendini yeniler.
+- [ ] **Parça 2:**
 - **Kimlik ve pano erişimi ("kapı çalma" modeli).** Şu an herkes her panoya yazabiliyor; başkaları kullanacaksa bu şart.
   - Her panonun bir sahibi var. Sahip (ve isteğe bağlı bir yönetici rolü) doğrudan girer. Başkası "kapı çalar"; sahip bir bekleme kutusu görür ve "İçeri al" ya da reddet der.
   - İzin oturum başınadır. Kullanıcı ayrılınca biter; sayfa yenilemesi düşürmesin diye yaklaşık 1 dakikalık yeniden bağlanma toleransı vardır. En çok 8 saat geçerlidir.
