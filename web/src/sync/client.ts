@@ -12,7 +12,7 @@
 import * as Y from 'yjs';
 import { applyCommit, applyOp, cloneState, emptyState } from './doc';
 import { Clock } from './hlc';
-import { VcError, type Commit, type Op, type Peer, type ServerMsg, type Stamp, type State } from './types';
+import { VcError, type Commit, type Op, type Peer, type ServerMsg, type Stamp, type State, type VcEvent } from './types';
 
 export const PROTOCOL_VERSION = 1;
 
@@ -225,6 +225,7 @@ export class BoardClient {
     switch (m.t) {
       case 'sync':
         this.caps = m.caps ?? [];
+        if (this.vcEventSubs.size) for (const fn of [...this.vcEventSubs]) fn({ board: '', kind: 'resync' });
         if (m.mode === 'snapshot') {
           const st = m.state;
           st.cards ??= {};
@@ -272,6 +273,9 @@ export class BoardClient {
         else w.reject(new VcError(m.code, m.reason));
         return;
       }
+      case 'vc.event':
+        for (const fn of [...this.vcEventSubs]) fn(m);
+        return;
       case 'presence':
         this.peers = m.peers;
         if (!this.peers.some((p) => p.id !== this.clientId)) this.cursors.clear();
@@ -493,6 +497,14 @@ export class BoardClient {
   }
 
   // ---- version control ----
+
+  private vcEventSubs = new Set<(e: VcEvent) => void>();
+
+  /** Calls fn for every version event the server pushes (commit, revert, merge, branch, resync). Returns the unsubscribe. */
+  onVcEvent(fn: (e: VcEvent) => void): () => void {
+    this.vcEventSubs.add(fn);
+    return () => this.vcEventSubs.delete(fn);
+  }
 
   get canVersion(): boolean {
     return this.caps.includes('vc');

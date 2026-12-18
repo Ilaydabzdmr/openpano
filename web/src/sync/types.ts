@@ -40,7 +40,8 @@ export type ServerMsg =
   | { t: 'presence'; peers: Peer[] }
   | { t: 'cursor'; id: string; x: number | null; y: number | null }
   | { t: 'vc.ok'; rid: string; data?: unknown }
-  | { t: 'vc.err'; rid: string; code: string; reason: string };
+  | { t: 'vc.err'; rid: string; code: string; reason: string }
+  | ({ t: 'vc.event' } & VcEvent);
 
 // ---- version control (see protocol/PROTOCOL.md) ----
 
@@ -50,7 +51,13 @@ export type VcEntry = VcCommit & { hash: string };
 export type VcFieldChange = { name: string; old?: unknown; new?: unknown };
 export type VcChange = { kind: 'card' | 'edge'; id: string; type: 'added' | 'removed' | 'changed'; fields?: VcFieldChange[] };
 export type VcBranch = { name: string; head: string };
-export type VcMerge = { merged: boolean; upToDate?: boolean; conflicts?: { kind: string; id: string; field?: string }[]; ops: number };
+/** One unresolved merge conflict; values are the field as each side has it (JSON). */
+export type VcConflict = { kind: 'card' | 'edge'; id: string; field?: string; base?: unknown; ours?: unknown; theirs?: unknown };
+/** The answer for one conflict: field is empty for delete-versus-change. */
+export type VcPick = { kind: 'card' | 'edge'; id: string; field?: string; side: 'ours' | 'theirs' };
+export type VcMerge = { merged: boolean; upToDate?: boolean; conflicts?: VcConflict[]; ops: number };
+/** Pushed by the server when a commit, revert, merge or branch happens; 'resync' means events may have been missed. */
+export type VcEvent = { board: string; kind: 'commit' | 'revert' | 'merge' | 'branch' | 'resync'; branch?: string; head?: string; author?: string; message?: string; time?: number };
 
 /** A failed version command: `code` is one of the protocol error codes, or 'offline' / 'timeout'. */
 export class VcError extends Error {

@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from 'react';
 import { useClient } from './context';
 import { VcError } from '../sync/types';
-import type { VcBranch, VcChange, VcEntry, VcMerge } from '../sync/types';
+import type { VcBranch, VcChange, VcConflict, VcEntry, VcMerge, VcPick } from '../sync/types';
+
+const ckey = (c: VcConflict) => `${c.kind}/${c.id}/${c.field ?? ''}`;
+const what = (c: VcConflict) => `${c.kind === 'card' ? 'Kart' : 'Bağlantı'} ${c.id}${c.field ? ` / ${c.field}` : ' (silme ile değişiklik)'}`;
 
 const when = (ms: number) => new Date(ms).toLocaleString([], { dateStyle: 'short', timeStyle: 'short' });
 
@@ -30,6 +33,9 @@ export const HistoryPanel = ({ branch, onBranch, onClose }: { branch: string; on
   const [mergeFrom, setMergeFrom] = useState('');
   const [note, setNote] = useState<{ text: string; bad?: boolean } | null>(null);
   const [busy, setBusy] = useState(false);
+  // Conflicts of the last merge attempt and the side picked for each; nothing is applied until all are picked.
+  const [conflicts, setConflicts] = useState<VcConflict[] | null>(null);
+  const [choice, setChoice] = useState<Record<string, 'ours' | 'theirs'>>({});
 
   const say = (text: string, bad = false) => setNote({ text, bad });
   const fail = (e: unknown) => say(e instanceof VcError ? (e.code === 'ref_moved' ? 'Dal bu arada ilerledi, listeyi yeniledim, tekrar dene.' : e.message) : String(e), true);
@@ -47,6 +53,19 @@ export const HistoryPanel = ({ branch, onBranch, onClose }: { branch: string; on
   useEffect(() => {
     void refresh();
   }, [refresh]);
+
+  // Another tab (or this one) committed, reverted, merged or opened a branch: reload the lists, at most once per burst.
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const off = client.onVcEvent((e) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => void refresh(), e.kind === 'resync' ? 0 : 150);
+    });
+    return () => {
+      off();
+      clearTimeout(timer);
+    };
+  }, [client, refresh]);
 
   const run = async (f: () => Promise<void>) => {
     setBusy(true);
@@ -97,7 +116,28 @@ export const HistoryPanel = ({ branch, onBranch, onClose }: { branch: string; on
       const r = await client.vc<VcMerge>('merge', { from: mergeFrom });
       if (r.upToDate) say('Zaten güncel');
       else if (r.merged) say(`Birleştirildi (${r.ops} değişiklik)`);
-      else say(`${r.conflicts?.length ?? 0} çakışma var, hiçbir şey uygulanmadı. Son yazan kazansın için "Birleştir (son yazan)" kullan.`, true);
+      else showConflicts(r.conflicts ?? []);
+      if (r.merged || r.upToDate) setConflicts(null);
+      await refresh();
+    });
+
+  const showConflicts = (list: VcConflict[]) => {
+    setConflicts(list);
+    setChoice({});
+    say(`${list.length} çakışma var, hiçbir şey uygulanmadı. Her biri için bir taraf seç.`, true);
+  };
+
+  const applyPicks = () =>
+    run(async () => {
+      const picks: VcPick[] = (conflicts ?? []).map((c) => ({ kind: c.kind, id: c.id, ...(c.field ? { field: c.field } : {}), side: choice[ckey(c)] }));
+      const r = await client.vc<VcMerge>('merge', { from: mergeFrom, picks });
+      if (r.merged) {
+        setConflicts(null);
+        say(`Birleştirildi (${r.ops} değişiklik)`);
+      } else if (r.upToDate) {
+        setConflicts(null);
+        say('Zaten güncel');
+      } else showConflicts(r.conflicts ?? []);
       await refresh();
     });
 
@@ -169,7 +209,7 @@ export const HistoryPanel = ({ branch, onBranch, onClose }: { branch: string; on
         </div>
         {others.length > 0 && (
           <div className="row">
-            <select data-testid="merge-from" value={mergeFrom} onChange={(e) => setMergeFrom(e.target.value)}>
+            <select data-testid="merge-from" value={mergeFrom} onChange={(e) => { setMergeFrom(e.target.value); setConflicts(null); }}>
               <option value="">Birleştirilecek dal...</option>
               {others.map((b) => (
                 <option key={b.name} value={b.name}>{b.name}</option>
@@ -177,6 +217,29 @@ export const HistoryPanel = ({ branch, onBranch, onClose }: { branch: string; on
             </select>
             <button data-testid="merge-btn" disabled={busy || !mergeFrom} onClick={merge}>Birleştir</button>
             <button data-testid="merge-lww-btn" disabled={busy || !mergeFrom} onClick={mergeLww} title="Çakışmada son yazan kazanır">Birleştir (son yazan)</button>
+          </div>
+        )}
+        {conflicts && conflicts.length > 0 && (
+          <div className="conflicts" data-testid="conflicts">
+            <strong>Çakışmalar</strong>
+            {conflicts.map((c) => {
+              const k = ckey(c);
+              return (
+                <fieldset key={k} data-testid="conflict">
+                  <legend>{what(c)}</legend>
+                  {(['ours', 'theirs'] as const).map((side) => (
+                    <label key={side}>
+                      <input type="radio" name={k} data-testid={`pick-${side}`} checked={choice[k] === side} onChange={() => setChoice({ ...choice, [k]: side })} />
+                      {side === 'ours' ? `Bu dal (${branch})` : `Gelen (${mergeFrom})`}: <code>{fieldText(side === 'ours' ? c.ours : c.theirs)}</code>
+                    </label>
+                  ))}
+                </fieldset>
+              );
+            })}
+            <div className="row">
+              <button data-testid="apply-picks" disabled={busy || conflicts.some((c) => !choice[ckey(c)])} onClick={applyPicks}>Seçimleri uygula</button>
+              <button data-testid="cancel-picks" disabled={busy} onClick={() => setConflicts(null)}>Vazgeç</button>
+            </div>
           </div>
         )}
       </section>

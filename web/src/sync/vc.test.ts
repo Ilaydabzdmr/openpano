@@ -105,3 +105,45 @@ describe('server-made restore ops', () => {
     expect(viewOf(client.getView()).cards[id]).toEqual({ kind: 'note', fields: { text: 'one' } });
   });
 });
+
+describe('version events', () => {
+  it('hands pushed vc.event frames to subscribers until they unsubscribe', () => {
+    const { client, sock } = make();
+    const seen: string[] = [];
+    const off = client.onVcEvent((e) => seen.push(`${e.kind}:${e.branch}`));
+    answer(sock, { t: 'vc.event', board: 'b', kind: 'commit', branch: 'main', head: 'h1' });
+    answer(sock, { t: 'vc.event', board: 'b', kind: 'branch', branch: 'dal', head: 'h1' });
+    off();
+    answer(sock, { t: 'vc.event', board: 'b', kind: 'commit', branch: 'main', head: 'h2' });
+    expect(seen).toEqual(['commit:main', 'branch:dal']);
+  });
+
+  it('tells subscribers to resync when the connection syncs again', () => {
+    const server = new FakeServer();
+    let sock!: FakeSocket;
+    const client = new BoardClient({ url: 'ws://x', clientId: 'A', name: 'A', socketFactory: () => (sock = server.connect()) });
+    client.connect();
+    sock.open();
+    server.deliverUp(sock);
+    sock.deliverDown();
+    const kinds: string[] = [];
+    client.onVcEvent((e) => kinds.push(e.kind));
+    // a reconnect delivers a fresh sync; events may have been missed meanwhile
+    server.conns[0].close();
+    vi.advanceTimersByTime(10_000);
+    sock.open();
+    server.deliverUp(sock);
+    sock.deliverDown();
+    expect(kinds).toContain('resync');
+  });
+
+  it('sends merge picks as given', async () => {
+    const { client, sock } = make();
+    const picks = [{ kind: 'card' as const, id: 'c1', field: 'text', side: 'theirs' as const }];
+    const p = client.vc('merge', { from: 'dal', picks });
+    const req = lastVc(sock);
+    expect(req.args).toEqual({ from: 'dal', picks });
+    answer(sock, { t: 'vc.ok', rid: req.rid, data: { merged: true, ops: 1 } });
+    await expect(p).resolves.toMatchObject({ merged: true });
+  });
+});
