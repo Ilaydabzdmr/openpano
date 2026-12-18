@@ -25,6 +25,7 @@ varlık (presence). Yol haritası: [docs/yol-haritasi.md](docs/yol-haritasi.md).
 | Aynı notu iki kişi aynı anda yazarsa? | `-ytext`: not metni Yjs CRDT'si; sunucu birleştirmez, sıralar, WAL'a yazar, yayar; sürüm ve kopya aynı listeyi taşır, revert/merge metne dokunmaz | [docs/mimari.md](docs/mimari.md#10-zengin-metin-yjs-m4) |
 | Sütun, tablo, belge, harita? | Sütun çocukları `parent` + `order` (kesirli indeks) alanlarıyla sıralanır, CRDT yok; tablo hücre başına alandır; belge Yjs yolunu paylaşır; harita yalnız koordinat tutar | [docs/mimari.md](docs/mimari.md#12-sütun-tablo-belge-ve-harita-m5-parça-2) |
 | Dosya ve bağlantı kartları nasıl tutulur? | Kart yalnız alanlarını ve dosyanın SHA-256'sını taşır; baytlar panonun içerik adresli deposunda (`POST /api/blobs`, tekilleştirme, boyut ve tür sınırı). Her tür kendi alan listesini bildirir | [docs/mimari.md](docs/mimari.md#11-kart-türleri-ve-dosyalar-m5-parça-1) |
+| Aynı eskize iki kişi aynı anda çizerse? | Her çizgi kendi alanı (`strokes.<id>`), yazma-bir-kez; silme tombstone. İkisinin çizgisi de kalır; sınırlar sunucuda | [docs/mimari.md](docs/mimari.md#13-çizgi-eskiz-ve-çizim-m5-parça-3) |
 
 Mesaj biçimi: [protocol/PROTOCOL.md](protocol/PROTOCOL.md).
 

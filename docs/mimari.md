@@ -335,6 +335,26 @@ son damga kazanır. Satır/sütun sayısı sınırı yok (bilinen sınır).
 Hepsi WAL tekrarı, snapshot, versiyonlama (commit/diff/revert/merge) ve gRPC kopyadan aynen geçer; alanlar genel olduğundan
 `pano.proto` değişmedi.
 
+## 13. Çizgi, eskiz ve çizim (M5, parça 3)
+
+**Çizgi (`line`).** Alanlar `x1,y1,x2,y2` (kartın sol üstüne göre, en çok 1e6), `bend`, `startArrow`, `endArrow`, `dashed`, `weight` (1..32),
+`label`, ortak `pos`, `size`, `color`. Tek bir kart, kendi başına LWW; uç sürüklemek `update` ile yoğun akar.
+
+**Eskiz ve çizim (`sketch`, `drawing`).** Çizgilerin listesi tek bir alana konsaydı iki kişinin aynı anda eklediği çizgiden biri
+LWW ile kaybolurdu. Bunun yerine her çizgi kendi alanıdır: `strokes.<id>` = `{"c":"#renk","w":kalınlık,"p":[x,y,...]}`. Farklı id'ler
+farklı alan olduğundan eşzamanlı eklemeler birleşir. Silme `""` (tombstone) yazar.
+
+- Çizgi yazma-bir-kez: var olan canlı çizgi yalnız `""` olabilir, silinmiş çizgi geri gelmez, içerik değişmez. Sunucunun kendi
+  op'ları (revert/merge) bu kuraldan muaftır; `null` "yok" sayılır.
+- Sınırlar (`internal/doc/strokes.go`): çizgi başına 4000 sayı (2000 nokta), kart başına 2000 çizgi alanı (tombstone dahil),
+  kart başına 4 MiB, koordinat en çok 1e6, kalınlık en çok 64. İstemci noktaları yuvarlar, yakın tekrarları atar ve ince eler.
+- Genel alan depolaması olduğundan WAL, snapshot, commit/diff/revert/merge ve gRPC kopya değişmeden çalışır; `pano.proto` aynı.
+- `drawing` kartı "+ Draw" modunun çıktısıdır: çizgiler kartın sınır kutusuna göre normalize edilir.
+
+**Parça 1 görselleri.** `link` iki alan kazandı: `image` (kullanıcının yazdığı http/https adresi, en çok 2048 bayt) ve `site` (en çok
+120 bayt). Sunucu adrese gitmez, önizleme yalnız kullanıcı verdiyse çıkar. Renk, dosya, görsel ve yorum kartlarındaki değişiklikler
+yalnız arayüzdedir.
+
 ## Bilinen sınırlar
 
 - Kimlik doğrulama, yetki, hız sınırı yok. `-origins` yalnız tarayıcı kökenini sınırlar. Bir istemci başkasının adına yazamaz

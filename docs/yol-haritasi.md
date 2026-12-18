@@ -63,9 +63,9 @@ Alan bazlı LWW, aynı metni iki kişi aynı anda yazınca birini kaybeder. Not 
 - Kalan: Yjs güncellemesinin içeriği sunucuda doğrulanmaz (yalnız base64 ve boyut); bozuk bir güncelleme istemcide
   atlanır, ama kötü niyetli biri metni silebilir. Yetki işi ile birlikte.
 
-## M5 kalan kart türleri (parça 1 ve 2 bitti, parça 3 açık)
+## M5 kalan kart türleri (bitti)
 
-Üç parçaya bölündü.
+Üç parçaya bölündü; üçü de bitti.
 
 **Parça 1 (bitti):**
 
@@ -98,6 +98,23 @@ Alan bazlı LWW, aynı metni iki kişi aynı anda yazınca birini kaybeder. Not 
 - Parça 1 kartlarının referans arayüze göre görsel eksikleri (yeniden yapılmadı): bağlantı kartında önizleme görseli, site adı ve alt çizgili başlık yok (yalnız sol çizgi); renk kartının yüzü referansta 130 px yüksekliğinde büyük bir alan ve altında ad, bizde 64 px'lik küçük bir örnek; dosya kartında 40x46 simge ve üzerinde uzantı etiketi yok; görsel kartı kartın boyuna `cover` ile oturmuyor; yorum kartında rozet/menü yok.
 
 **Parça 3:** çizgi, eskiz/çizim (stroke listesi; stroke'lar değişmez, tek tek eklenir/silinir).
+
+**Parça 3 (bitti):** çizgi, eskiz, çizim ve parça 1 kartlarının görsel eksikleri. Ayrıntı: [mimari.md](mimari.md#13-çizgi-eskiz-ve-çizim-m5-parça-3).
+
+- Çizgi (`line`): uç noktalar (`x1,y1,x2,y2`), `bend`, ok başları, kesikli, kalınlık, etiket; uçlar ve ortadaki tutamakla sürüklenir.
+- Eskiz (`sketch`) ve çizim (`drawing`): her çizgi (stroke) değişmez ve kendi alanıdır (`strokes.<id>`); eklemek ve silmek
+  (tombstone) tek tek olduğundan iki kişi aynı anda çizince ikisinin çizgisi de kalır. Çizgi, kart ve değer sınırları var.
+- Çizim modu: araç çubuğundaki "+ Draw" tüm tuvale çizdirir, "Done" ile tek bir `drawing` kartı olur.
+- Parça 1 kartları: link önizleme görseli, site adı ve altı çizili başlık; büyük renk yüzü; dosya simgesi ve uzantı etiketi;
+  görselde `cover`; yorum rozeti ve menüsü.
+
+**Açık kalanlar (M5):**
+
+- Silinen çizgilerin tombstone'ları hiç temizlenmez; kart başına 2000 alan ve 4 MiB sınırına dolana dek yer tutar. Çöp toplama yok.
+- Sunucuda çizgi başına geri alma yok (revert/merge tüm kartın alanlarıyla çalışır).
+- Link önizleme görselini sunucu getirmez; yalnız kullanıcının yazdığı adres gösterilir.
+- Çizgi kartlara bağlanmaz (uçlar serbest noktadır); `drawing` kartı yaratıldıktan sonra yalnız taşınır ve boyutlanır.
+- Çizim fırçaları basittir: tek kalem, sabit renk ve boyut listesi, silgi bir çizgiyi bütün siler.
 
 ## M6 birleştirmeyi tamamla
 
