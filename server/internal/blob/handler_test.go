@@ -144,3 +144,28 @@ func TestOrigin(t *testing.T) {
 		t.Errorf("preflight: %d", w.Code)
 	}
 }
+
+func TestGateStopsUploadAndDownload(t *testing.T) {
+	h := newH(t, 0)
+	var seen []string
+	h.Gate = func(w http.ResponseWriter, r *http.Request, board string, upload bool) bool {
+		seen = append(seen, r.Method+" "+board)
+		http.Error(w, "no", http.StatusForbidden)
+		return false
+	}
+	for _, m := range []string{"POST", "GET"} {
+		req := httptest.NewRequest(m, "/api/blobs/"+strings.Repeat("a", 64)+"?board=room", strings.NewReader("x"))
+		req.Header.Set("Content-Type", "image/png")
+		if m == "POST" {
+			req.URL.Path = "/api/blobs"
+		}
+		w := httptest.NewRecorder()
+		h.ServeHTTP(w, req)
+		if w.Code != http.StatusForbidden {
+			t.Fatalf("%s: %d", m, w.Code)
+		}
+	}
+	if len(seen) != 2 {
+		t.Fatalf("gate calls: %v", seen)
+	}
+}

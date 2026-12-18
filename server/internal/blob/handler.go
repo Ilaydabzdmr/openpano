@@ -53,7 +53,7 @@ type Handler struct {
 	// Gate decides who may touch a board's blobs. It answers the HTTP error itself and
 	// returns false to stop. nil: open (tests).
 	Gate func(w http.ResponseWriter, r *http.Request, board string, upload bool) bool
-	Log     *slog.Logger
+	Log  *slog.Logger
 
 	mu     sync.Mutex
 	stores map[string]*vcs.Store
