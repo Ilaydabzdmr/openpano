@@ -2,9 +2,9 @@ package auth
 
 import (
 	"errors"
-	"regexp"
 	"os"
 	"path/filepath"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
