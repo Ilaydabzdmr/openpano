@@ -4,4 +4,4 @@ set -euo pipefail
 export PATH="$PATH:$HOME/.local/go/bin"
 cd "$(dirname "$0")/../../server"
 rm -rf ../web/.e2e-data
-exec go run ./cmd/panod -addr 127.0.0.1:8787 -data ../web/.e2e-data
+exec go run ./cmd/panod -addr 127.0.0.1:8787 -data ../web/.e2e-data ${PANO_YTEXT:+-ytext}

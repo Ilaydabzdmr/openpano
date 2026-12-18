@@ -2,6 +2,7 @@ import { memo, useEffect, useRef, useState } from 'react';
 import { Handle, Position, type NodeProps } from '@xyflow/react';
 import { randomId } from '../sync/client';
 import { useClient } from './context';
+import { YNote } from './YNote';
 
 export type CardData = { kind: string; fields: Record<string, unknown> };
 type Item = { id: string; text: string; done: boolean };
@@ -92,7 +93,8 @@ export const CardNode = memo(({ id, data, selected }: NodeProps) => {
         <Handle key={s} id={s} type="source" position={s} className="handle" />
       ))}
       <div className="card-head">{kind}</div>
-      {kind === 'note' && <TextField multiline label="Note text" value={text} onChange={(v) => client.update(id, { text: v })} onBlur={() => client.flush()} />}
+      {kind === 'note' && client.canYText && <YNote id={id} legacy={text} />}
+      {kind === 'note' && !client.canYText && <TextField multiline label="Note text" value={text} onChange={(v) => client.update(id, { text: v })} onBlur={() => client.flush()} />}
       {kind === 'heading' && <TextField label="Heading text" className="heading-input" value={text} onChange={(v) => client.update(id, { text: v })} onBlur={() => client.flush()} />}
       {kind === 'todo' && <Todo id={id} fields={fields} />}
     </div>

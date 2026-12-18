@@ -40,6 +40,7 @@ export class FakeServer {
   state: State = emptyState();
   history: Commit[] = [];
   conns: FakeSocket[] = [];
+  caps: string[] = [];
   constructor(private historyMax = 1000) {}
 
   connect(): FakeSocket {
@@ -63,9 +64,9 @@ export class FakeServer {
       const head = this.state.seq;
       const first = this.history.length ? this.history[0].seq : head + 1;
       if (m.since !== null && m.since >= first - 1 && m.since <= head) {
-        this.push(c, { t: 'sync', v: 1, mode: 'delta', seq: head, you: m.client, commits: this.history.filter((x) => x.seq > m.since) });
+        this.push(c, { t: 'sync', v: 1, mode: 'delta', seq: head, you: m.client, commits: this.history.filter((x) => x.seq > m.since), caps: this.caps });
       } else {
-        this.push(c, { t: 'sync', v: 1, mode: 'snapshot', seq: head, you: m.client, state: cloneState(this.state) });
+        this.push(c, { t: 'sync', v: 1, mode: 'snapshot', seq: head, you: m.client, state: cloneState(this.state), caps: this.caps });
       }
     } else if (m.t === 'txn' && c.helloDone) {
       this.txn(c, m.cs, m.ops);
@@ -91,6 +92,8 @@ export class FakeServer {
     switch (op.type) {
       case 'card.create':
         return st.cards[op.id] ? 'card id already used' : null;
+      case 'card.yupdate':
+        return this.caps.includes('ytext') && st.cards[op.id] ? null : 'unknown card';
       case 'card.set':
       case 'card.delete':
         return st.cards[op.id] ? null : 'unknown card';

@@ -35,6 +35,16 @@ export const applyOp = (st: State, op: Op): void => {
       if (c && !c.deleted) c.fields = mergeFields(c.fields, op.fields, op.stamp);
       return;
     }
+    case 'card.yupdate': {
+      // The text itself lives in a Yjs doc (see BoardClient.yDoc); the state keeps the update list for snapshots.
+      const c = st.cards[op.id];
+      if (c && !c.deleted) {
+        for (const [name, u] of Object.entries(op.fields ?? {})) {
+          if (typeof u === 'string') ((c.y ??= {})[name] ??= []).push(u);
+        }
+      }
+      return;
+    }
     case 'card.delete': {
       const c = st.cards[op.id];
       if (c && (!c.deleted || compareStamp(c.deleted, op.stamp) < 0) && !(c.revived && compareStamp(op.stamp, c.revived) < 0)) {

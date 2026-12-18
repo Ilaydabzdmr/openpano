@@ -9,11 +9,28 @@
 // work: our newer writes keep winning. The view is only rebuilt from scratch in
 // the rare cases where a pending transaction disappears without being applied
 // (rejected, or recognised as a duplicate after a reconnect).
+import * as Y from 'yjs';
 import { applyCommit, applyOp, cloneState, emptyState } from './doc';
 import { Clock } from './hlc';
 import { VcError, type Commit, type Op, type Peer, type ServerMsg, type Stamp, type State } from './types';
 
 export const PROTOCOL_VERSION = 1;
+
+const REMOTE = 'remote';
+const toB64 = (u: Uint8Array): string => {
+  let bin = '';
+  for (let i = 0; i < u.length; i += 0x8000) bin += String.fromCharCode(...u.subarray(i, i + 0x8000));
+  return btoa(bin);
+};
+const fromB64 = (s: string): Uint8Array => Uint8Array.from(atob(s), (ch) => ch.charCodeAt(0));
+// a broken update from the server must not break the page
+const applyY = (d: Y.Doc, b64: string) => {
+  try {
+    Y.applyUpdate(d, fromB64(b64), REMOTE);
+  } catch {
+    /* skip it */
+  }
+};
 
 export type SocketLike = {
   readyState: number;
@@ -79,6 +96,7 @@ export class BoardClient {
   private cursorTimer: ReturnType<typeof setTimeout> | null = null;
   private lastCursor = 0;
   private cursorPending: Cursor | null | undefined;
+  private ydocs = new Map<string, Y.Doc>();
   private vcWaiting = new Map<string, { resolve: (v: unknown) => void; reject: (e: Error) => void; timer: ReturnType<typeof setTimeout> }>();
   private nextRid = 1;
 
@@ -213,6 +231,7 @@ export class BoardClient {
           st.clients ??= {};
           this.confirmed = st;
           this.observeState(st);
+          for (const [id, d] of this.ydocs) for (const u of st.cards[id]?.y?.text ?? []) applyY(d, u);
           const mine = st.clients[this.clientId]?.cs ?? 0;
           this.pending = this.pending.filter((p) => p.cs > mine);
           this.rebuildView();
@@ -265,6 +284,35 @@ export class BoardClient {
     }
   }
 
+  // ---- rich text (server cap 'ytext') ----
+
+  get canYText(): boolean {
+    return this.caps.includes('ytext');
+  }
+
+  /**
+   * The Yjs doc of a note. Edits made to it are sent as card.yupdate ops, and
+   * updates that arrive from the server are applied to it. The server only
+   * orders and forwards them; Yjs does the merging.
+   */
+  yDoc(id: string): Y.Doc {
+    let d = this.ydocs.get(id);
+    if (!d) {
+      d = new Y.Doc();
+      for (const u of this.confirmed.cards[id]?.y?.text ?? []) applyY(d, u);
+      d.on('update', (u: Uint8Array, origin: unknown) => {
+        if (origin !== REMOTE) this.submit([{ type: 'card.yupdate', id, fields: { text: toB64(u) } }]);
+      });
+      this.ydocs.set(id, d);
+    }
+    return d;
+  }
+
+  /** True when the server holds no rich text for this note yet (the note may still carry an old plain `text`). */
+  yEmpty(id: string): boolean {
+    return !(this.confirmed.cards[id]?.y?.text?.length);
+  }
+
   private applyConfirmed(c: Commit) {
     if (c.seq <= this.confirmed.seq) return;
     if (c.seq !== this.confirmed.seq + 1) {
@@ -272,7 +320,14 @@ export class BoardClient {
       return;
     }
     applyCommit(this.confirmed, c);
-    for (const op of c.ops) this.clock.observe(op.stamp);
+    for (const op of c.ops) {
+      this.clock.observe(op.stamp);
+      if (op.type === 'card.yupdate') {
+        const d = this.ydocs.get(op.id);
+        const u = op.fields?.text;
+        if (d && typeof u === 'string') applyY(d, u);
+      }
+    }
     if (c.client === this.clientId) {
       this.pending = this.pending.filter((p) => p.cs !== c.cs); // the echo is our acknowledgement
     } else {
