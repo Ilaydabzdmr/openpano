@@ -8,3 +8,5 @@ playwright-report/
 .e2e-data/
 *.tsbuildinfo
 /graphify-out/
+.wrangler/
+cf/.dev.vars
