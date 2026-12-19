@@ -10,7 +10,8 @@ export { BoardDO };
 
 export interface Env {
   BOARD: DurableObjectNamespace<BoardDO>;
-  FILES: R2Bucket;
+  /** R2 etkin değilse (ücretsiz hesapta kart gerektirir) bağlanmaz; dosya uçları 503 verir. */
+  FILES?: R2Bucket;
   ASSETS: Fetcher;
   /** Jeton imza anahtarı (yerelde --var ile, canlıda secret). */
   JWT_SECRET: string;
@@ -147,6 +148,8 @@ const summaries = async (req: Request, env: Env) => {
 };
 
 const uploadFile = async (req: Request, env: Env, user: User, url: URL) => {
+  const files = env.FILES;
+  if (!files) return fail(503, 'Dosya yükleme bu kurulumda kapalı (R2 etkin değil).');
   const size = Number(req.headers.get('Content-Length'));
   if (!Number.isFinite(size) || size <= 0) return fail(411, 'content-length required');
   if (size > MAX_FILE) return fail(413, 'file too large');
@@ -159,14 +162,14 @@ const uploadFile = async (req: Request, env: Env, user: User, url: URL) => {
   const mac = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.JWT_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
   const sum = new Uint8Array(await crypto.subtle.sign('HMAC', mac, bytes));
   const key = [...sum].map((b) => b.toString(16).padStart(2, '0')).join('');
-  if (!(await env.FILES.head(key))) await env.FILES.put(key, bytes, { httpMetadata: { contentType }, customMetadata: { name, user: user.id } });
+  if (!(await files.head(key))) await files.put(key, bytes, { httpMetadata: { contentType }, customMetadata: { name, user: user.id } });
   return json({ url: `/api/files/${key}`, name, size, contentType });
 };
 
 const INLINE = /^(image\/(png|jpeg|gif|webp|avif)|audio\/|video\/|application\/pdf)/;
 
 const serveFile = async (env: Env, key: string) => {
-  const obj = await env.FILES.get(key);
+  const obj = await env.FILES?.get(key);
   if (!obj) return fail(404, 'not found');
   const type = obj.httpMetadata?.contentType ?? 'application/octet-stream';
   const headers = new Headers({

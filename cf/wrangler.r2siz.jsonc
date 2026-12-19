@@ -1,0 +1,21 @@
+{
+  // wrangler.jsonc ile aynı, yalnız R2 bağlaması yok: R2 etkin olmayan (kartsız) hesapta deploy için.
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "pano-playground",
+  "main": "worker/index.ts",
+  "compatibility_date": "2026-10-21",
+  "assets": {
+    "directory": "./web/dist",
+    "binding": "ASSETS",
+    "not_found_handling": "single-page-application",
+    "run_worker_first": ["/api/*"]
+  },
+  "durable_objects": { "bindings": [{ "name": "BOARD", "class_name": "BoardDO" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BoardDO"] }],
+  // Açık değerler (sır değil): Supabase proje adresi ve publishable anahtar. JWT_SECRET `wrangler secret put` ile.
+  "vars": {
+    "SUPABASE_URL": "https://zamovezytquhjsngimls.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_whWh_A3CN_SMBrSA54bSwg_HVdKUov0"
+  },
+  "observability": { "enabled": true }
+}

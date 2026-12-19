@@ -140,13 +140,13 @@ Alan bazlı LWW, aynı metni iki kişi aynı anda yazınca birini kaybeder. Not 
 - Birden çok süreçte panoları dağıtmak (pano id'sine göre shard) ve "bu pano şu süreçte" yönlendirmesi.
 - Ön yüz: boyutlandırma, kenar uç noktaları, geri al/yinele (undo/redo, kendi işlemlerimizi tersleyen yeni işlemler).
 
-## M7 Cloudflare'e taşı (parça 1 bitti)
+## M7 Cloudflare'e taşı (parça 1–2 bitti, parça 3 kısmen)
 
 Karar: sunucu Cloudflare'de olacak (Go sunucusu `server/` referans olarak duruyor). Eski arayüz (Milanote benzeri tuval, 17 kart türü) alınıp bu deponun git mantığı üstüne oturtulacak. Mimari: pano başına bir Durable Object (SQLite), dosyalar R2'de, kimlik Supabase Auth.
 
 - [x] **Parça 1: arayüz + DO motoru, yerel** (`cf/`). `cf/worker` (BoardDO, WebSocket hibernation, alan alan LWW + mezar taşı, `txn`/`commit`/`reject`), `cf/shared` (sunucu ve tarayıcının ortak kullandığı `doc`, `validate`, `specs`, `stamp`), `cf/web` (arayüz, `sync/client.ts` ile canlı eşitleme, bağlantı kopunca bekleyen yazıların yeniden gönderilmesi). Yerel giriş `DEV_AUTH=1` ile ad yazarak. Çalıştırma: `cd cf && npm install && npm run dev` (http://127.0.0.1:8787). Test: `npm test` (vitest), `PW_CHANNEL=chrome npm run e2e` (iki sekmeli Playwright, yerel wrangler dev).
 - [x] **Parça 2: sürümleme + Yjs.** Commit/dal/birleştirme DO üstünde, zengin metin için Yjs, geçmiş paneli. Ayrıntı: [mimari.md](mimari.md#15-cloudflare-sürümleme-dal-ve-yjs-m7-parça-2). Dallar ayrı DO değil, aynı DO'da ayrı canlı durum (gerekçe orada). Test: `npm test` (41), `PW_CHANNEL=chrome npm run e2e` (12).
-- [ ] **Parça 3: canlıya çıkış.** Deploy, Supabase Auth (HS256 doğrulaması hazır, giriş ekranı bağlanacak), kapı çalma ve sahiplik, bağlantı önizlemesi (SSRF korumalı), hız sınırları, atama listesi için üyelik.
+- [ ] **Parça 3: canlıya çıkış (kısmen).** Bitenler: Cloudflare'e deploy (`cf/`, `npm run deploy:r2siz`) ve giriş ekranının Supabase Auth'a bağlanması (e-posta + şifre, Google düğmesi). Sunucu Supabase jetonunu JWKS ile (ES256) doğrular; HS256 yolu yerel geliştirme için durur. Canlıda giriş → pano → kart → ikinci sekme akışı Playwright ile doğrulandı. Kalanlar: kapı çalma ve sahiplik, bağlantı önizlemesi (SSRF korumalı), hız sınırları, atama listesi için üyelik; R2 (dosya kartları) ve Google girişi hesap ayarı bekliyor.
 
 **Açık kalanlar (M7 parça 1):**
 
@@ -163,3 +163,10 @@ Karar: sunucu Cloudflare'de olacak (Go sunucusu `server/` referans olarak duruyo
 - Çapraz tarihli (criss-cross) geçmişte ortak ata olarak ilk bulunan seçilir. Eski (Yjs'siz) notun tohumu iki sekmede aynı anda atılırsa `clientID=1` ile deterministik ve tekilleşir, ama yarış riski belgededir.
 - Geri dön, kaydedilmemiş değişiklikleri önce "Geri dönmeden önce otomatik kayıt" olarak commit'ler.
 - Geçmiş paneli yalnız tuvaldeki not kartlarını Yjs ile ortak yazdırır; sütun içi not, başlık ve belge penceresi hâlâ alan düzeyinde son yazan kazanır.
+
+**Deploy notları (M7 parça 3, ilk bölüm):**
+
+- Canlı adres: https://pano-playground.ceng418.workers.dev (kişisel Cloudflare hesabı, ücretsiz plan). `wrangler.jsonc` açık değerleri taşır (`SUPABASE_URL`, publishable anahtar); `JWT_SECRET` yalnız `wrangler secret put`/`secret bulk` ile girilir, repoda yok. Yerel `dev` ve e2e komutları Supabase değişkenlerini boşaltır, giriş ekranı dev moduna düşer.
+- R2 bu hesapta etkin değil (etkinleştirmek kart ister), bu yüzden `wrangler.r2siz.jsonc` ile R2 bağlamasız deploy edildi: dosya yükleme 503 verir (Türkçe uyarı), dosya kartları ve görsel yükleme çalışmaz. R2 açılınca `npm run build && wrangler deploy` (R2'li `wrangler.jsonc`) yeterli.
+- Supabase e-posta onayı açık (`mailer_autoconfirm: false`) ve Google sağlayıcısı kapalı: yeni kayıt e-postadaki bağlantıyla onaylanmadan girilemez. Dahili e-posta gönderimi saatte birkaç postayla sınırlı.
+- Ücretsiz plan sınırları: Workers 100 bin istek/gün; DO SQLite günde 100 bin satır yazısı ve 5 GB toplam depolama; DO istekleri günde 100 bin; hibernation kullanıldığı için boştaki WebSocket süre yemez. Aşılınca istekler hata verir (ücretli plana geçilmez).
