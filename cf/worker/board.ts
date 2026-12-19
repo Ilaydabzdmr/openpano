@@ -581,8 +581,9 @@ export class BoardDO extends DurableObject<Env> {
     const head = this.headOf(p.branch);
     if (!head) return this.pe(409, 'no_branch', 'dal bulunamadı');
     const v = mergeVerdict({ role: who.role, isAuthor: p.authorId === who.id, ...policy, head, reviews: this.props.reviews(id).map((r) => ({ reviewerId: r.reviewerId, state: r.state, head: r.head })) });
-    if (!v.ok) return this.pe(v.status, v.code, v.error);
+    if (!v.ok && v.status === 403) return this.pe(v.status, v.code, v.error); // yetki her şeyden önce
     if (input.head !== head) return this.pe(409, 'head_moved', 'öneri ilerledi; yeniden incele');
+    if (!v.ok) return this.pe(v.status, v.code, v.error);
     if (typeof input.main === 'string' && input.main !== this.headOf(MAIN)) return this.pe(409, 'ref_moved', 'ana pano ilerledi');
     const plan = this.planMerge(MAIN, p.branch, input.strategy, input.picks, input.filePicks, true);
     if ('error' in plan) return this.pe(plan.status, 'merge_failed', plan.error);
