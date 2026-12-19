@@ -7,6 +7,7 @@ import { VisibilityBadge } from './Bits';
 import homeStyles from './Home.module.css';
 import { FileExplorer } from './FileExplorer';
 import { JoinAction } from './JoinAction';
+import { ProposalsSection } from './ProposalsSection';
 import styles from './Project.module.css';
 import { Skeletons } from './Bits';
 import { TopBar } from './TopBar';
@@ -102,6 +103,7 @@ export const ProjectPage = () => {
                 </div>
               )}
             </section>
+            {data.myRole ? <ProposalsSection projectId={data.id} canOpen={['owner', 'maintainer', 'editor'].includes(data.myRole)} /> : null}
             <FileExplorer projectId={data.id} canWrite={data.myRole === 'owner' || data.myRole === 'maintainer' || data.myRole === 'editor'} />
           </>
         )}

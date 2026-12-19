@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { ProposalHighlight } from './ProposalHighlight';
 import {
   Background,
   BackgroundVariant,
@@ -870,6 +871,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
           </button>
         </div>
       ) : null}
+      {path[0]?.id === boardId ? <ProposalHighlight projectId={boardId} /> : null}
       <div className={styles.body}>
         {guest ? null : (
         <Sidebar

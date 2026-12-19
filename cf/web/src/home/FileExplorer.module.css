@@ -155,8 +155,6 @@
 .panes {
   display: grid;
   grid-template-columns: minmax(260px, 380px) minmax(0, 1fr);
-  border-top: 1px solid var(--color-line);
-  margin-top: var(--space-3);
 }
 .list {
   margin: 0;
@@ -194,7 +192,8 @@
   text-align: left;
   cursor: pointer;
 }
-.rowMain:hover {
+.row:hover:not(.active),
+.row:focus-within:not(.active) {
   background: var(--color-surface-muted);
 }
 .name {

@@ -10,6 +10,7 @@ import { loginUrl } from './home/api';
 import { Home } from './home/Home';
 import { Login } from './home/Login';
 import { NewProject } from './home/NewProject';
+import { ProposalPage } from './home/ProposalPage';
 import { ProjectPage } from './home/ProjectPage';
 
 /** Davet bağlantısı: kabul et, sonra projeye git. Token adres çubuğunda kalmasın diye replace ile gidilir. */
@@ -71,6 +72,7 @@ const Gate = () => {
       <Route path="/" element={<Home />} />
       <Route path="/giris" element={<Login />} />
       <Route path="/p/:id" element={<ProjectPage />} />
+      <Route path="/p/:id/oneri/:n" element={<ProposalPage />} />
       <Route
         path="/yeni"
         element={
