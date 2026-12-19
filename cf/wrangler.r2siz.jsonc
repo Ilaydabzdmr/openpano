@@ -1,7 +1,7 @@
 {
   // wrangler.jsonc ile aynı, yalnız R2 bağlaması yok: R2 etkin olmayan (kartsız) hesapta deploy için.
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "pano-playground",
+  "name": "app",
   "main": "worker/index.ts",
   "compatibility_date": "2026-10-21",
   "assets": {
