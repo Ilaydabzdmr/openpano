@@ -1,0 +1,220 @@
+// Bir panonun WebSocket istemcisi. Durum LWW olduğu için tek bir kopya yeter: kendi op'larımızı hemen
+// uygular, uzaktakileri geldikçe uygularız; ikisi de aynı sonuca varır (shared/doc.ts). Sunucudan gelen
+// kendi commit'imiz onaydır (bekleyen listeden çıkar). Bağlantı kopunca bekleyenler aynı `cs` ile yeniden gider.
+
+import { Doc, type Commit, type Op } from '../../../shared/doc';
+import { PROTOCOL_VERSION, SUBPROTOCOL, type BoardMeta, type ClientMsg, type Peer, type ServerMsg } from '../../../shared/protocol';
+import { LIMITS } from '../../../shared/specs';
+import { Clock } from '../../../shared/stamp';
+
+export type ClientEvents = {
+  /** Başkasının op'ları belgeye uygulandı. */
+  onRemote: (ops: Op[]) => void;
+  /** Belge baştan kuruldu (tam görüntü ya da reddedilen yazı sonrası); arayüz her şeyi yeniden okumalı. */
+  onReset: () => void;
+  onStatus: (connected: boolean) => void;
+  /** Bekleyen (sunucunun henüz onaylamadığı) işlem sayısı değişti. */
+  onPending: (count: number) => void;
+  onPeers: (peers: Peer[]) => void;
+  onCursor: (c: { key: string; name: string; x: number | null; y: number | null }) => void;
+  onMeta: (meta: BoardMeta | null) => void;
+  onReject: (reason: string) => void;
+};
+
+export type ClientOptions = {
+  boardId: string;
+  doc: Doc;
+  seq: number;
+  token: () => string | null;
+  /** Testlerde sahte soket. */
+  socketFactory?: (url: string, protocols: string[]) => WebSocket;
+};
+
+const randomId = () => {
+  const bytes = crypto.getRandomValues(new Uint8Array(8));
+  return `c${[...bytes].map((b) => b.toString(36).padStart(2, '0')).join('')}`.slice(0, 20);
+};
+
+export class BoardClient {
+  readonly doc: Doc;
+  seq: number;
+  readonly id = randomId();
+  readonly clock = new Clock(this.id);
+  private cs = 0;
+  private pending = new Map<number, Op[]>();
+  private ws: WebSocket | null = null;
+  private closed = false;
+  private resyncFull = false;
+  private retry = 0;
+  private timer: number | null = null;
+
+  constructor(
+    private readonly opts: ClientOptions,
+    private readonly ev: ClientEvents,
+  ) {
+    this.doc = opts.doc;
+    this.seq = opts.seq;
+  }
+
+  get pendingCount() {
+    return this.pending.size;
+  }
+
+  connect() {
+    if (this.closed) return;
+    const token = this.opts.token();
+    if (!token) return;
+    const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
+    const url = `${scheme}://${location.host}/api/boards/${encodeURIComponent(this.opts.boardId)}/ws`;
+    const ws = (this.opts.socketFactory ?? ((u, p) => new WebSocket(u, p)))(url, [SUBPROTOCOL, `bearer.${token}`]);
+    this.ws = ws;
+    ws.onopen = () => {
+      this.retry = 0;
+      this.raw({ t: 'hello', v: PROTOCOL_VERSION, client: this.id, since: this.resyncFull ? null : this.seq });
+      this.resyncFull = false;
+    };
+    ws.onmessage = (e) => {
+      try {
+        this.handle(JSON.parse(String(e.data)) as ServerMsg);
+      } catch (error) {
+        console.error('Board message failed:', error);
+      }
+    };
+    ws.onclose = () => {
+      if (this.ws === ws) this.ws = null;
+      this.synced = false;
+      this.ev.onStatus(false);
+      if (this.closed) return;
+      this.retry += 1;
+      this.timer = window.setTimeout(() => this.connect(), Math.min(5000, 300 * 2 ** Math.min(this.retry, 5)));
+    };
+    ws.onerror = () => ws.close();
+  }
+
+  close() {
+    this.closed = true;
+    if (this.timer !== null) window.clearTimeout(this.timer);
+    this.ws?.close();
+    this.ws = null;
+  }
+
+  /** Op'ları hemen uygular ve gönderir (bağlı değilse bağlanınca gider). */
+  write(ops: Op[]) {
+    for (let i = 0; i < ops.length; i += LIMITS.opsPerTxn) {
+      const chunk = ops.slice(i, i + LIMITS.opsPerTxn);
+      for (const op of chunk) this.doc.apply(op);
+      const cs = ++this.cs;
+      this.pending.set(cs, chunk);
+      this.send({ t: 'txn', cs, ops: chunk });
+    }
+    this.ev.onPending(this.pending.size);
+  }
+
+  sendCursor(x: number | null, y: number | null) {
+    this.send({ t: 'cursor', x, y });
+  }
+
+  rename(title: string) {
+    this.send({ t: 'rename', title });
+  }
+
+  private connected() {
+    return this.ws?.readyState === WebSocket.OPEN;
+  }
+
+  private send(msg: ClientMsg) {
+    if (!this.connected()) return;
+    // hello'dan önce txn gitmesin: sunucu sync gönderene kadar bekleyenler `synced` bayrağıyla tutulur.
+    if (msg.t !== 'hello' && !this.synced) return;
+    this.raw(msg);
+  }
+
+  private synced = false;
+
+  private raw(msg: ClientMsg) {
+    this.ws?.send(JSON.stringify(msg));
+  }
+
+  private observe(ops: Op[]) {
+    for (const op of ops) this.clock.observe(op.stamp);
+  }
+
+  private applyCommit(c: Commit) {
+    if (c.seq <= this.seq) return;
+    for (const op of c.ops) this.doc.apply(op);
+    this.observe(c.ops);
+    this.seq = c.seq;
+    if (c.client === this.id) {
+      this.pending.delete(c.cs);
+      this.ev.onPending(this.pending.size);
+    } else {
+      this.ev.onRemote(c.ops);
+    }
+  }
+
+  private resendPending() {
+    for (const [cs, ops] of this.pending) this.raw({ t: 'txn', cs, ops });
+  }
+
+  private handle(m: ServerMsg) {
+    switch (m.t) {
+      case 'sync': {
+        this.ev.onMeta(m.board);
+        if (m.mode === 'snapshot') {
+          const fresh = Doc.fromJSON(m.state);
+          this.doc.cards = fresh.cards;
+          this.doc.edges = fresh.edges;
+          this.seq = m.seq;
+          // Henüz onaylanmamış yazılarımız ekranda kalsın: üstüne yeniden uygula.
+          for (const ops of this.pending.values()) for (const op of ops) this.doc.apply(op);
+          for (const c of this.doc.cards.values()) this.clock.observe(c.created);
+          this.ev.onReset();
+        } else {
+          for (const c of m.commits) this.applyCommit(c);
+        }
+        this.synced = true;
+        this.ev.onStatus(true);
+        this.resendPending();
+        return;
+      }
+      case 'commit':
+        if (m.commit.seq > this.seq + 1) {
+          // Bir commit kaçtı: baştan eşitle.
+          this.ws?.close();
+          return;
+        }
+        this.applyCommit(m.commit);
+        return;
+      case 'reject':
+        console.warn('Board write rejected:', m.reason);
+        this.pending.delete(m.cs);
+        this.ev.onPending(this.pending.size);
+        this.ev.onReject(m.reason);
+        // Reddedilen yazı yerelde uygulanmıştı: sunucunun hâline dön.
+        this.resyncFull = true;
+        this.synced = false;
+        this.ws?.close();
+        return;
+      case 'ack':
+        this.pending.delete(m.cs);
+        this.ev.onPending(this.pending.size);
+        return;
+      case 'presence':
+        this.ev.onPeers(m.peers);
+        return;
+      case 'cursor':
+        this.ev.onCursor(m);
+        return;
+      case 'meta':
+        this.ev.onMeta(m.board);
+        return;
+      case 'deleted':
+        this.ev.onMeta(null);
+        this.closed = true;
+        return;
+      case 'error':
+        console.warn('Board error:', m.reason);
+        return;
+    }
+  }
+}

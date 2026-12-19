@@ -1,0 +1,114 @@
+/*
+ * Tasarım tokenları. Değerlerin tek kaynağı docs/DESIGN.md'dir; burası onun CSS hâlidir.
+ * Bir değeri değiştirmek ya da yeni bir değer eklemek için önce DESIGN.md güncellenir,
+ * sonra burası. Bileşenler renk, boyut, köşe ve boşluğu yalnız bu değişkenlerden alır.
+ */
+:root {
+  /* Renk: temel */
+  --color-ink: #1E1E1E;
+  --color-ground: #F0F0F0;
+  --color-surface: #FFFFFF;
+  --color-surface-muted: #E3E3E3;
+  --color-line: #DADCE0;
+  --color-muted: #5F6368;
+  --color-outline: #80868B;
+
+  /* Renk: eylem */
+  --color-action: #1967D2;
+  --color-action-hover: #1557B0;
+  --color-action-tint: #E8F0FE;
+
+  /* Hata metni (form uyarıları). Beyaz ve açık gri üstünde AA. */
+  --color-danger: #C5221F;
+
+  /* Renk: koyu bölümler */
+  --color-on-dark: #FFFFFF;
+  --color-on-dark-muted: #BDC1C6;
+  --color-on-dark-subtle: #9AA0A6;
+  --color-on-dark-faint: #E8EAED;
+  --color-dark-raised: #2A2A2A;
+  --color-dark-line: #3A3A3A;
+
+  /* Renk: marka (yalnız logo ve dört renkli çubuk dizisi) */
+  --color-brand-red: #EA4335;
+  --color-brand-blue: #4285F4;
+  --color-brand-green: #34A853;
+  --color-brand-yellow: #F9AB00;
+
+  /* Renk: pasteller (yalnız zemin, üzerinde ink metin) */
+  --color-pastel-blue: #C3ECF6;
+  --color-pastel-red: #F8D8D8;
+  --color-pastel-yellow: #FFE7A5;
+  --color-pastel-green: #CCF6C5;
+
+  /* Renk: hackathon (yalnız hackathon alanında) */
+  --color-hack-paper: #F4F4F2;
+  --color-hack-ink: #1B1B1B;
+  --color-hack-ink-2: #303030;
+  --color-hack-muted: #474747;
+  --color-hack-yellow: #FBBC05;
+
+  /* Yazı tipi */
+  --font-sans: 'Google Sans Flex', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-code: 'Google Sans Code', ui-monospace, Menlo, Consolas, monospace;
+  --font-hack: 'Space Grotesk', 'Google Sans Flex', system-ui, sans-serif;
+  --font-rounded: 'ROND' 100;
+
+  /* Yazı boyutu */
+  --text-display: clamp(38px, 6.6vw, 104px);
+  --text-list-word: clamp(40px, 6vw, 92px);
+  --text-headline: clamp(34px, 4.2vw, 56px);
+  --text-headline-sm: clamp(30px, 3.6vw, 48px);
+  --text-title-lg: 24px;
+  --text-title: 20px;
+  --text-lead: 19px;
+  --text-body: 16px;
+  --text-label: 15px;
+  --text-caption: 14px;
+  --text-legal: 13px;
+
+  /* Köşe */
+  --radius-none: 0px;
+  --radius-md: 16px;
+  --radius-lg: 24px;
+  --radius-xl: 32px;
+  --radius-full: 999px;
+
+  /* Boşluk (4px tabanlı) */
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 20px;
+  --space-6: 24px;
+  --space-8: 32px;
+  --space-10: 40px;
+  --space-12: 48px;
+  --space-16: 64px;
+  --space-24: 96px;
+
+  /* Düzen */
+  --content-max: 1200px;
+  --gutter: var(--space-6);
+  --section-gap: var(--space-24);
+  --tap-min: 44px;
+  --header-height: 72px;
+
+  /* Hareket */
+  --duration-fast: 200ms;
+  --duration-base: 250ms;
+  --duration-slide: 320ms;
+  --duration-fade: 380ms;
+  --duration-intro: 1400ms;
+  --ease-standard: ease;
+  --ease-slide: cubic-bezier(.2, .8, .2, 1);
+
+  /* Odak çerçevesi; koyu bölümler bunu --color-on-dark yapar */
+  --focus-color: var(--color-action);
+}
+
+@media (max-width: 719px) {
+  :root {
+    --gutter: var(--space-4);
+  }
+}

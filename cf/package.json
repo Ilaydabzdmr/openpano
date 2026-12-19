@@ -6,7 +6,7 @@
   "scripts": {
     "build": "vite build",
     "typecheck": "tsc -b",
-    "dev": "npm run build && wrangler dev --port 8787",
+    "dev": "npm run build && wrangler dev --port 8787 --var DEV_AUTH:1 --var JWT_SECRET:yerel-deneme-anahtari",
     "test": "vitest run",
     "e2e": "playwright test"
   },

@@ -1,0 +1,168 @@
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { BaseEdge, EdgeLabelRenderer, getBezierPath, useReactFlow, type EdgeProps } from '@xyflow/react';
+import type { Editor } from '@tiptap/react';
+
+import { getPen, strokePath, eraseAt } from '../pen';
+import type { BoardEdge, DocumentData, Stroke } from '../types';
+import { RichText } from './RichText';
+import { TextStyleMenu } from './Sidebar';
+import styles from './Board.module.css';
+
+/* ---------- Kartlar arası bağlantı ---------- */
+
+export const StyledEdge = ({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, label, selected }: EdgeProps<BoardEdge>) => {
+  const [path, labelX, labelY] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
+  const style = data?.style ?? {};
+  const color = selected ? '#4C7CF5' : style.color || '#5F6368';
+  const weight = style.weight ?? 1.5;
+  const marker = `edge-arrow-${id}`;
+  return (
+    <>
+      <defs>
+        <marker id={marker} viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+          <path d="M0 0L10 5L0 10z" fill={color} />
+        </marker>
+      </defs>
+      <BaseEdge
+        id={id}
+        path={path}
+        interactionWidth={18}
+        style={{ stroke: color, strokeWidth: weight, strokeDasharray: style.dashed ? `${weight * 4} ${weight * 3}` : undefined }}
+        markerStart={style.startArrow ? `url(#${marker})` : undefined}
+        markerEnd={style.endArrow === false ? undefined : `url(#${marker})`}
+      />
+      {label ? (
+        <EdgeLabelRenderer>
+          <div className={styles.edgeLabel} style={{ transform: `translate(-50%, -50%) translate(${labelX}px, ${labelY}px)` }}>
+            {label}
+          </div>
+        </EdgeLabelRenderer>
+      ) : null}
+    </>
+  );
+};
+
+/* ---------- Belge (tam ekran) ---------- */
+
+export const DocumentModal = ({ data, onChange, onClose }: { data: DocumentData; onChange: (patch: Partial<DocumentData>) => void; onClose: () => void }) => {
+  const [editor, setEditor] = useState<Editor | null>(null);
+  const [styleOpen, setStyleOpen] = useState(false);
+  const [, setTick] = useState(0);
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onClose]);
+  useEffect(() => {
+    if (!editor) return;
+    const bump = () => setTick((t) => t + 1);
+    editor.on('transaction', bump);
+    return () => {
+      editor.off('transaction', bump);
+    };
+  }, [editor]);
+  const btn = (label: string, active: boolean, run: () => void) => (
+    <button type="button" className={active ? styles.on : ''} onMouseDown={(e) => e.preventDefault()} onClick={run}>
+      {label}
+    </button>
+  );
+  return (
+    <div className={styles.docOverlay} role="dialog" aria-modal="true" aria-label={data.title}>
+      <div className={styles.docSheet}>
+        <header className={styles.docBar}>
+          <button type="button" className={styles.docClose} onClick={onClose}>
+            ← Panoya dön
+          </button>
+          {editor ? (
+            <div className={styles.docTools}>
+              <div className={styles.docStyleWrap}>
+                {btn('Aa', styleOpen, () => setStyleOpen((o) => !o))}
+                {styleOpen ? (
+                  <div className={styles.docStylePop} onMouseDown={(e) => e.preventDefault()}>
+                    <TextStyleMenu editor={editor} close={() => setStyleOpen(false)} />
+                  </div>
+                ) : null}
+              </div>
+              {btn('B', editor.isActive('bold'), () => editor.chain().focus().toggleBold().run())}
+              {btn('I', editor.isActive('italic'), () => editor.chain().focus().toggleItalic().run())}
+              {btn('U', editor.isActive('underline'), () => editor.chain().focus().toggleUnderline().run())}
+              {btn('S', editor.isActive('strike'), () => editor.chain().focus().toggleStrike().run())}
+              {btn('• Liste', editor.isActive('bulletList'), () => editor.chain().focus().toggleBulletList().run())}
+              {btn('1. Liste', editor.isActive('orderedList'), () => editor.chain().focus().toggleOrderedList().run())}
+              {btn('“ ”', editor.isActive('blockquote'), () => editor.chain().focus().toggleBlockquote().run())}
+              {btn('—', false, () => editor.chain().focus().setHorizontalRule().run())}
+            </div>
+          ) : null}
+        </header>
+        <input className={styles.docTitle} value={data.title} placeholder="Adsız belge" onChange={(e) => onChange({ title: e.target.value })} />
+        <RichText
+          doc={data.doc}
+          text={data.text}
+          editable
+          placeholder="Yazmaya başla…"
+          className={styles.docBody}
+          onReady={setEditor}
+          onChange={(doc, text) => onChange({ doc, text })}
+        />
+      </div>
+    </div>
+  );
+};
+
+/* ---------- Serbest çizim (Draw aracı) ---------- */
+
+/** Tuvalin üstüne serilen çizim katmanı. Çizgiler tuval koordinatında tutulur. */
+export const DrawLayer = ({ strokes, setStrokes }: { strokes: Stroke[]; setStrokes: (fn: (s: Stroke[]) => Stroke[]) => void }) => {
+  const { screenToFlowPosition, getViewport } = useReactFlow();
+  const [live, setLive] = useState<Stroke | null>(null);
+  const liveRef = useRef<Stroke | null>(null);
+  useLayoutEffect(() => {
+    liveRef.current = live;
+  }, [live]);
+  const vp = getViewport();
+
+  const at = (e: ReactPointerEvent) => {
+    const p = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+    return [Math.round(p.x * 10) / 10, Math.round(p.y * 10) / 10];
+  };
+
+  return (
+    <div
+      className={styles.drawLayer}
+      style={{ cursor: getPen().eraser ? 'cell' : 'crosshair' }}
+      onPointerDown={(e) => {
+        e.currentTarget.setPointerCapture(e.pointerId);
+        const [x, y] = at(e);
+        const pen = getPen();
+        if (pen.eraser) {
+          setStrokes((s) => eraseAt(s, x, y, 10 / vp.zoom));
+          return;
+        }
+        setLive({ color: pen.color, size: pen.size, points: [x, y] });
+      }}
+      onPointerMove={(e) => {
+        if (e.buttons !== 1) return;
+        const [x, y] = at(e);
+        if (getPen().eraser) {
+          setStrokes((s) => eraseAt(s, x, y, 10 / vp.zoom));
+          return;
+        }
+        setLive((s) => (s ? { ...s, points: [...s.points, x, y] } : s));
+      }}
+      onPointerUp={() => {
+        const done = liveRef.current;
+        if (done) setStrokes((s) => [...s, done]);
+        setLive(null);
+      }}
+    >
+      <svg width="100%" height="100%">
+        <g transform={`translate(${vp.x} ${vp.y}) scale(${vp.zoom})`}>
+          {(live ? [...strokes, live] : strokes).map((s, i) => (
+            <path key={i} d={strokePath(s.points)} stroke={s.color} strokeWidth={s.size} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          ))}
+        </g>
+      </svg>
+      <p className={styles.drawHint}>Çizim modu: bitirince soldan “Done”</p>
+    </div>
+  );
+};

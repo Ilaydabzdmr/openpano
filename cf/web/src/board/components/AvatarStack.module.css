@@ -1,0 +1,54 @@
+.stack {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.pile {
+  display: flex;
+}
+
+.avatar {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 32px;
+  height: 32px;
+  overflow: hidden;
+  border-radius: var(--radius-full);
+  outline: 2px solid var(--color-surface);
+  color: var(--color-ink);
+  font-size: var(--text-legal);
+  font-weight: 700;
+}
+
+.avatar + .avatar {
+  margin-left: calc(-1 * var(--space-2));
+}
+
+.image {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.blue {
+  background: var(--color-pastel-blue);
+}
+
+.red {
+  background: var(--color-pastel-red);
+}
+
+.yellow {
+  background: var(--color-pastel-yellow);
+}
+
+.green {
+  background: var(--color-pastel-green);
+}
+
+.more {
+  color: var(--color-ink);
+  font-size: var(--text-caption);
+}
