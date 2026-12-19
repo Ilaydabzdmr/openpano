@@ -97,10 +97,9 @@ export class BoardClient {
   connect() {
     if (this.closed) return;
     const token = this.opts.token();
-    if (!token) return;
     const scheme = location.protocol === 'https:' ? 'wss' : 'ws';
     const url = `${scheme}://${location.host}/api/boards/${encodeURIComponent(this.opts.boardId)}/ws${this.opts.branch && this.opts.branch !== 'main' ? `?branch=${encodeURIComponent(this.opts.branch)}` : ''}`;
-    const ws = (this.opts.socketFactory ?? ((u, p) => new WebSocket(u, p)))(url, [SUBPROTOCOL, `bearer.${token}`]);
+    const ws = (this.opts.socketFactory ?? ((u, p) => new WebSocket(u, p)))(url, token ? [SUBPROTOCOL, `bearer.${token}`] : [SUBPROTOCOL]);
     this.ws = ws;
     let opened = false;
     ws.onopen = () => {
@@ -136,9 +135,8 @@ export class BoardClient {
 
   private async probe() {
     const token = this.opts.token();
-    if (!token) return;
     try {
-      const res = await fetch(`/api/boards/${encodeURIComponent(this.opts.boardId)}/path`, { headers: { Authorization: `Bearer ${token}` } });
+      const res = await fetch(`/api/boards/${encodeURIComponent(this.opts.boardId)}/path`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
       if (res.status === 403 || res.status === 404) {
         this.closed = true;
         if (this.timer !== null) window.clearTimeout(this.timer);

@@ -1,0 +1,225 @@
+.head {
+  margin-bottom: var(--space-8);
+}
+.headRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+.headRow h1 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.actionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+}
+.statusTag {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-4);
+  border-radius: var(--radius-full);
+  background: var(--color-surface-muted);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+.notice {
+  margin: var(--space-2) 0 0;
+  min-height: 1.2em;
+  font-size: var(--text-caption);
+  color: var(--color-muted);
+}
+.readOnly {
+  margin: 0 0 var(--space-6);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-action-tint);
+  font-size: var(--text-label);
+}
+
+.overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  display: grid;
+  place-items: center;
+  padding: var(--space-4);
+  background: rgba(30, 30, 30, 0.45);
+  overflow-y: auto;
+}
+.behind {
+  pointer-events: none;
+}
+.mobileBar {
+  display: none;
+}
+.dialog {
+  box-sizing: border-box;
+  display: grid;
+  gap: var(--space-4);
+  width: min(520px, 100%);
+  padding: var(--space-6);
+  border-radius: var(--radius-lg);
+  background: var(--color-surface);
+  color: var(--color-ink);
+  font-family: var(--font-sans);
+}
+.title {
+  margin: 0;
+  font-size: var(--text-title-lg);
+}
+.muted {
+  margin: 0;
+  font-size: var(--text-label);
+  color: var(--color-muted);
+}
+.field {
+  display: grid;
+  gap: var(--space-2);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+.input {
+  box-sizing: border-box;
+  width: 100%;
+  min-height: var(--tap-min);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--color-outline);
+  border-radius: var(--radius-md);
+  font: inherit;
+  font-weight: 400;
+  background: var(--color-surface);
+  color: var(--color-ink);
+}
+.input:focus-visible,
+.choice:focus-within {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 2px;
+}
+.counter {
+  font-size: var(--text-legal);
+  font-weight: 400;
+  color: var(--color-muted);
+  justify-self: end;
+}
+.error {
+  margin: 0;
+  font-size: var(--text-caption);
+  color: var(--color-danger);
+}
+.warn {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius-md);
+  background: var(--color-pastel-yellow);
+  font-size: var(--text-label);
+}
+.choices {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+.legend {
+  padding: 0;
+  margin-bottom: var(--space-2);
+  font-size: var(--text-label);
+  font-weight: 600;
+}
+.choice {
+  display: flex;
+  gap: var(--space-3);
+  align-items: flex-start;
+  min-height: var(--tap-min);
+  box-sizing: border-box;
+  padding: var(--space-4);
+  border: 1px solid var(--color-line);
+  border-radius: var(--radius-lg);
+  cursor: pointer;
+}
+.choice[data-checked='true'] {
+  border: 2px solid var(--color-action);
+  padding: calc(var(--space-4) - 1px);
+  background: var(--color-action-tint);
+}
+.choice input {
+  margin-top: 4px;
+}
+.choiceText {
+  display: block;
+  font-size: var(--text-caption);
+  color: var(--color-muted);
+}
+.footerBar {
+  display: flex;
+  justify-content: flex-end;
+  gap: var(--space-3);
+}
+.primary,
+.secondary {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: var(--tap-min);
+  padding: 0 var(--space-5);
+  border-radius: var(--radius-full);
+  font: inherit;
+  font-size: var(--text-label);
+  font-weight: 600;
+  cursor: pointer;
+  text-decoration: none;
+}
+.primary {
+  background: var(--color-action);
+  color: var(--color-on-dark);
+  border: 1px solid var(--color-action);
+}
+.secondary {
+  background: var(--color-surface);
+  color: var(--color-ink);
+  border: 1px solid var(--color-line);
+}
+.primary:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.primary:focus-visible,
+.secondary:focus-visible {
+  outline: 2px solid var(--focus-color);
+  outline-offset: 2px;
+}
+
+@media (max-width: 719px) {
+  .overlay {
+    display: block;
+    padding: 0;
+    background: var(--color-ground);
+  }
+  .mobileBar {
+    display: block;
+  }
+  .dialog {
+    width: 100%;
+    border-radius: 0;
+    padding: var(--space-4);
+    padding-bottom: 88px;
+  }
+  .dialog .footerBar {
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: var(--space-3) var(--space-4);
+    background: var(--color-surface);
+    border-top: 1px solid var(--color-line);
+  }
+  .footerBar > * {
+    flex: 1;
+  }
+}

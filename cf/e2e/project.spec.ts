@@ -21,11 +21,11 @@ test('duzenleyen davetle girer, canli yazar; izleyenin yazisi reddedilir', async
   await expect(a.locator('.react-flow__node')).toHaveCount(1);
 });
 
-test('uye olmayan 403 alir; iptal ve kullanim sinirli davet 410 verir', async ({ browser }) => {
+test('uye olmayan 404 alir; iptal ve kullanim sinirli davet 410 verir', async ({ browser }) => {
   const a = await open(browser, `Sahip${uid()}`);
   const id = await homeId(a);
   const x = await open(browser, `Yabanci${uid()}`);
-  expect((await api(x, 'GET', `/api/boards/${id}`)).status).toBe(403);
+  expect((await api(x, 'GET', `/api/boards/${id}`)).status).toBe(404);
 
   const once = await invitePath(a, id, 'editor', { maxUses: 1 });
   const tok = once.replace('/join/', '');
@@ -61,7 +61,7 @@ test('rol degisikligi ve cikarma aninda isler; yonetici sahibi cikaramaz', async
 
   expect((await api(a, 'DELETE', `/api/p/${id}/members/${member}`)).status).toBe(200);
   await expect(b.getByRole('alertdialog')).toContainText('çıkarıldın', { timeout: 10_000 });
-  expect((await api(b, 'GET', `/api/boards/${id}`)).status).toBe(403);
+  expect((await api(b, 'GET', `/api/boards/${id}`)).status).toBe(404);
 });
 
 test('paylas paneli: baglanti olusur, uye listelenir, e-posta kutusu kapali', async ({ browser }) => {

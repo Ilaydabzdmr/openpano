@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 
 import { authedFetch } from '../../auth';
+import { JoinRequests } from '../../home/JoinRequests';
 import styles from './Board.module.css';
 
 /* Üyeler ve davet bağlantıları. Yetkiyi sunucu denetler; burada yalnız o kişinin yapabildiği düğmeler görünür. */
@@ -67,6 +68,8 @@ export const SharePanel = ({ projectId, role, onClose }: { projectId: string; ro
           {note}
         </p>
       ) : null}
+
+      {manage ? <JoinRequests base={base} onDecided={() => void load()} onNote={setNote} /> : null}
 
       <section className={styles.historySection}>
         <h3>Üyeler</h3>

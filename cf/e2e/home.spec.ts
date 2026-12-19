@@ -1,0 +1,173 @@
+import { expect, test, type Browser, type Page } from '@playwright/test';
+
+import { api, stamp } from './login';
+
+const uid = () => Math.random().toString(36).slice(2, 7);
+const card = (id: string, text: string) => ({ type: 'card.create', id, kind: 'note', fields: { pos: { x: 100, y: 100 }, size: { w: 240 }, 'd.text': text }, stamp: stamp(0) });
+
+/** Ana sayfadan başlar, dev girişi yapar (tuvale düşmez). */
+const signIn = async (browser: Browser, name: string, path = '/giris') => {
+  const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
+  const page = await ctx.newPage();
+  await page.goto(path);
+  if (!page.url().includes('/giris')) await page.goto(`/giris?sonra=${encodeURIComponent(path)}`);
+  await page.getByLabel('Adın').fill(name);
+  await page.getByRole('button', { name: /Gir/ }).click();
+  await expect(page.getByLabel('Adın')).toHaveCount(0);
+  return page;
+};
+const guest = async (browser: Browser) => (await browser.newContext({ viewport: { width: 1400, height: 900 } })).newPage();
+
+const create = async (page: Page, name: string, visibility: 'public' | 'private') => {
+  const r = await api<{ id: string }>(page, 'POST', '/api/projects', { name, description: `${name} aciklamasi`, visibility });
+  expect(r.status).toBe(201);
+  return r.body.id;
+};
+
+/** Girişsiz WebSocket: yalnız okuyabilmeli, yazamamalı. */
+const guestSend = (page: Page, boardId: string, ops: unknown[]) =>
+  page.evaluate(
+    ({ id, ops }) =>
+      new Promise<string>((resolve) => {
+        const ws = new WebSocket(`ws://${location.host}/api/boards/${id}/ws`, ['pano.v1']);
+        ws.onclose = () => resolve('closed');
+        ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', v: 1, client: 'guest1', since: null }));
+        ws.onmessage = (e) => {
+          const m = JSON.parse(String(e.data));
+          if (m.t === 'sync') ws.send(JSON.stringify({ t: 'txn', cs: Date.now(), ops }));
+          if (m.t === 'commit') resolve('commit');
+          if (m.t === 'reject') resolve(`reject: ${m.reason}`);
+        };
+        setTimeout(() => resolve('timeout'), 8000);
+      }),
+    { id: boardId, ops },
+  );
+
+test('acik proje: kesfette gorunur, istek atilir, owner onaylar, uye yazabilir', async ({ browser }) => {
+  const tag = uid();
+  const name = `Acik${tag}`;
+  const owner = await signIn(browser, `Sahip${tag}`);
+  const id = await create(owner, name, 'public');
+
+  const other = await signIn(browser, `Gelen${tag}`, '/');
+  await other.getByRole('searchbox', { name: 'Açık projelerde ara' }).fill(name);
+  const found = other.getByTestId('project-card').filter({ hasText: name });
+  await expect(found).toHaveCount(1);
+  await found.click();
+  await expect(other).toHaveURL(new RegExp(`/p/${id}$`));
+  await other.getByRole('button', { name: 'Katılma isteği gönder' }).click();
+  await other.getByPlaceholder(/Kendini kısaca tanıt/).fill('merhaba');
+  await other.getByRole('button', { name: 'Gönder', exact: true }).click();
+  await expect(other.getByText('İstek beklemede')).toBeVisible();
+  // mükerrer istek 409 pending
+  const dup = await api<{ code: string }>(other, 'POST', `/api/p/${id}/join-requests`, {});
+  expect(dup.status).toBe(409);
+  expect(dup.body.code).toBe('pending');
+
+  // geri çek, yeniden iste
+  await other.getByRole('button', { name: 'İsteği geri çek' }).click();
+  await expect(other.getByRole('button', { name: 'Katılma isteği gönder' })).toBeVisible();
+  expect((await api(other, 'POST', `/api/p/${id}/join-requests`, { note: 'tekrar' })).status).toBe(201);
+
+  // editor yetkisiz: uçlar 403 (önce owner onaylamadan başka biri deneyemez; üye olmayan 403)
+  expect((await api(other, 'GET', `/api/p/${id}/join-requests`)).status).toBe(403);
+
+  // owner Paylaş panelinde görür ve onaylar
+  await owner.goto(`/pano/${id}`);
+  await expect(owner.getByRole('img', { name: '1 bekleyen istek' })).toBeVisible({ timeout: 10_000 });
+  await owner.getByRole('button', { name: /^Paylaş/ }).click();
+  await expect(owner.getByText('Gelen istekler (1)')).toBeVisible();
+  await owner.getByLabel(/için rol/).selectOption('editor');
+  await owner.getByRole('button', { name: /isteğini onayla/ }).click();
+  await expect(owner.getByTestId('member').filter({ hasText: `Gelen${tag}` })).toBeVisible();
+
+  // gelen artık Projelerim'de, keşfette değil; yazabilir
+  await other.goto('/');
+  await expect(other.getByTestId('project-card').filter({ hasText: name })).toHaveCount(1);
+  const exp = await api<{ projects: { id: string }[] }>(other, 'GET', `/api/explore?q=${name}`);
+  expect(exp.body.projects.map((p) => p.id)).not.toContain(id);
+  const bid = id;
+  await other.goto(`/pano/${bid}`);
+  await expect(other.getByLabel('Kart ekle')).toBeVisible();
+  const wrote = await api(other, 'POST', '/api/boards/summary', { ids: [bid] });
+  expect(wrote.status).toBe(200);
+});
+
+test('reddedilen uye olmaz; 3 retten sonra yeniden istek 409 limit', async ({ browser }) => {
+  const tag = uid();
+  const owner = await signIn(browser, `Sahip${tag}`);
+  const id = await create(owner, `Ret${tag}`, 'public');
+  const x = await signIn(browser, `Ret${tag}x`, '/');
+  for (let i = 0; i < 3; i++) {
+    expect((await api(x, 'POST', `/api/p/${id}/join-requests`, {})).status).toBe(201);
+    const list = await api<{ requests: { id: string }[] }>(owner, 'GET', `/api/p/${id}/join-requests`);
+    expect((await api(owner, 'POST', `/api/p/${id}/join-requests/${list.body.requests[0].id}/reject`, {})).status).toBe(204);
+  }
+  const again = await api<{ code: string }>(x, 'POST', `/api/p/${id}/join-requests`, {});
+  expect(again.status).toBe(409);
+  expect(again.body.code).toBe('limit');
+  expect((await api(x, 'GET', `/api/p/${id}`)).body).toMatchObject({ myRole: null, joinStatus: 'blocked' });
+});
+
+test('gizli proje: kesifte yok, yabanciya ve girissize 404', async ({ browser }) => {
+  const tag = uid();
+  const name = `Gizli${tag}`;
+  const owner = await signIn(browser, `Sahip${tag}`);
+  const id = await create(owner, name, 'private');
+  const mine = await api<{ projects: { id: string }[] }>(owner, 'GET', '/api/projects?mine=1');
+  expect(mine.body.projects.map((p) => p.id)).toContain(id);
+  expect((await api<{ projects: { id: string }[] }>(owner, 'GET', `/api/explore?q=${name}`)).body.projects).toHaveLength(0);
+
+  const x = await signIn(browser, `Yabanci${tag}`, '/');
+  expect((await api<{ projects: { id: string }[] }>(x, 'GET', `/api/explore?q=${name}`)).body.projects).toHaveLength(0);
+  expect((await api(x, 'GET', `/api/p/${id}`)).status).toBe(404);
+  expect((await api(x, 'GET', `/api/boards/${id}`)).status).toBe(404);
+  expect((await api(x, 'POST', `/api/p/${id}/join-requests`, {})).status).toBe(404);
+  await x.goto(`/p/${id}`);
+  await expect(x.getByText('Bu proje bulunamadı.')).toBeVisible();
+
+  const g = await guest(browser);
+  await g.goto('/');
+  expect((await api(g, 'GET', `/api/p/${id}`)).status).toBe(404);
+  expect((await api(g, 'GET', `/api/boards/${id}`)).status).toBe(404);
+  await g.goto(`/p/${id}`);
+  await expect(g.getByText('Bu proje bulunamadı.')).toBeVisible();
+});
+
+test('girissiz: ana sayfa acilir, acik proje salt okunur, yazma 401/reddedilir', async ({ browser }) => {
+  const tag = uid();
+  const name = `Misafir${tag}`;
+  const owner = await signIn(browser, `Sahip${tag}`);
+  const id = await create(owner, name, 'public');
+
+  const g = await guest(browser);
+  await g.goto('/');
+  await expect(g.getByRole('heading', { name: /Fikirleri tuvale dök/ })).toBeVisible();
+  await g.getByRole('searchbox', { name: 'Açık projelerde ara' }).fill(name);
+  await g.getByTestId('project-card').filter({ hasText: name }).click();
+  await expect(g.getByRole('link', { name: 'Katılmak için giriş yap' })).toBeVisible();
+  await expect(g.getByText('Bu projeyi salt okunur görüyorsun.')).toBeVisible();
+  await expect(g.getByRole('button', { name: 'Fork' })).toHaveCount(0);
+
+  await g.goto(`/pano/${id}`);
+  await expect(g.getByText('Bu projeyi salt okunur görüyorsun.')).toBeVisible();
+  expect((await api(g, 'POST', '/api/projects', { name: 'x', visibility: 'private' })).status).toBe(401);
+  expect((await api(g, 'POST', `/api/p/${id}/join-requests`, {})).status).toBe(401);
+  expect((await api(g, 'PATCH', `/api/boards/${id}`, { title: 'hack' })).status).toBe(401);
+  expect(await guestSend(g, id, [card('g1', 'misafir')])).toMatch(/^reject/);
+});
+
+test('yeni proje formu: varsayilan Gizli, olusturunca proje sayfasi; ayni ad 409', async ({ browser }) => {
+  const tag = uid();
+  const p = await signIn(browser, `Form${tag}`, '/yeni');
+  await p.goto('/yeni');
+  await expect(p.getByRole('radio', { name: /Gizli/ })).toBeChecked();
+  await p.getByLabel('Ad', { exact: true }).fill(`Form${tag}`);
+  await p.getByRole('radio', { name: /Açık/ }).check();
+  await expect(p.getByText('giriş yapmayanlar da okuyabilir')).toBeVisible();
+  await p.getByRole('radio', { name: /Gizli/ }).check();
+  await p.getByRole('button', { name: 'Projeyi oluştur' }).click();
+  await expect(p).toHaveURL(/\/p\/[0-9a-f-]+$/);
+  await expect(p.getByRole('heading', { level: 1, name: `Form${tag}` })).toBeVisible();
+  expect((await api(p, 'POST', '/api/projects', { name: `Form${tag}`, visibility: 'private' })).status).toBe(409);
+});

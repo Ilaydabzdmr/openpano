@@ -18,7 +18,7 @@ import '@xyflow/react/dist/style.css';
 import type { Editor } from '@tiptap/react';
 
 import { AvatarStack } from './AvatarStack';
-import { signOut, useAuth } from '../../auth';
+import { authedFetch, signOut, useAuth } from '../../auth';
 import { uploadImage } from '../../images';
 import {
   createChildBoard,
@@ -70,6 +70,7 @@ const IMAGE_URL = /\.(png|jpe?g|gif|webp|avif)(\?.*)?$/i;
 const UPLOADABLE_IMAGE = ['image/png', 'image/jpeg', 'image/webp'];
 const ALL_KINDS: CardKind[] = ['note', 'heading', 'todo', 'link', 'image', 'column', 'board', 'comment', 'table', 'line', 'sketch', 'swatch', 'document', 'audio', 'map', 'video', 'file'];
 
+export const GUEST_KEY = 'guest';
 const boardUrl = (meta: { id: string; parentId: string | null }) => (meta.parentId === null ? '/pano' : `/pano/${meta.id}`);
 
 const isTyping = (target: EventTarget | null) =>
@@ -97,8 +98,8 @@ const TopBar = ({ path, onRename, actions, status }: TopBarProps) => {
     <header className={styles.topbar}>
       <div className={styles.topRow}>
         <nav aria-label="Pano yolu" className={styles.crumbs}>
-          <Link to="/pano" className={styles.crumb}>
-            Pano
+          <Link to="/" className={styles.crumb}>
+            openpano
           </Link>
           {path.map((step, index) => (
             <span key={step.id} className={styles.crumbStep}>
@@ -155,6 +156,7 @@ type CanvasProps = { content: BoardContent; initialPath: BoardMeta[]; me: BoardP
 
 const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
   const isOwner = useAuth().user?.owner === true;
+  const guest = me.key === GUEST_KEY;
   const navigate = useNavigate();
   const { screenToFlowPosition, getIntersectingNodes, deleteElements, updateNodeData } = useReactFlow<BoardNode, BoardEdge>();
   const [nodes, setNodes, onNodesChange] = useNodesState<BoardNode>(content.nodes);
@@ -184,6 +186,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
   const history = useHistory(nodes, edges, setNodes, setEdges);
   const [historyOpen, setHistoryOpen] = useState(false);
   const [shareOpen, setShareOpen] = useState(false);
+  const [pendingCount, setPendingCount] = useState(0);
   const [vcEvent, setVcEvent] = useState<{ n: number; event: VcEvent } | null>(null);
   const { role, revoked, saveState, peers, connected, cursors, sendCursor, getYDoc, canSeedY, yEpoch } = useBoardSync({
     branch,
@@ -203,6 +206,19 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
       setPath((current) => current.map((step) => (step.id === meta.id ? meta : step)));
     },
   });
+  const projectId = path[0]?.id ?? content.meta.id;
+  const canManage = role === 'owner' || role === 'maintainer';
+  useEffect(() => {
+    if (!canManage || guest) return;
+    let live = true;
+    authedFetch(`/api/p/${encodeURIComponent(projectId)}`)
+      .then((r) => (r.ok ? (r.json() as Promise<{ pendingRequests?: number }>) : null))
+      .then((d) => live && setPendingCount(d?.pendingRequests ?? 0))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [canManage, guest, projectId, shareOpen]);
 
   useEffect(() => {
     loadBoardMembers()
@@ -792,9 +808,15 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
             <span className={saveState === 'error' || !connected ? styles.saveProblem : undefined} aria-live="polite">
               {connected ? saveLabels[saveState] : 'Bağlanıyor…'}
             </span>
-            <button type="button" className={styles.linkButton} title="Çıkış yap" onClick={signOut}>
-              {me.name} · çıkış
-            </button>
+            {guest ? (
+              <Link className={styles.linkButton} to={`/giris?sonra=${encodeURIComponent(location.pathname + location.search)}`}>
+                Giriş yap
+              </Link>
+            ) : (
+              <button type="button" className={styles.linkButton} title="Çıkış yap" onClick={signOut}>
+                {me.name} · çıkış
+              </button>
+            )}
             {isOwner ? (
               <a className={styles.linkButton} href="/gelen" title="Gelen kutusu">
                 gelen kutusu
@@ -820,15 +842,20 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
             <button type="button" className={styles.textButton} onClick={() => setHistoryOpen((o) => !o)} aria-pressed={historyOpen} title="Sürüm geçmişi, dallar">
               Geçmiş{branch !== 'main' ? ` · ${branch}` : ''}
             </button>
-            <button type="button" className={styles.textButton} onClick={() => setShareOpen((o) => !o)} aria-pressed={shareOpen} title="Üyeler ve davet bağlantıları">
-              Paylaş
-            </button>
-            <button type="button" className={styles.textButton} onClick={undo} disabled={!history.canUndo} title="Geri al (Ctrl+Z)">
-              Geri al
-            </button>
-            <button type="button" className={styles.textButton} onClick={redo} disabled={!history.canRedo} title="Yinele (Ctrl+Shift+Z)">
-              Yinele
-            </button>
+            {guest ? null : (
+              <>
+                <button type="button" className={styles.textButton} onClick={() => setShareOpen((o) => !o)} aria-pressed={shareOpen} title="Üyeler, davet bağlantıları ve katılma istekleri">
+                  Paylaş
+                  {pendingCount > 0 ? <span className={styles.pendingDot} role="img" aria-label={`${pendingCount} bekleyen istek`} /> : null}
+                </button>
+                <button type="button" className={styles.textButton} onClick={undo} disabled={!history.canUndo} title="Geri al (Ctrl+Z)">
+                  Geri al
+                </button>
+                <button type="button" className={styles.textButton} onClick={redo} disabled={!history.canRedo} title="Yinele (Ctrl+Shift+Z)">
+                  Yinele
+                </button>
+              </>
+            )}
           </>
         }
       />
@@ -844,6 +871,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
         </div>
       ) : null}
       <div className={styles.body}>
+        {guest ? null : (
         <Sidebar
           selection={selection}
           menu={menu}
@@ -855,6 +883,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
           trashRef={trashRef}
           trashHot={trashHot}
         />
+        )}
         <input
           ref={imageInputRef}
           type="file"
@@ -922,7 +951,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
           }}
           onPointerLeave={() => sendCursor(null, null)}
           onDoubleClick={(e) => {
-            if ((e.target as HTMLElement).classList.contains('react-flow__pane')) {
+            if (!guest && (e.target as HTMLElement).classList.contains('react-flow__pane')) {
               void addCard('note', screenToFlowPosition({ x: e.clientX, y: e.clientY }));
             }
           }}
@@ -947,6 +976,8 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
             }}
             connectionMode={ConnectionMode.Loose}
             deleteKeyCode={null}
+            nodesDraggable={!guest}
+            nodesConnectable={!guest}
             zoomOnDoubleClick={false}
             elevateNodesOnSelect={false}
             minZoom={0.2}
@@ -973,7 +1004,12 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
       {docTarget && docData?.kind === 'document' ? (
         <DocumentModal data={docData} onChange={(p) => patch(docTarget, p)} onClose={() => setDocTarget(null)} />
       ) : null}
-      {role === 'viewer' || role === 'commenter' ? (
+      {guest ? (
+        <p className={styles.historyNote} role="status" style={{ position: 'fixed', left: 12, bottom: 12, zIndex: 20 }}>
+          Bu projeyi salt okunur görüyorsun.{' '}
+          <Link to={`/p/${path[0]?.id ?? boardId}`}>Proje sayfası</Link>
+        </p>
+      ) : role === 'viewer' || role === 'commenter' ? (
         <p className={styles.historyNote} role="status" style={{ position: 'fixed', left: 12, bottom: 12, zIndex: 20 }}>
           Bu panoyu yalnız okuyabilirsin ({role === 'viewer' ? 'izleyici' : 'yorumcu'}).
         </p>
@@ -981,12 +1017,12 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
       {revoked ? (
         <div role="alertdialog" aria-label="Erişim kapandı" className={styles.historyPanel}>
           <p>Bu projeden çıkarıldın.</p>
-          <button type="button" className={styles.historyPrimary} onClick={() => navigate('/pano')}>
-            Panoma dön
+          <button type="button" className={styles.historyPrimary} onClick={() => navigate('/')}>
+            Ana sayfaya dön
           </button>
         </div>
       ) : null}
-      {shareOpen ? <SharePanel projectId={path[0]?.id ?? content.meta.id} role={role} onClose={() => setShareOpen(false)} /> : null}
+      {shareOpen ? <SharePanel projectId={projectId} role={role} onClose={() => setShareOpen(false)} /> : null}
       {historyOpen ? (
         <HistoryPanel
           boardId={boardId}
@@ -1023,10 +1059,9 @@ export const BoardWorkspace = ({ boardId, branch = 'main' }: { boardId?: string;
   const state: LoadState = loaded.key === requestKey ? loaded.state : { status: 'loading' };
 
   useEffect(() => {
-    if (!userId) return;
     let active = true;
     (async () => {
-      const id = boardId ?? (await loadRootBoard())?.id;
+      const id = boardId ?? (userId ? (await loadRootBoard())?.id : undefined);
       if (!id) return { status: 'missing' } as const;
       const [content, path] = await Promise.all([loadBoardContent(id, branch), loadBoardPath(id)]);
       if (!content) return { status: 'missing' } as const;
@@ -1044,20 +1079,19 @@ export const BoardWorkspace = ({ boardId, branch = 'main' }: { boardId?: string;
 
   const title = state.status === 'ready' ? state.content.meta.title : 'Pano';
   useEffect(() => {
-    document.title = `${title} · Pano`;
+    document.title = `${title} · openpano`;
   }, [title]);
 
-  const me = useMemo<BoardPeer | null>(() => (user ? { key: user.id, name: user.name, avatarUrl: user.avatarUrl } : null), [user]);
+  const me = useMemo<BoardPeer>(() => (user ? { key: user.id, name: user.name, avatarUrl: user.avatarUrl } : { key: GUEST_KEY, name: 'Misafir', avatarUrl: undefined }), [user]);
 
   if (loading) return <Message>Oturum kontrol ediliyor…</Message>;
-  if (!user || !me) return <Message>Giriş gerekli.</Message>;
   if (state.status === 'loading') return <Message>Pano yükleniyor…</Message>;
   if (state.status === 'error') return <Message>Pano yüklenemedi. Sayfayı yenileyip tekrar dene.</Message>;
   if (state.status === 'missing') {
     return (
       <Message>
         <p>Bu pano bulunamadı ya da silinmiş.</p>
-        <Link to="/pano">Ana panoya dön</Link>
+        <Link to="/">Ana sayfaya dön</Link>
       </Message>
     );
   }

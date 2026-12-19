@@ -42,7 +42,7 @@ export const useBoardSync = ({ initial, nodes, edges, setNodes, setEdges, me, on
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [peers, setPeers] = useState<BoardPeer[]>([]);
   const [connected, setConnected] = useState(false);
-  const [role, setRole] = useState<string>('editor');
+  const [role, setRole] = useState<string>(me.key === 'guest' ? 'viewer' : 'editor');
   const [revoked, setRevoked] = useState(false);
   const [cursors, setCursors] = useState<RemoteCursor[]>([]);
   const othersHere = useRef(false);
