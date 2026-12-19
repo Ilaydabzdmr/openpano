@@ -14,7 +14,9 @@ export type Json = unknown;
 export type FieldValue = { v: Json; s: Stamp };
 export type Fields = Record<string, FieldValue>;
 
-export type CardState = { id: string; kind: string; created: Stamp; deleted: Stamp | null; fields: Fields };
+/** `y`: not metni gibi Yjs ile tutulan alanların güncelleme listesi (base64). Sunucu bunları birleştirmez, yalnız sıralar. */
+export type YLists = Record<string, string[]>;
+export type CardState = { id: string; kind: string; created: Stamp; deleted: Stamp | null; fields: Fields; y?: YLists };
 export type EdgeState = { id: string; from: string; to: string; created: Stamp; deleted: Stamp | null; fields: Fields };
 
 export type Op =
@@ -23,12 +25,23 @@ export type Op =
   | { type: 'card.delete'; id: string; stamp: Stamp }
   | { type: 'edge.create'; id: string; from: string; to: string; fields: Record<string, Json>; stamp: Stamp }
   | { type: 'edge.set'; id: string; fields: Record<string, Json>; stamp: Stamp }
-  | { type: 'edge.delete'; id: string; stamp: Stamp };
+  | { type: 'edge.delete'; id: string; stamp: Stamp }
+  /** Yjs güncellemesi ekler (liste sonuna). Aynı güncelleme ikinci kez gelirse yok sayılır. */
+  | { type: 'card.yupdate'; id: string; fields: Record<string, string>; stamp: Stamp }
+  /** Yalnız sunucu üretir (revert/merge): listeyi olduğu gibi değiştirir. İstemci gönderemez. */
+  | { type: 'card.yreset'; id: string; fields: Record<string, string[]>; stamp: Stamp };
 
 export type Commit = { seq: number; client: string; user?: string; cs: number; at: number; ops: Op[] };
 
 /** Bir op'un dokunduğu satırlar: depolama katmanı yalnız bunları yazar. */
-export type Touch = { obj: 'c' | 'e'; id: string; fields: string[]; row: boolean };
+export type Touch = {
+  obj: 'c' | 'e';
+  id: string;
+  fields: string[];
+  row: boolean;
+  /** Yjs: `add` listeye eklenen tek güncelleme, `reset` listenin tamamı. */
+  y?: { field: string; add?: string; reset?: string[] };
+};
 
 export type DocJSON = { cards: Record<string, CardState>; edges: Record<string, EdgeState> };
 
@@ -119,6 +132,32 @@ export class Doc {
         if (!c || !newer(op.stamp, c.deleted)) return [];
         c.deleted = op.stamp;
         return [{ obj: 'c', id: op.id, fields: [], row: true }];
+      }
+      case 'card.yupdate': {
+        const c = this.cards.get(op.id);
+        if (!c || !cardLive(c)) return [];
+        const out: Touch[] = [];
+        for (const [field, upd] of Object.entries(op.fields)) {
+          const y = (c.y ??= {});
+          const list = (y[field] ??= []);
+          if (list.includes(upd)) continue;
+          list.push(upd);
+          out.push({ obj: 'c', id: op.id, fields: [], row: false, y: { field, add: upd } });
+        }
+        return out;
+      }
+      case 'card.yreset': {
+        const c = this.cards.get(op.id);
+        if (!c) return [];
+        const out: Touch[] = [];
+        for (const [field, list] of Object.entries(op.fields)) {
+          const y = (c.y ??= {});
+          if (list.length) y[field] = [...list];
+          else delete y[field];
+          out.push({ obj: 'c', id: op.id, fields: [], row: false, y: { field, reset: [...list] } });
+        }
+        if (c.y && !Object.keys(c.y).length) delete c.y;
+        return out;
       }
       case 'edge.create': {
         let e = this.edges.get(op.id);

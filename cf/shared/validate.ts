@@ -30,6 +30,8 @@ const checkFields = (fields: unknown, rule: (name: string) => ReturnType<typeof 
   return null;
 };
 
+const B64 = /^[A-Za-z0-9+/]+={0,2}$/;
+
 export type TxnContext = { client: string; now: number };
 
 /** Hata iletisi (op sırası dahil) ya da null. */
@@ -105,6 +107,17 @@ export const validateTxn = (doc: Doc, ops: unknown, ctx: TxnContext): string | n
       case 'edge.delete':
         if (!doc.edges.has(op.id) && !edgeIds.has(op.id)) return at('edge is missing');
         break;
+      case 'card.yupdate': {
+        if (!liveCard(op.id) || kindOf(op.id) !== 'note') return at('card is missing or not a note');
+        if (!isObj(op.fields)) return at('fields must be an object');
+        const entries = Object.entries(op.fields);
+        if (entries.length !== 1 || entries[0][0] !== 'text') return at('only the "text" field can be collaborative');
+        const upd = entries[0][1];
+        if (typeof upd !== 'string' || upd.length === 0 || upd.length > LIMITS.yUpdate || !B64.test(upd)) return at('bad update');
+        const cur = doc.cards.get(op.id)?.y?.text ?? [];
+        if (cur.length + 1 > LIMITS.yCardCount || cur.reduce((n, u) => n + u.length, 0) + upd.length > LIMITS.yCard) return at('note history is too large');
+        break;
+      }
       default:
         return at('unknown op type');
     }

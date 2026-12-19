@@ -52,6 +52,10 @@ export const LIMITS = {
   cards: 5000,
   edges: 10_000,
   frame: 4 * 1024 * 1024,
+  /** Tek Yjs güncellemesi (base64 karakter) ve bir kartın Yjs listesinin toplamı: DO satır sınırı 2 MB. */
+  yUpdate: 1_400_000,
+  yCard: 6_000_000,
+  yCardCount: 20_000,
   /** Damga duvar saati sunucudan bu kadar ileride olamaz (aksi halde bir istemci her alanı sonsuza dek kilitler). */
   clockSkewMs: 5 * 60 * 1000,
 };
