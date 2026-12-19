@@ -117,10 +117,15 @@ export const changes = (from: Record<string, string>, to: Record<string, string>
   return out.sort((a, b) => (a.path < b.path ? -1 : 1));
 };
 
-/** Üç yönlü dosya birleştirme: bir taraf tabana eşitse öbürünü al; ikisi de değiştiyse `theirs` stratejisi öbürünü, aksi hâlde bizim tarafı tutar. */
-export const mergeFiles = (base: Record<string, string>, ours: Record<string, string>, theirs: Record<string, string>, takeTheirs: boolean) => {
+/**
+ * Üç yönlü dosya birleştirme: bir taraf tabana eşitse öbürünü al; ikisi de değiştiyse `picks[yol]` varsa o taraf,
+ * yoksa `theirs` stratejisinde öbürü, aksi hâlde bizim taraf. `conflicts`: iki tarafın da değiştirdiği tüm yollar;
+ * `unresolved`: bunlardan `picks` ile açıkça seçilmemiş olanlar (öneri birleştirmede sessiz seçim yapılmaz).
+ */
+export const mergeFiles = (base: Record<string, string>, ours: Record<string, string>, theirs: Record<string, string>, takeTheirs: boolean, picks: Record<string, 'ours' | 'theirs'> = {}) => {
   const out: Record<string, string> = {};
   const conflicts: string[] = [];
+  const unresolved: string[] = [];
   for (const p of new Set([...Object.keys(base), ...Object.keys(ours), ...Object.keys(theirs)])) {
     const b = base[p];
     const o = ours[p];
@@ -131,9 +136,11 @@ export const mergeFiles = (base: Record<string, string>, ours: Record<string, st
     else if (t === b) pick = o;
     else {
       conflicts.push(p);
-      pick = takeTheirs ? t : o;
+      const side = Object.hasOwn(picks, p) ? picks[p] : null;
+      if (!side) unresolved.push(p);
+      pick = (side ?? (takeTheirs ? 'theirs' : 'ours')) === 'theirs' ? t : o;
     }
     if (pick !== undefined) out[p] = pick;
   }
-  return { files: out, conflicts };
+  return { files: out, conflicts, unresolved };
 };

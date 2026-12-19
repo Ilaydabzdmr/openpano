@@ -11,6 +11,9 @@ import { isFail, tokenProject, type Fail } from './projectStore';
 import { MAX_INLINE, kindByPath, pathError } from '../shared/filetypes';
 import { MAIN } from './board';
 import { serveRaw } from './rawFile';
+import { parsePicks } from './picks';
+import { isPErr } from './proposals';
+import type { Strategy } from '../shared/content';
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
 const fail = (status: number, reason: string) => json({ error: reason }, status);
@@ -78,7 +81,7 @@ export const handleProjectRoute = async (req: Request, env: Env, user: User | nu
     return json(r);
   }
 
-  const m = /^\/api\/p\/([A-Za-z0-9_-]{1,64})(?:\/(members|invites|invite-emails|join-requests|tree|files|raw)(?:\/([A-Za-z0-9_-]{1,64}))?(?:\/(approve|reject))?)?$/.exec(path);
+  const m = /^\/api\/p\/([A-Za-z0-9_-]{1,64})(?:\/(members|invites|invite-emails|join-requests|tree|files|raw|proposals)(?:\/([A-Za-z0-9_-]{1,64}))?(?:\/(approve|reject|diff|comments|reviews|merge|close|reopen))?)?$/.exec(path);
   if (!m) return null;
   const [, pid, sub, arg, action] = m;
   const acc = await projectAccess(env, pid, user);
@@ -153,6 +156,8 @@ export const handleProjectRoute = async (req: Request, env: Env, user: User | nu
   // Geri kalanı yalnız üyeler içindir.
   if (!user || !acc.member) return fail(403, 'forbidden');
 
+  if (sub === 'proposals') return proposals(req, env, user, acc.role, pid, arg, action, p);
+
   if (sub === 'files') {
     if (arg || (method !== 'PUT' && method !== 'DELETE')) return fail(405, 'method not allowed');
     if (!canEdit(acc.role)) return fail(403, 'read only');
@@ -215,4 +220,49 @@ export const handleProjectRoute = async (req: Request, env: Env, user: User | nu
     return isFail(r) ? asFail(r) : json(r);
   }
   return fail(405, 'method not allowed');
+};
+
+/** Öneri uçları: /api/p/:id/proposals[/:n[/diff|comments|reviews|merge|close|reopen]]. Çağıran üyeliği doğruladı; kurallar BoardDO + shared/proposalRules'ta. */
+const proposals = async (req: Request, env: Env, user: User, role: ProjectRole, pid: string, arg: string | undefined, action: string | undefined, p: ReturnType<typeof project>): Promise<Response> => {
+  const root = boardStub(env, pid);
+  const method = req.method;
+  const done = (r: unknown, status = 200) => (isPErr(r) ? json({ error: r.error, code: r.code }, r.status) : json(r, status));
+  const who = { id: user.id, name: user.name, role };
+  const info = async () => {
+    const i = await p.info();
+    return { protectMain: !!i?.protectMain, editorSelfMerge: !!i?.editorSelfMerge };
+  };
+  const write = method !== 'GET';
+  if (write) {
+    const over = await checkLimit(env, 'review', user.id);
+    if (over) return over;
+  }
+  if (!arg) {
+    if (method === 'GET') return done(await root.propList(new URL(req.url).searchParams.get('state') ?? undefined));
+    if (method !== 'POST') return fail(405, 'method not allowed');
+    const b = await readJson(req);
+    return done(await root.propOpen({ title: b.title, body: b.body, branch: b.branch }, who), 201);
+  }
+  if (!/^\d{1,9}$/.test(arg)) return fail(400, 'bad proposal');
+  const n = Number(arg);
+  if (!action) return method === 'GET' ? done(await root.propGet(n, { id: user.id, role }, await info())) : fail(405, 'method not allowed');
+  if (action === 'diff') return method === 'GET' ? done(await root.propDiff(n)) : fail(405, 'method not allowed');
+  if (method !== 'POST') return fail(405, 'method not allowed');
+  const b = await readJson(req);
+  if (action === 'comments') return done(await root.propComment(n, who, { anchor: b.anchor, body: b.body }), 201);
+  if (action === 'reviews') return done(await root.propReview(n, who, { state: b.state, head: b.head, body: b.body }), 201);
+  if (action === 'close' || action === 'reopen') return done(await root.propSetState(n, who, action === 'close' ? 'closed' : 'open'));
+  if (action === 'merge') {
+    const picks = parsePicks(b.picks);
+    if (!picks) return fail(400, 'bad picks');
+    const filePicks: Record<string, 'ours' | 'theirs'> = {};
+    if (b.filePicks && typeof b.filePicks === 'object' && !Array.isArray(b.filePicks)) {
+      for (const [k, v] of Object.entries(b.filePicks as Record<string, unknown>)) if (v === 'ours' || v === 'theirs') filePicks[k] = v;
+    }
+    const strategy = b.strategy === 'ours' || b.strategy === 'theirs' || b.strategy === 'lww' ? (b.strategy as Strategy) : undefined;
+    const r = await root.propMerge(n, who, await info(), { head: b.head, main: b.main, picks, filePicks, strategy, message: b.message });
+    if ('conflict' in r) return json({ error: 'merge conflicts', code: 'conflicts', conflicts: r.conflicts, fileConflicts: r.fileConflicts }, 409);
+    return done(r);
+  }
+  return fail(404, 'not found');
 };

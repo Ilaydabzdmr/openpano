@@ -13,7 +13,8 @@ import { boardAccess, handleProjectRoute, project, projectAccess } from './proje
 import { canEdit } from '../shared/roles';
 import { checkLimit, type LimitEnv } from './limits';
 import { handlePreview } from './preview';
-import type { Pick, Strategy } from '../shared/content';
+import { parsePicks } from './picks';
+import type { Strategy } from '../shared/content';
 
 export { BoardDO, DirectoryDO, InboxDO, ProjectDO };
 
@@ -263,19 +264,6 @@ const serveFile = async (env: Env, key: string) => {
 const isErr = (r: unknown): r is VcErr => typeof r === 'object' && r !== null && 'error' in r && 'status' in r;
 const BRANCH_Q = (url: URL) => url.searchParams.get('branch') ?? MAIN;
 const str = (v: unknown, max = 500) => (typeof v === 'string' ? v.slice(0, max) : '');
-
-const parsePicks = (v: unknown): Pick[] | null => {
-  if (v === undefined) return [];
-  if (!Array.isArray(v) || v.length > 2000) return null;
-  const out: Pick[] = [];
-  for (const p of v) {
-    if (!p || typeof p !== 'object') return null;
-    const { kind, id, field, side } = p as Record<string, unknown>;
-    if ((kind !== 'card' && kind !== 'edge') || typeof id !== 'string' || (side !== 'ours' && side !== 'theirs')) return null;
-    out.push({ kind, id, ...(typeof field === 'string' && field ? { field } : {}), side });
-  }
-  return out;
-};
 
 /** Sürüm kontrolü uçları: /api/boards/:id/vc/{log,branches,diff,commit,revert,branch,merge}. */
 const vc = async (req: Request, stub: ReturnType<typeof board>, op: string, user: User, url: URL) => {

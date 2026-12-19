@@ -21,6 +21,9 @@ import { validateTxn } from '../shared/validate';
 import type { Env } from './index';
 import { changes, FileStore, mergeFiles, type Change, type FileErr, type Putted } from './files';
 import { Repo } from './repo';
+import { BOARD_PATH, defaultDiffers, type DiffResult, type Side } from '../shared/differ';
+import { latestByReviewer, mergeVerdict, canCommentProposal, canOpenProposal, canReviewProposal, type Verdict } from '../shared/proposalRules';
+import { ProposalStore, type Comment, type PErr, type Proposal, type PState, type Review } from './proposals';
 
 type Session = { client: string; user: string; name: string; avatar?: string; hello: boolean; br: string; role?: ProjectRole };
 type StoredMeta = { title: string; parentId: string | null; rootId: string; ownerId: string | null; ownerName: string | null };
@@ -43,12 +46,14 @@ const BIG_OPS = 1_500_000;
 export type LogEntry = { hash: string; parents: string[]; author: string; message: string; time: number; tree: string };
 export type FileEntry = { name: string; path: string; kind: 'blob' | 'tree'; hash?: string; size?: number; count?: number };
 export type BranchInfo = { name: string; head: string | null; author: string; created: number; base: string | null };
-export type MergeResult = { applied: true; hash: string; fileConflicts?: string[] } | { applied: false; upToDate: true } | { applied: false; conflicts: Conflict[] };
+export type MergeResult = { applied: true; hash: string; fileConflicts?: string[] } | { applied: false; upToDate: true } | { applied: false; conflicts: Conflict[]; fileConflicts?: string[] };
+type MergePlan = { plan: true; e: Entry; content: Content; files: Record<string, string>; headT: string; baseHash: string | null; fileConflicts: string[] };
 
 export class BoardDO extends DurableObject<Env> {
   private sql: SqlStorage;
   private repo: Repo;
   private files: FileStore;
+  private props: ProposalStore;
   private branches = new Map<string, Entry>();
   private meta: StoredMeta | null = null;
   private id = '';
@@ -58,6 +63,7 @@ export class BoardDO extends DurableObject<Env> {
     this.sql = ctx.storage.sql;
     this.repo = new Repo(this.sql);
     this.files = new FileStore(this.sql, this.repo);
+    this.props = new ProposalStore(this.sql as never);
     ctx.blockConcurrencyWhile(async () => {
       this.migrate();
       this.loadMeta();
@@ -80,6 +86,7 @@ export class BoardDO extends DurableObject<Env> {
     `);
     this.repo.init();
     this.files.init();
+    this.props.init();
     if (legacy) {
       this.sql.exec(`INSERT INTO cards SELECT 'main', id, kind, created, deleted FROM cards_v1`);
       this.sql.exec(`INSERT INTO edges SELECT 'main', id, src, dst, created, deleted FROM edges_v1`);
@@ -350,6 +357,7 @@ export class BoardDO extends DurableObject<Env> {
   async vcDeleteBranch(name: string, author: string): Promise<{ ok: true } | VcErr> {
     if (name === MAIN) return err('main cannot be deleted', 409);
     if (!this.branchExists(name)) return err('no such branch', 404);
+    if (this.props.openFor(name)) return err('open proposal uses this branch', 409);
     for (const ws of this.ctx.getWebSockets()) {
       if ((ws.deserializeAttachment() as Session | null)?.br === name) ws.close(4404, 'branch deleted');
     }
@@ -364,8 +372,11 @@ export class BoardDO extends DurableObject<Env> {
     return { ok: true };
   }
 
-  /** `from` dalının commit'lenmiş ucunu `into` dalının canlı hâline birleştirir. Çözülmemiş çakışma varsa hiçbir şey uygulanmaz. */
-  async vcMerge(into: string, from: string, author: string, strategy?: Strategy, picks?: Pick[], message?: string): Promise<MergeResult | VcErr> {
+  /**
+   * Birleştirmeyi hesaplar, hiçbir şey yazmaz. `strictFiles`: iki tarafın da değiştirdiği dosyada açık seçim
+   * (`filePicks`) ya da strateji yoksa çakışma sayılır (öneri birleştirmede sessiz seçim yok).
+   */
+  private planMerge(into: string, from: string, strategy?: Strategy, picks?: Pick[], filePicks?: Record<string, 'ours' | 'theirs'>, strictFiles = false): MergePlan | MergeResult | VcErr {
     const e = this.entry(into);
     if (!e || !this.branchExists(from)) return err('no such branch', 404);
     if (into === from) return err('cannot merge a branch into itself');
@@ -380,26 +391,207 @@ export class BoardDO extends DurableObject<Env> {
     const theirsTree = this.repo.commit(headT)!.tree;
     const theirs = this.repo.content(theirsTree);
     const { content, conflicts } = merge3(base, contentOf(e.doc), theirs, strategy, Array.isArray(picks) ? picks : []);
-    if (conflicts.length) return { applied: false, conflicts };
-    const now = Date.now();
-    const msg = (message || `Birleştir: ${from} → ${into}`).slice(0, 500);
     // Dosyalar yola göre üç yönlü birleşir; iki tarafın da değiştirdiği dosyada `theirs` stratejisi değilse bizimki kalır.
-    const mergedFiles = mergeFiles(baseTree ? this.repo.treeFiles(baseTree) : {}, this.files.list(into), this.repo.treeFiles(theirsTree), strategy === 'theirs');
+    const mf = mergeFiles(baseTree ? this.repo.treeFiles(baseTree) : {}, this.files.list(into), this.repo.treeFiles(theirsTree), strategy === 'theirs', filePicks);
+    const fileUnresolved = strictFiles && !strategy ? mf.unresolved : [];
+    if (conflicts.length || fileUnresolved.length) return { applied: false, conflicts, ...(strictFiles ? { fileConflicts: fileUnresolved } : {}) };
+    return { plan: true, e, content, files: mf.files, headT, baseHash, fileConflicts: mf.conflicts };
+  }
+
+  /** Planı `into` dalına uygular: pano op'ları, dosyalar ve commit tek transaction'da. `inTxn`: aynı transaction'a eklenecek iş. */
+  private applyMerge(into: string, plan: MergePlan, msg: string, author: string, inTxn?: (hash: string) => void): { applied: true; hash: string; fileConflicts?: string[] } {
+    const { e, content, files, headT } = plan;
+    const now = Date.now();
     const out = this.ctx.storage.transactionSync(() => {
       const ops = reconcile(e.doc, content, nextServerStamp(e.doc, now));
       const commit = this.writeServerOps(into, e, ops, author, now);
-      this.files.replace(into, mergedFiles.files);
+      this.files.replace(into, files);
       const { hash } = this.snapshot(into, e, msg, author, now, [headT], true);
+      inTxn?.(hash);
       return { hash, commit };
     });
     this.ship(into, out.commit);
     this.announce('merge', into, out.hash, author, msg);
     this.dropIdle();
-    return { applied: true, hash: out.hash, ...(mergedFiles.conflicts.length ? { fileConflicts: mergedFiles.conflicts } : {}) };
+    return { applied: true, hash: out.hash, ...(plan.fileConflicts.length ? { fileConflicts: plan.fileConflicts } : {}) };
+  }
+
+  /** `from` dalının commit'lenmiş ucunu `into` dalının canlı hâline birleştirir. Çözülmemiş çakışma varsa hiçbir şey uygulanmaz. */
+  async vcMerge(into: string, from: string, author: string, strategy?: Strategy, picks?: Pick[], message?: string): Promise<MergeResult | VcErr> {
+    const plan = this.planMerge(into, from, strategy, picks);
+    if (!('plan' in plan)) return plan;
+    return this.applyMerge(into, plan, (message || `Birleştir: ${from} → ${into}`).slice(0, 500), author);
   }
 
   private announce(kind: VcEvent['kind'], branch: string, head: string | null, author: string, message: string) {
     this.broadcast({ t: 'vc', event: { kind, branch, head, author, message, time: Date.now() } });
+  }
+
+  // ---- öneriler (yalnız kök pano; ana dal MAIN'e birleşir) ----
+
+  /** Tek yetki noktası: öneri uçları her çağrıda rolü ve proje ayarlarını bu kimlikle yollar (sunucu içi, istemciden gelmez). */
+  private propGate(): PErr | null {
+    return this.isRoot() ? null : { status: 404, code: 'not_root', error: 'proposals live on the project root board' };
+  }
+
+  private pe(status: number, code: string, error: string): PErr {
+    return { status, code, error };
+  }
+
+  async propList(state?: string): Promise<{ proposals: (Proposal & { head: string | null; comments: number })[] } | PErr> {
+    const g = this.propGate();
+    if (g) return g;
+    const s = state === 'open' || state === 'merged' || state === 'closed' ? (state as PState) : undefined;
+    return { proposals: this.props.list(s).map((p) => ({ ...p, head: p.state === 'merged' ? p.headHash : this.headOf(p.branch), comments: this.props.commentCount(p.id) })) };
+  }
+
+  async propOpen(input: { title: unknown; body: unknown; branch: unknown }, who: { id: string; name: string; role: ProjectRole }): Promise<Proposal | PErr> {
+    const g = this.propGate();
+    if (g) return g;
+    if (!canOpenProposal(who.role)) return this.pe(403, 'read_only', 'öneri açmak için düzenleyici yetkisi gerekir');
+    const branch = typeof input.branch === 'string' ? input.branch : '';
+    if (branch === MAIN) return this.pe(400, 'bad_branch', 'ana dal için öneri açılmaz');
+    if (!this.branchExists(branch)) return this.pe(404, 'no_branch', 'dal bulunamadı');
+    const head = this.headOf(branch);
+    const main = this.headOf(MAIN);
+    if (!head || !main) return this.pe(409, 'no_commit', 'iki dalın da commit\'i olmalı');
+    if (this.repo.mergeBase(main, head) === head) return this.pe(409, 'up_to_date', 'bu dalda ana panoda olmayan bir değişiklik yok');
+    return this.props.open({ title: input.title, body: input.body, branch }, who, Date.now());
+  }
+
+  private propView(p: Proposal, viewer: { id: string; role: ProjectRole }, policy: { protectMain: boolean; editorSelfMerge: boolean }) {
+    const head = p.state === 'merged' ? p.headHash : this.headOf(p.branch);
+    const reviews = this.props.reviews(p.id);
+    const latest = latestByReviewer(reviews);
+    const verdict: Verdict = p.state !== 'open' || !head ? { ok: false, status: 409, code: 'not_open', error: 'öneri açık değil' } : mergeVerdict({ role: viewer.role, isAuthor: p.authorId === viewer.id, ...policy, head, reviews: reviews.map((r) => ({ reviewerId: r.reviewerId, state: r.state, head: r.head })) });
+    return {
+      proposal: p,
+      head,
+      reviews,
+      latest: latest.map((r) => ({ reviewerId: r.reviewerId, reviewerName: r.reviewerName, state: r.state, current: r.head === head })),
+      comments: this.props.comments(p.id),
+      policy,
+      can: {
+        comment: p.state === 'open' && canCommentProposal(viewer.role),
+        review: p.state === 'open' && canReviewProposal(viewer.role, p.authorId === viewer.id),
+        merge: verdict,
+        close: p.state === 'open' && (p.authorId === viewer.id || ['owner', 'maintainer'].includes(viewer.role)),
+        reopen: p.state === 'closed' && (p.authorId === viewer.id || ['owner', 'maintainer'].includes(viewer.role)),
+      },
+    };
+  }
+
+  async propGet(id: number, viewer: { id: string; role: ProjectRole }, policy: { protectMain: boolean; editorSelfMerge: boolean }) {
+    const g = this.propGate();
+    if (g) return g;
+    const p = this.props.get(id);
+    return p ? this.propView(p, viewer, policy) : this.pe(404, 'no_proposal', 'öneri bulunamadı');
+  }
+
+  /** Önerinin farkı: ana dal ile dalın ortak atasından dalın ucuna. Birleştirilmiş öneride dondurulmuş uçlar. */
+  async propDiff(id: number) {
+    const g = this.propGate();
+    if (g) return g;
+    const p = this.props.get(id);
+    if (!p) return this.pe(404, 'no_proposal', 'öneri bulunamadı');
+    let baseH: string | null;
+    let headH: string | null;
+    if (p.state === 'merged') {
+      baseH = p.baseHash;
+      headH = p.headHash;
+    } else {
+      headH = this.headOf(p.branch);
+      const main = this.headOf(MAIN);
+      baseH = headH && main ? this.repo.mergeBase(main, headH) : null;
+    }
+    const headC = headH ? this.repo.commit(headH) : null;
+    if (!headC) return { base: baseH, head: headH, files: [], truncated: false, branchGone: true };
+    const baseTree = baseH ? this.repo.commit(baseH)!.tree : null;
+    const reg = defaultDiffers();
+    const files: { path: string; status: 'new' | 'modified' | 'deleted'; differ: string; result: DiffResult }[] = [];
+    // Pano: kartlar
+    const boardA = baseTree ? this.repo.content(baseTree) : emptyContent();
+    const boardB = this.repo.content(headC.tree);
+    const br = reg.run(BOARD_PATH, { path: BOARD_PATH, content: boardA }, { path: BOARD_PATH, content: boardB });
+    if (br && br.result.kind === 'board' && (br.result as { entries: unknown[] }).entries.length) files.push({ path: BOARD_PATH, status: 'modified', differ: br.differ.id, result: br.result });
+    // Dosyalar
+    const fa = baseTree ? this.repo.treeFiles(baseTree) : {};
+    const fb = this.repo.treeFiles(headC.tree);
+    const all = changes(fa, fb);
+    const MAX_FILES_SHOWN = 100;
+    const side = (path: string, hash: string | undefined): Side | null => (hash === undefined ? null : { path, text: this.files.body(hash) ?? '' });
+    for (const c of all.slice(0, MAX_FILES_SHOWN)) {
+      const r = reg.run(c.path, side(c.path, fa[c.path]), side(c.path, fb[c.path]));
+      if (r) files.push({ path: c.path, status: c.status, differ: r.differ.id, result: r.result });
+    }
+    return { base: baseH, head: headH, files, truncated: all.length > MAX_FILES_SHOWN };
+  }
+
+  async propComment(id: number, who: { id: string; name: string; role: ProjectRole }, input: { anchor: unknown; body: unknown }): Promise<Comment | PErr> {
+    const g = this.propGate();
+    if (g) return g;
+    const p = this.props.get(id);
+    if (!p) return this.pe(404, 'no_proposal', 'öneri bulunamadı');
+    if (!canCommentProposal(who.role)) return this.pe(403, 'read_only', 'yorum için yorumcu yetkisi gerekir');
+    if (p.state !== 'open') return this.pe(409, 'not_open', 'öneri açık değil');
+    return this.props.addComment(id, who, input.anchor, input.body, this.headOf(p.branch) ?? '', Date.now());
+  }
+
+  async propReview(id: number, who: { id: string; name: string; role: ProjectRole }, input: { state: unknown; head: unknown; body: unknown }): Promise<Review | PErr> {
+    const g = this.propGate();
+    if (g) return g;
+    const p = this.props.get(id);
+    if (!p) return this.pe(404, 'no_proposal', 'öneri bulunamadı');
+    if (!canEdit(who.role)) return this.pe(403, 'read_only', 'inceleme için düzenleyici yetkisi gerekir');
+    if (p.authorId === who.id) return this.pe(403, 'own_proposal', 'kendi önerini inceleyemezsin');
+    if (p.state !== 'open') return this.pe(409, 'not_open', 'öneri açık değil');
+    const head = this.headOf(p.branch);
+    if (!head) return this.pe(409, 'no_commit', 'dal commit\'siz');
+    if (input.head !== head) return this.pe(409, 'head_moved', 'öneri sen bakarken ilerledi; yenile');
+    return this.props.addReview(id, who, input.state, head, input.body, Date.now());
+  }
+
+  async propSetState(id: number, who: { id: string; role: ProjectRole }, to: 'closed' | 'open'): Promise<Proposal | PErr> {
+    const g = this.propGate();
+    if (g) return g;
+    const p = this.props.get(id);
+    if (!p) return this.pe(404, 'no_proposal', 'öneri bulunamadı');
+    if (p.authorId !== who.id && !['owner', 'maintainer'].includes(who.role)) return this.pe(403, 'forbidden', 'yalnız yazar ya da yöneticiler');
+    if (!canEdit(who.role)) return this.pe(403, 'read_only', 'düzenleyici yetkisi gerekir');
+    if (to === 'closed' && p.state !== 'open') return this.pe(409, 'not_open', 'öneri açık değil');
+    if (to === 'open') {
+      if (p.state !== 'closed') return this.pe(409, 'not_closed', 'öneri kapalı değil');
+      if (!this.branchExists(p.branch)) return this.pe(409, 'no_branch', 'dal silinmiş');
+      if (this.props.openFor(p.branch)) return this.pe(409, 'exists', 'bu dal için açık bir öneri var');
+    }
+    this.props.setState(id, to, Date.now());
+    return this.props.get(id)!;
+  }
+
+  /**
+   * Birleştirir (CAS): `input.head` önerinin şimdiki ucu değilse 409 head_moved; çakışma kalırsa 409 conflicts ve hiçbir şey
+   * uygulanmaz. Pano + dosyalar + "merged" işareti aynı transaction'da.
+   */
+  async propMerge(id: number, who: { id: string; name: string; role: ProjectRole }, policy: { protectMain: boolean; editorSelfMerge: boolean }, input: { head: unknown; main?: unknown; picks?: Pick[]; filePicks?: Record<string, 'ours' | 'theirs'>; strategy?: Strategy; message?: unknown }) {
+    const g = this.propGate();
+    if (g) return g;
+    const p = this.props.get(id);
+    if (!p) return this.pe(404, 'no_proposal', 'öneri bulunamadı');
+    if (p.state !== 'open') return this.pe(409, 'not_open', 'öneri açık değil');
+    const head = this.headOf(p.branch);
+    if (!head) return this.pe(409, 'no_branch', 'dal bulunamadı');
+    const v = mergeVerdict({ role: who.role, isAuthor: p.authorId === who.id, ...policy, head, reviews: this.props.reviews(id).map((r) => ({ reviewerId: r.reviewerId, state: r.state, head: r.head })) });
+    if (!v.ok) return this.pe(v.status, v.code, v.error);
+    if (input.head !== head) return this.pe(409, 'head_moved', 'öneri ilerledi; yeniden incele');
+    if (typeof input.main === 'string' && input.main !== this.headOf(MAIN)) return this.pe(409, 'ref_moved', 'ana pano ilerledi');
+    const plan = this.planMerge(MAIN, p.branch, input.strategy, input.picks, input.filePicks, true);
+    if ('error' in plan) return this.pe(plan.status, 'merge_failed', plan.error);
+    if ('upToDate' in plan) return this.pe(409, 'up_to_date', 'bu dalda yeni bir değişiklik yok');
+    if ('conflicts' in plan) return { conflict: true as const, conflicts: plan.conflicts, fileConflicts: plan.fileConflicts ?? [] };
+    if (!('plan' in plan)) return this.pe(500, 'merge_failed', 'birleştirme planı kurulamadı');
+    const msg = (typeof input.message === 'string' && input.message.trim() ? input.message.trim() : `Öneri #${p.id}: ${p.title}`).slice(0, 500);
+    const r = this.applyMerge(MAIN, plan, msg, who.name, (hash) => this.props.markMerged(id, { hash, by: who.name, base: plan.baseHash, head }, Date.now()));
+    return { merged: true as const, hash: r.hash, ...(r.fileConflicts ? { fileConflicts: r.fileConflicts } : {}) };
   }
 
   // ---- proje dosyaları (yalnız kök pano; docs/dosyalar.md) ----
