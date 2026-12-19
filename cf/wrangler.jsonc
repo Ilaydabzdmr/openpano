@@ -12,5 +12,10 @@
   "durable_objects": { "bindings": [{ "name": "BOARD", "class_name": "BoardDO" }] },
   "migrations": [{ "tag": "v1", "new_sqlite_classes": ["BoardDO"] }],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "pano-files" }],
+  // Açık değerler (sır değil): Supabase proje adresi ve publishable anahtar. JWT_SECRET `wrangler secret put` ile.
+  "vars": {
+    "SUPABASE_URL": "https://zamovezytquhjsngimls.supabase.co",
+    "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_whWh_A3CN_SMBrSA54bSwg_HVdKUov0"
+  },
   "observability": { "enabled": true }
 }

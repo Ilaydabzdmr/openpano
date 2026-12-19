@@ -1,38 +1,85 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { BrowserRouter, Navigate, Route, Routes, useParams, useSearchParams } from 'react-router-dom';
 
-import { AuthProvider, devSignIn, useAuth } from './auth';
+import { AuthProvider, devSignIn, initSupabase, useAuth } from './auth';
 import { BoardWorkspace } from './board/components/BoardWorkspace';
 
+type Config = { devAuth: boolean; supabaseUrl: string | null; supabaseKey: string | null };
+
+const field = { padding: 10, fontSize: 16 } as const;
+
 const Login = () => {
-  const [devAuth, setDevAuth] = useState<boolean | null>(null);
+  const [config, setConfig] = useState<Config | null | false>(null);
   const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [mode, setMode] = useState<'in' | 'up'>('in');
   const [error, setError] = useState('');
+  const [info, setInfo] = useState('');
   useEffect(() => {
     fetch('/api/config')
       .then((r) => r.json())
-      .then((c: { devAuth: boolean }) => setDevAuth(c.devAuth))
-      .catch(() => setDevAuth(false));
+      .then((c: Config) => {
+        if (c.supabaseUrl && c.supabaseKey) initSupabase(c.supabaseUrl, c.supabaseKey);
+        setConfig(c);
+      })
+      .catch(() => setConfig(false));
   }, []);
-  const submit = (e: FormEvent) => {
+  const submitDev = (e: FormEvent) => {
     e.preventDefault();
     if (!name.trim()) return;
     devSignIn(name.trim()).catch((err: Error) => setError(err.message));
   };
+  const submitSupabase = async (e: FormEvent) => {
+    e.preventDefault();
+    if (!config || !config.supabaseUrl || !config.supabaseKey) return;
+    setError('');
+    setInfo('');
+    const { auth } = initSupabase(config.supabaseUrl, config.supabaseKey);
+    if (mode === 'up') {
+      const { data, error: err } = await auth.signUp({ email, password });
+      if (err) setError(err.message);
+      else if (!data.session) setInfo('Kayıt alındı. E-postana gelen bağlantıyla onayla, sonra giriş yap.');
+    } else {
+      const { error: err } = await auth.signInWithPassword({ email, password });
+      if (err) setError(err.message);
+    }
+  };
+  const google = async () => {
+    if (!config || !config.supabaseUrl || !config.supabaseKey) return;
+    const { error: err } = await initSupabase(config.supabaseUrl, config.supabaseKey).auth.signInWithOAuth({ provider: 'google', options: { redirectTo: location.origin + '/pano' } });
+    if (err) setError(err.message);
+  };
+  const supa = config && config.supabaseUrl && config.supabaseKey;
   return (
     <main style={{ display: 'grid', placeItems: 'center', minHeight: '100vh', fontFamily: 'var(--font-body, system-ui)' }}>
-      <form onSubmit={submit} style={{ display: 'grid', gap: 12, width: 280 }}>
+      <form onSubmit={supa ? submitSupabase : submitDev} style={{ display: 'grid', gap: 12, width: 280 }}>
         <h1 style={{ margin: 0 }}>Pano</h1>
-        {devAuth ? (
+        {supa ? (
           <>
-            <input aria-label="Adın" placeholder="Adın" value={name} onChange={(e) => setName(e.target.value)} style={{ padding: 10, fontSize: 16 }} autoFocus />
-            <button type="submit" style={{ padding: 10, fontSize: 16 }}>
+            <input aria-label="E-posta" type="email" placeholder="E-posta" value={email} onChange={(e) => setEmail(e.target.value)} style={field} required autoFocus />
+            <input aria-label="Şifre" type="password" placeholder="Şifre" value={password} onChange={(e) => setPassword(e.target.value)} style={field} minLength={6} required />
+            <button type="submit" style={field}>
+              {mode === 'in' ? 'Giriş yap' : 'Kayıt ol'}
+            </button>
+            <button type="button" style={field} onClick={google}>
+              Google ile devam et
+            </button>
+            <button type="button" onClick={() => setMode(mode === 'in' ? 'up' : 'in')} style={{ background: 'none', border: 0, cursor: 'pointer', textDecoration: 'underline' }}>
+              {mode === 'in' ? 'Hesabın yok mu? Kayıt ol' : 'Hesabın var mı? Giriş yap'}
+            </button>
+          </>
+        ) : config && config.devAuth ? (
+          <>
+            <input aria-label="Adın" placeholder="Adın" value={name} onChange={(e) => setName(e.target.value)} style={field} autoFocus />
+            <button type="submit" style={field}>
               Gir (yerel deneme)
             </button>
           </>
         ) : (
-          <p>{devAuth === null ? 'Yükleniyor...' : 'Giriş henüz yapılandırılmadı.'}</p>
+          <p>{config === null ? 'Yükleniyor...' : 'Giriş henüz yapılandırılmadı.'}</p>
         )}
+        {info && <p role="status">{info}</p>}
         {error && <p role="alert">{error}</p>}
       </form>
     </main>

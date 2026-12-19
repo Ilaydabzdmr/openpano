@@ -1,6 +1,8 @@
-// Oturum: jeton localStorage'da. Yerelde jetonu /api/dev/login verir (ad yaz, gir); canlıda Supabase Auth
-// aynı jeton biçimini verecek (M7 parça 3) ve yalnız `signIn` değişir.
+// Oturum: jeton localStorage'da (`pano.token`). Yerelde jetonu /api/dev/login verir (ad yaz, gir); canlıda
+// Supabase Auth (e-posta + şifre, Google) jeton verir. supabase-js jetonu yeniler; yenilenen jeton aynı
+// anahtara yazılır, böylece geri kalan kod (authedFetch, WebSocket) değişmez.
 
+import { createClient, type SupabaseClient } from '@supabase/supabase-js';
 import { createContext, createElement, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 
 const KEY = 'pano.token';
@@ -22,7 +24,22 @@ export const authedFetch = async (input: string, init: RequestInit = {}): Promis
   return res;
 };
 
+let supabase: SupabaseClient | null = null;
+
+/** Sunucunun verdiği Supabase ayarıyla istemciyi kurar (bir kez); oturum değişince jetonu aynalar. */
+export const initSupabase = (url: string, key: string): SupabaseClient => {
+  if (supabase) return supabase;
+  supabase = createClient(url, key);
+  supabase.auth.onAuthStateChange((_event, session) => {
+    if (session) localStorage.setItem(KEY, session.access_token);
+    else localStorage.removeItem(KEY);
+    window.dispatchEvent(new Event('pano-auth'));
+  });
+  return supabase;
+};
+
 export const signOut = () => {
+  void supabase?.auth.signOut();
   localStorage.removeItem(KEY);
   window.dispatchEvent(new Event('pano-auth'));
 };

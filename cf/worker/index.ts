@@ -14,6 +14,9 @@ export interface Env {
   ASSETS: Fetcher;
   /** Jeton imza anahtarı (yerelde --var ile, canlıda secret). */
   JWT_SECRET: string;
+  /** Supabase proje adresi (açık değer) ve istemci anahtarı (publishable; istemcide olabilir). */
+  SUPABASE_URL?: string;
+  SUPABASE_PUBLISHABLE_KEY?: string;
   /** "1" ise /api/dev/login açıktır (yalnız yerel geliştirme). */
   DEV_AUTH?: string;
 }
@@ -43,7 +46,7 @@ export default {
     const path = url.pathname;
     if (!path.startsWith('/api/')) return env.ASSETS.fetch(req);
     if (path === '/api/healthz') return json({ ok: true });
-    if (path === '/api/config') return json({ devAuth: env.DEV_AUTH === '1' });
+    if (path === '/api/config') return json({ devAuth: env.DEV_AUTH === '1', supabaseUrl: env.SUPABASE_URL ?? null, supabaseKey: env.SUPABASE_PUBLISHABLE_KEY ?? null });
 
     if (path === '/api/dev/login' && req.method === 'POST') {
       if (env.DEV_AUTH !== '1') return fail(404, 'not found');
@@ -61,7 +64,7 @@ export default {
     const fileMatch = /^\/api\/files\/([A-Za-z0-9-]{36}|[0-9a-f]{64})$/.exec(path);
     if (fileMatch && req.method === 'GET') return serveFile(env, fileMatch[1]);
 
-    const user = await userFromRequest(req, env.JWT_SECRET);
+    const user = await userFromRequest(req, { secret: env.JWT_SECRET, supabaseUrl: env.SUPABASE_URL });
     if (!user) return fail(401, 'sign in required');
 
     if (path === '/api/me') return json({ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl });

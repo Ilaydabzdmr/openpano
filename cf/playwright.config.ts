@@ -9,7 +9,7 @@ export default defineConfig({
   reporter: [['list']],
   use: { baseURL: 'http://127.0.0.1:8788', channel: process.env.PW_CHANNEL || undefined },
   webServer: {
-    command: 'rm -rf .e2e-data && npm run build && wrangler dev --port 8788 --persist-to .e2e-data --var DEV_AUTH:1 --var JWT_SECRET:e2e-anahtari',
+    command: 'rm -rf .e2e-data && npm run build && wrangler dev --port 8788 --persist-to .e2e-data --var DEV_AUTH:1 --var SUPABASE_URL: --var SUPABASE_PUBLISHABLE_KEY: --var JWT_SECRET:e2e-anahtari',
     url: 'http://127.0.0.1:8788/api/healthz',
     reuseExistingServer: false,
     timeout: 120_000,
