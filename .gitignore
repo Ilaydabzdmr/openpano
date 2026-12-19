@@ -10,3 +10,9 @@ playwright-report/
 /graphify-out/
 .wrangler/
 cf/.dev.vars
+
+# cf
+cf/.e2e-data/
+cf/test-results/
+cf/.wrangler/
+cf/web/dist/
