@@ -3,7 +3,9 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useParams, useSearchParam
 
 import { AuthProvider, devSignIn, initSupabase, useAuth } from './auth';
 import { BoardWorkspace } from './board/components/BoardWorkspace';
+import { Gelen } from './Gelen';
 import { Gizlilik } from './Gizlilik';
+import { Iletisim } from './Iletisim';
 
 type Config = { devAuth: boolean; supabaseUrl: string | null; supabaseKey: string | null };
 
@@ -82,9 +84,14 @@ const Login = () => {
         )}
         {info && <p role="status">{info}</p>}
         {error && <p role="alert">{error}</p>}
-        <Link to="/gizlilik" style={{ fontSize: 13, textAlign: 'center', color: 'var(--color-muted)' }}>
-          Gizlilik
-        </Link>
+        <div style={{ display: 'flex', justifyContent: 'center', gap: 16, fontSize: 13 }}>
+          <Link to="/gizlilik" style={{ color: 'var(--color-muted)' }}>
+            Gizlilik
+          </Link>
+          <Link to="/iletisim" style={{ color: 'var(--color-muted)' }}>
+            İletişim
+          </Link>
+        </div>
       </form>
     </main>
   );
@@ -142,6 +149,8 @@ export const App = () => (
     <LimitNotice />
     <Routes>
       <Route path="/gizlilik" element={<Gizlilik />} />
+      <Route path="/iletisim" element={<Iletisim />} />
+      <Route path="/gelen" element={<Gelen />} />
       <Route
         path="*"
         element={

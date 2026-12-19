@@ -36,7 +36,13 @@ export const Gizlilik = () => (
 
       <h2>Silme talebi</h2>
       <p>
-        Hesabının ve verilerinin silinmesi için <a href="mailto:owner@example.com">owner@example.com</a> adresine yaz.
+        Hesabının ve verilerinin silinmesi için <Link to="/iletisim?konu=silme">iletişim sayfasından</Link> yaz.
+      </p>
+
+      <h2>İletişim mesajları</h2>
+      <p>
+        İletişim formuna yazdığın ad, e-posta ve mesaj yalnızca sana yanıt vermek için saklanır. Silinmesini istersen{' '}
+        <Link to="/iletisim?konu=silme">iletişim sayfasından</Link> yaz; mesajın silinir.
       </p>
     </article>
   </main>

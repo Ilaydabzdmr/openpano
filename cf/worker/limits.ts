@@ -7,16 +7,17 @@ export interface Limiter {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
-export type LimitKind = 'ip' | 'create' | 'write' | 'ws';
+export type LimitKind = 'ip' | 'create' | 'write' | 'ws' | 'contact';
 
 export interface LimitEnv {
   RATE_IP?: Limiter;
   RATE_CREATE?: Limiter;
   RATE_WRITE?: Limiter;
   RATE_WS?: Limiter;
+  RATE_CONTACT?: Limiter;
 }
 
-const BINDING = { ip: 'RATE_IP', create: 'RATE_CREATE', write: 'RATE_WRITE', ws: 'RATE_WS' } as const;
+const BINDING = { ip: 'RATE_IP', create: 'RATE_CREATE', write: 'RATE_WRITE', ws: 'RATE_WS', contact: 'RATE_CONTACT' } as const;
 
 /** wrangler'daki `period` ile aynı olmalı (Retry-After için). */
 export const PERIOD_SEC = 60;

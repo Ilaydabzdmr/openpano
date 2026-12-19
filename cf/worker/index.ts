@@ -3,17 +3,22 @@
 
 import { ID } from '../shared/specs';
 import { signJwt, userFromRequest, type User } from './auth';
+import { handleContact, isOwner, type Inbox } from './contact';
+import { InboxDO } from './inbox';
 import { BoardDO, MAIN, type VcErr } from './board';
 import { checkLimit, type LimitEnv } from './limits';
 import type { Pick, Strategy } from '../shared/content';
 
-export { BoardDO };
+export { BoardDO, InboxDO };
 
 export interface Env extends LimitEnv {
   BOARD: DurableObjectNamespace<BoardDO>;
   /** R2 etkin değilse (ücretsiz hesapta kart gerektirir) bağlanmaz; dosya uçları 503 verir. */
   FILES?: R2Bucket;
+  INBOX: DurableObjectNamespace<InboxDO>;
   ASSETS: Fetcher;
+  /** Gelen kutusunu açabilen tek e-posta (secret; tanımlı değilse gelen kutusu uçları kapalı). */
+  OWNER_EMAIL?: string;
   /** Jeton imza anahtarı (yerelde --var ile, canlıda secret). */
   JWT_SECRET: string;
   /** Supabase proje adresi (açık değer) ve istemci anahtarı (publishable; istemcide olabilir). */
@@ -71,6 +76,11 @@ export default {
     if (fileMatch && req.method === 'GET') return serveFile(env, fileMatch[1]);
 
     const user = await userFromRequest(req, { secret: env.JWT_SECRET, supabaseUrl: env.SUPABASE_URL });
+    // İletişim: gönderme girişsiz; geçersiz jeton yok sayılır (kimliksiz kaydedilir).
+    if (path === '/api/contact' || path.startsWith('/api/contact/')) {
+      const inbox = env.INBOX.get(env.INBOX.idFromName('inbox')) as unknown as Inbox;
+      return handleContact(req, env, inbox, user && { id: user.id, email: user.email }, () => checkLimit(env, 'contact', ip));
+    }
     if (!user) return fail(401, 'sign in required');
 
     // Yazan uçlar kullanıcı başına sayılır; GET (okuma) yalnız IP sınırına tabidir.
@@ -79,7 +89,7 @@ export default {
       if (over) return over;
     }
 
-    if (path === '/api/me') return json({ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl });
+    if (path === '/api/me') return json({ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl, owner: isOwner(user.email, env.OWNER_EMAIL) });
     if (path === '/api/home' && req.method === 'POST') return home(env, user);
     if (path === '/api/files' && req.method === 'PUT') return uploadFile(req, env, user, url);
     if (path === '/api/boards/summary' && req.method === 'POST') return summaries(req, env);

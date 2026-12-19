@@ -7,7 +7,7 @@ import { createContext, createElement, useCallback, useContext, useEffect, useMe
 
 const KEY = 'pano.token';
 
-export type AuthUser = { id: string; name: string; email: string | null; avatarUrl?: string };
+export type AuthUser = { id: string; name: string; email: string | null; avatarUrl?: string; owner?: boolean };
 
 export const getToken = () => localStorage.getItem(KEY);
 

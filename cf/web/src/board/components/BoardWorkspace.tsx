@@ -153,6 +153,7 @@ const kindForFile = (file: File): CardKind => {
 type CanvasProps = { content: BoardContent; initialPath: BoardMeta[]; me: BoardPeer; branch: string };
 
 const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
+  const isOwner = useAuth().user?.owner === true;
   const navigate = useNavigate();
   const { screenToFlowPosition, getIntersectingNodes, deleteElements, updateNodeData } = useReactFlow<BoardNode, BoardEdge>();
   const [nodes, setNodes, onNodesChange] = useNodesState<BoardNode>(content.nodes);
@@ -792,6 +793,11 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
             <button type="button" className={styles.linkButton} title="Çıkış yap" onClick={signOut}>
               {me.name} · çıkış
             </button>
+            {isOwner ? (
+              <a className={styles.linkButton} href="/gelen" title="Gelen kutusu">
+                gelen kutusu
+              </a>
+            ) : null}
           </>
         }
         actions={
