@@ -21,6 +21,10 @@ export type ClientEvents = {
   onCursor: (c: { key: string; name: string; x: number | null; y: number | null }) => void;
   onMeta: (meta: BoardMeta | null) => void;
   onReject: (reason: string) => void;
+  /** Sunucunun bildirdiği rol (el sıkışmada ve rol değişince). */
+  onRole?: (role: string) => void;
+  /** Üyelikten çıkarıldın (kapanış kodu 4403); yeniden bağlanma yok. */
+  onRevoked?: () => void;
   /** Bir kartın Yjs durumu sunucuda sıfırlandı (geri dön / birleştir); açık editör yeniden kurulmalı. */
   onYReset?: (id: string) => void;
   /** Yeni commit / geri dönüş / birleştirme / dal olayı. */
@@ -110,10 +114,15 @@ export class BoardClient {
         console.error('Board message failed:', error);
       }
     };
-    ws.onclose = () => {
+    ws.onclose = (e) => {
       if (this.ws === ws) this.ws = null;
       this.synced = false;
       this.ev.onStatus(false);
+      if (e.code === 4403) {
+        this.closed = true;
+        this.ev.onRevoked?.();
+        return;
+      }
       if (this.closed) return;
       this.retry += 1;
       this.timer = window.setTimeout(() => this.connect(), Math.min(5000, 300 * 2 ** Math.min(this.retry, 5)));
@@ -257,6 +266,7 @@ export class BoardClient {
   private handle(m: ServerMsg) {
     switch (m.t) {
       case 'sync': {
+        this.ev.onRole?.(m.role);
         this.ev.onMeta(m.board);
         if (m.mode === 'snapshot') {
           this.flushY();

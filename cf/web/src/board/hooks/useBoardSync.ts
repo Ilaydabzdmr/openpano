@@ -42,6 +42,8 @@ export const useBoardSync = ({ initial, nodes, edges, setNodes, setEdges, me, on
   const [saveState, setSaveState] = useState<SaveState>('saved');
   const [peers, setPeers] = useState<BoardPeer[]>([]);
   const [connected, setConnected] = useState(false);
+  const [role, setRole] = useState<string>('editor');
+  const [revoked, setRevoked] = useState(false);
   const [cursors, setCursors] = useState<RemoteCursor[]>([]);
   const othersHere = useRef(false);
   const pending = useRef<{ x: number | null; y: number | null } | null>(null);
@@ -121,6 +123,8 @@ export const useBoardSync = ({ initial, nodes, edges, setNodes, setEdges, me, on
         onStatus: setConnected,
         onPending: (n) => setSaveState(n > 0 ? 'saving' : 'saved'),
         onReject: () => setSaveState('error'),
+        onRole: setRole,
+        onRevoked: () => setRevoked(true),
         onMeta: (meta) => cb.current.onBoardChange(meta as BoardMeta | null),
         onCursor: (cur) => {
           setCursors((list) => {
@@ -197,7 +201,7 @@ export const useBoardSync = ({ initial, nodes, edges, setNodes, setEdges, me, on
 
   const canSeedY = useCallback((id: string) => client.current?.canSeed(id) ?? false, []);
 
-  return { saveState, peers, connected, cursors, sendCursor, getYDoc, canSeedY, yEpoch };
+  return { role, revoked, saveState, peers, connected, cursors, sendCursor, getYDoc, canSeedY, yEpoch };
 };
 
 const edgeKey = (e: BoardEdge) => ({ s: e.source, t: e.target, sh: e.sourceHandle ?? null, th: e.targetHandle ?? null, l: e.label ?? null, st: e.data?.style ?? null });

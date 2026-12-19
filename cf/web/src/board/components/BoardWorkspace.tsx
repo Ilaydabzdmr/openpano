@@ -39,6 +39,7 @@ import {
 import { BoardActionsContext, targetKey, type BoardActions, type Target } from '../context';
 import type { VcEvent } from '../../../../shared/protocol';
 import { HistoryPanel } from './HistoryPanel';
+import { SharePanel } from './SharePanel';
 import { useBoardSync, type SaveState } from '../hooks/useBoardSync';
 import { useHistory } from '../hooks/useHistory';
 import {
@@ -182,8 +183,9 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
 
   const history = useHistory(nodes, edges, setNodes, setEdges);
   const [historyOpen, setHistoryOpen] = useState(false);
+  const [shareOpen, setShareOpen] = useState(false);
   const [vcEvent, setVcEvent] = useState<{ n: number; event: VcEvent } | null>(null);
-  const { saveState, peers, connected, cursors, sendCursor, getYDoc, canSeedY, yEpoch } = useBoardSync({
+  const { role, revoked, saveState, peers, connected, cursors, sendCursor, getYDoc, canSeedY, yEpoch } = useBoardSync({
     branch,
     onVc: (event) => setVcEvent((cur) => ({ n: (cur?.n ?? 0) + 1, event })),
     initial: content,
@@ -818,6 +820,9 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
             <button type="button" className={styles.textButton} onClick={() => setHistoryOpen((o) => !o)} aria-pressed={historyOpen} title="Sürüm geçmişi, dallar">
               Geçmiş{branch !== 'main' ? ` · ${branch}` : ''}
             </button>
+            <button type="button" className={styles.textButton} onClick={() => setShareOpen((o) => !o)} aria-pressed={shareOpen} title="Üyeler ve davet bağlantıları">
+              Paylaş
+            </button>
             <button type="button" className={styles.textButton} onClick={undo} disabled={!history.canUndo} title="Geri al (Ctrl+Z)">
               Geri al
             </button>
@@ -968,6 +973,20 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
       {docTarget && docData?.kind === 'document' ? (
         <DocumentModal data={docData} onChange={(p) => patch(docTarget, p)} onClose={() => setDocTarget(null)} />
       ) : null}
+      {role === 'viewer' || role === 'commenter' ? (
+        <p className={styles.historyNote} role="status" style={{ position: 'fixed', left: 12, bottom: 12, zIndex: 20 }}>
+          Bu panoyu yalnız okuyabilirsin ({role === 'viewer' ? 'izleyici' : 'yorumcu'}).
+        </p>
+      ) : null}
+      {revoked ? (
+        <div role="alertdialog" aria-label="Erişim kapandı" className={styles.historyPanel}>
+          <p>Bu projeden çıkarıldın.</p>
+          <button type="button" className={styles.historyPrimary} onClick={() => navigate('/pano')}>
+            Panoma dön
+          </button>
+        </div>
+      ) : null}
+      {shareOpen ? <SharePanel projectId={path[0]?.id ?? content.meta.id} role={role} onClose={() => setShareOpen(false)} /> : null}
       {historyOpen ? (
         <HistoryPanel
           boardId={boardId}

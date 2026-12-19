@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { BrowserRouter, Link, Navigate, Route, Routes, useParams, useSearchParams } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
-import { AuthProvider, devSignIn, initSupabase, useAuth } from './auth';
+import { AuthProvider, authedFetch, devSignIn, initSupabase, useAuth } from './auth';
 import { BoardWorkspace } from './board/components/BoardWorkspace';
 import { Gelen } from './Gelen';
 import { Gizlilik } from './Gizlilik';
@@ -97,6 +97,43 @@ const Login = () => {
   );
 };
 
+/** Davet bağlantısı: kabul et, sonra projeye git. Token adres çubuğunda kalmasın diye replace ile gidilir. */
+const Join = () => {
+  const { token } = useParams();
+  const navigate = useNavigate();
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let live = true;
+    authedFetch(`/api/invites/${encodeURIComponent(token ?? '')}/accept`, { method: 'POST' })
+      .then(async (res) => {
+        if (!live) return;
+        if (res.ok) {
+          const r = (await res.json()) as { projectId: string };
+          navigate(`/pano/${r.projectId}`, { replace: true });
+        } else if (res.status === 410) setError('Bu davet bağlantısının süresi dolmuş, iptal edilmiş ya da hakkı bitmiş.');
+        else if (res.status === 404) setError('Bu davet bağlantısı geçersiz.');
+        else if (res.status === 429) setError('Çok hızlı gidiyorsun. Birkaç saniye bekleyip tekrar dene.');
+        else setError('Davet kabul edilemedi.');
+      })
+      .catch(() => live && setError('Davet kabul edilemedi.'));
+    return () => {
+      live = false;
+    };
+  }, [token, navigate]);
+  return (
+    <main style={{ display: 'grid', placeItems: 'center', minHeight: '100vh', fontFamily: 'var(--font-body, system-ui)' }}>
+      {error ? (
+        <div role="alert">
+          <p>{error}</p>
+          <Link to="/pano">Panoma git</Link>
+        </div>
+      ) : (
+        <p>Davet kabul ediliyor...</p>
+      )}
+    </main>
+  );
+};
+
 const Board = () => {
   const { id } = useParams();
   const [query] = useSearchParams();
@@ -110,6 +147,7 @@ const Gate = () => {
   if (!user) return <Login />;
   return (
     <Routes>
+      <Route path="/join/:token" element={<Join />} />
       <Route path="/pano" element={<Board />} />
       <Route path="/pano/:id" element={<Board />} />
       <Route path="*" element={<Navigate to="/pano" replace />} />
