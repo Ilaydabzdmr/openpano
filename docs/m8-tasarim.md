@@ -125,6 +125,7 @@ Rate limit binding'leri (mevcut `RATE_*` deseni, `limits.ts` `LimitKind` genişl
 | `RATE_UPLOAD` (yeni) | 30 | dosya yükleme |
 | `RATE_REVIEW` (yeni) | 30 | yorum, review, öneri açma |
 | `RATE_EXPLORE` (yeni) | 60 | keşfet, girişsiz okuma |
+| `RATE_PREVIEW` (yeni) | 20 | bağlantı önizlemesi (`/api/preview`), kullanıcı başına; namespace 7111 |
 | `RATE_WRITE` (var) | 120 | diğer yazma uçları |
 
 ## 4. Fark motoru

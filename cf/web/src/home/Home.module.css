@@ -374,6 +374,19 @@
   .plusOnly {
     display: inline;
   }
+  /* Girişsiz başlık: iki düğme 360px'e sığsın (logo + Giriş yap + Kayıt ol). */
+  .topInner {
+    gap: var(--space-2);
+  }
+  .topActions {
+    gap: var(--space-2);
+  }
+  .signin,
+  .signup {
+    padding: 0 var(--space-3);
+    font-size: var(--text-caption);
+    white-space: nowrap;
+  }
   .topActions a[aria-label='Yeni proje'] {
     width: var(--tap-min);
     padding: 0;

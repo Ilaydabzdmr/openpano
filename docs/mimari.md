@@ -322,7 +322,7 @@ kabul edilmiş işlemler, durum. Reddedilen işlem türü de geride bırakmaz (a
 | `image` | `hash`, `title`, `alt`, `name` |
 | `audio`, `video`, `file` | `hash`, `title`, `name` |
 
-Sunucu `link` adresine hiç gitmez (önizleme, başlık çekme yok). Arayüz adresi yalnız http/https ise bağlantı olarak gösterir.
+Go sunucusu `link` adresine hiç gitmez (önizleme, başlık çekme yok). Cloudflare sürümünde (`cf/`) önizleme vardır: `GET /api/preview?url=` (`cf/worker/preview.ts`), aşağıdaki "Bağlantı önizlemesi (SSRF)" bölümü. Arayüz adresi yalnız http/https ise bağlantı olarak gösterir.
 
 **Dosyalar.** Baytlar kartta değil, panonun içerik adresli deposunda (`data/<pano>/objects`, M2 ile aynı depo, `PutBlob`)
 durur; kart yalnız SHA-256'sını (`hash`) taşır. Böylece WAL, snapshot, gRPC ve versiyonlama büyük bayt görmez.
@@ -380,7 +380,7 @@ farklı alan olduğundan eşzamanlı eklemeler birleşir. Silme `""` (tombstone)
 - `drawing` kartı "+ Draw" modunun çıktısıdır: çizgiler kartın sınır kutusuna göre normalize edilir.
 
 **Parça 1 görselleri.** `link` iki alan kazandı: `image` (kullanıcının yazdığı http/https adresi, en çok 2048 bayt) ve `site` (en çok
-120 bayt). Sunucu adrese gitmez, önizleme yalnız kullanıcı verdiyse çıkar. Renk, dosya, görsel ve yorum kartlarındaki değişiklikler
+120 bayt). Go sunucusu adrese gitmez, önizleme yalnız kullanıcı verdiyse çıkar (CF sürümünde sunucu önizlemeyi kendisi çeker, bkz. SSRF bölümü). Renk, dosya, görsel ve yorum kartlarındaki değişiklikler
 yalnız arayüzdedir.
 
 ## 14. Kimlik, kapı çalma ve hız sınırı (M6, parça 2)
@@ -449,3 +449,16 @@ Bu yüzden her tablo bir `br` sütunu taşır (`cards`, `edges`, `fields`, `comm
   istemci birlikte güncellenmeli. Tombstone GC ve delta saklama açık.
 - gRPC kapısında TLS yok (token düz metin gider); açık ağda bir TLS sonlandırıcının arkasına konmalı. Kopya failover yapmaz, yalnız ana dalı izler.
 - Zengin metin yalnız not ve belge kartında, düz metin olarak; sıkıştırma yok (bölüm 10). To-do ve başlık hâlâ LWW. Kalan kart türleri: [yol-haritasi.md](yol-haritasi.md).
+
+## Bağlantı önizlemesi (SSRF) — Cloudflare sürümü
+
+`GET /api/preview?url=...` (yalnız girişli kullanıcı). Worker adrese gider, başlık, site adı, açıklama ve og:image adresini çıkarır. Kod: `cf/worker/preview.ts`, testler: `cf/tests/preview.test.ts`.
+
+- Yalnız http/https ve 80/443 portu; adreste kullanıcı:parola yok.
+- Reddedilenler: localhost, `*.local`, `*.localhost`, `*.internal` ve benzeri iç ağ sonekleri, tek etiketli adlar, `metadata.google.internal`; IPv4 (10/8, 127/8, 169.254/16, 172.16/12, 192.168/16, 100.64/10, 0.0.0.0/8, multicast ve ayrılmış aralıklar) ve IPv6 (::, ::1, fc00::/7, fe80::/10, ff00::/8, ::ffff: eşlemesi, NAT64, 6to4 ve Teredo gömülü IPv4 denetimiyle). Ondalık (`2130706433`), onaltılık (`0x7f000001`), sekizlik (`0177.0.0.1`) ve kısa (`127.1`) yazımlar çözülüp aynı denetimden geçer.
+- Yönlendirme elle izlenir (`redirect: 'manual'`), en çok 3; her adımda adres baştan doğrulanır (özel IP'ye yönlendirme kesilir).
+- 5 sn zaman aşımı, gövdeden en çok 512 KB okunur, yalnız `text/html` ve `application/xhtml+xml` işlenir.
+- Çıktı etiketlerden arındırılır, denetim karakterleri atılır, uzunluk sınırlıdır (başlık 200, site 80, açıklama 300). Başlık/açıklama düz metindir; arayüz React ile metin olarak basar.
+- og:image sunucuda getirilmez. Yalnız `https` ise adres olarak döner; arayüz yine yalnız https'i `img src` yapar ve `referrerpolicy="no-referrer"` koyar.
+- Önbellek: Cache API (başarı 6 saat, başarısızlık 10 dk). Hız sınırı: `RATE_PREVIEW` (namespace 7111, kullanıcı başına dakikada 20); önbellek isabeti sınıra sayılmaz.
+- Bilinen sınır: Workers'ta DNS çözümlemesi yapılamaz; özel IP'ye çözülen herkese açık bir alan adı (DNS rebinding) burada görülmez. Cloudflare çıkışı iç ağlara ve loopback'e zaten erişemez; savunma yazım biçimlerini kapatır.

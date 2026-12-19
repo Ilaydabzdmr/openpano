@@ -112,7 +112,7 @@ Alan bazlı LWW, aynı metni iki kişi aynı anda yazınca birini kaybeder. Not 
 
 - Silinen çizgilerin tombstone'ları hiç temizlenmez; kart başına 2000 alan ve 4 MiB sınırına dolana dek yer tutar. Çöp toplama yok.
 - Sunucuda çizgi başına geri alma yok (revert/merge tüm kartın alanlarıyla çalışır).
-- Link önizleme görselini sunucu getirmez; yalnız kullanıcının yazdığı adres gösterilir.
+- Link önizleme görselini sunucu getirmez; yalnız kullanıcının yazdığı adres gösterilir. (CF sürümünde M8'de önizleme eklendi: sunucu sayfayı SSRF korumalı çeker, görseli yine getirmez; bkz. mimari.md.)
 - Çizgi kartlara bağlanmaz (uçlar serbest noktadır); `drawing` kartı yaratıldıktan sonra yalnız taşınır ve boyutlanır.
 - Çizim fırçaları basittir: tek kalem, sabit renk ve boyut listesi, silgi bir çizgiyi bütün siler.
 
@@ -146,12 +146,12 @@ Karar: sunucu Cloudflare'de olacak (Go sunucusu `server/` referans olarak duruyo
 
 - [x] **Parça 1: arayüz + DO motoru, yerel** (`cf/`). `cf/worker` (BoardDO, WebSocket hibernation, alan alan LWW + mezar taşı, `txn`/`commit`/`reject`), `cf/shared` (sunucu ve tarayıcının ortak kullandığı `doc`, `validate`, `specs`, `stamp`), `cf/web` (arayüz, `sync/client.ts` ile canlı eşitleme, bağlantı kopunca bekleyen yazıların yeniden gönderilmesi). Yerel giriş `DEV_AUTH=1` ile ad yazarak. Çalıştırma: `cd cf && npm install && npm run dev` (http://127.0.0.1:8787). Test: `npm test` (vitest), `PW_CHANNEL=chrome npm run e2e` (iki sekmeli Playwright, yerel wrangler dev).
 - [x] **Parça 2: sürümleme + Yjs.** Commit/dal/birleştirme DO üstünde, zengin metin için Yjs, geçmiş paneli. Ayrıntı: [mimari.md](mimari.md#15-cloudflare-sürümleme-dal-ve-yjs-m7-parça-2). Dallar ayrı DO değil, aynı DO'da ayrı canlı durum (gerekçe orada). Test: `npm test` (41), `PW_CHANNEL=chrome npm run e2e` (12).
-- [ ] **Parça 3: canlıya çıkış (kısmen).** Bitenler: Cloudflare'e deploy (`cf/`, `npm run deploy:r2siz`) ve giriş ekranının Supabase Auth'a bağlanması (e-posta + şifre, Google düğmesi). Sunucu Supabase jetonunu JWKS ile (ES256) doğrular; HS256 yolu yerel geliştirme için durur. Canlıda giriş → pano → kart → ikinci sekme akışı Playwright ile doğrulandı. Kalanlar: kapı çalma ve sahiplik, bağlantı önizlemesi (SSRF korumalı), hız sınırları, atama listesi için üyelik; R2 (dosya kartları) ve Google girişi hesap ayarı bekliyor.
+- [ ] **Parça 3: canlıya çıkış (kısmen).** Bitenler: Cloudflare'e deploy (`cf/`, `npm run deploy:r2siz`) ve giriş ekranının Supabase Auth'a bağlanması (e-posta + şifre, Google düğmesi). Sunucu Supabase jetonunu JWKS ile (ES256) doğrular; HS256 yolu yerel geliştirme için durur. Canlıda giriş → pano → kart → ikinci sekme akışı Playwright ile doğrulandı. Kalanlar: kapı çalma ve sahiplik, ~~bağlantı önizlemesi (SSRF korumalı)~~ (M8'de bitti), hız sınırları, atama listesi için üyelik; R2 (dosya kartları) ve Google girişi hesap ayarı bekliyor.
 
 **Açık kalanlar (M7 parça 1):**
 
 - Yetki: giriş yapmış herkes pano id'sini bilirse açabilir; kapı çalma ve sahiplik parça 3'te.
-- Bağlantı önizlemesi yok (kart çalışır, önizleme boş); Assign listesi yalnız kendini gösterir.
+- Bağlantı önizlemesi M8'de eklendi (`/api/preview`, SSRF korumalı; mimari.md). Assign listesi yalnız kendini gösterir.
 
 **Açık kalanlar (M7 parça 2):**
 

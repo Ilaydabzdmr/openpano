@@ -30,10 +30,10 @@ export const TopBar = () => {
             </>
           ) : (
             <>
-              <Link to={loginUrl(next)} className={styles.secondary}>
+              <Link to={loginUrl(next)} className={`${styles.secondary} ${styles.signin}`}>
                 Giriş yap
               </Link>
-              <Link to={loginUrl(next)} className={`${styles.primary} ${styles.wide}`}>
+              <Link to={loginUrl(next)} className={`${styles.primary} ${styles.signup}`}>
                 Kayıt ol
               </Link>
             </>
