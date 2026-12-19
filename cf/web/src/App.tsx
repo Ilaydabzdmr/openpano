@@ -1,8 +1,9 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useParams, useSearchParams } from 'react-router-dom';
+import { BrowserRouter, Link, Navigate, Route, Routes, useParams, useSearchParams } from 'react-router-dom';
 
 import { AuthProvider, devSignIn, initSupabase, useAuth } from './auth';
 import { BoardWorkspace } from './board/components/BoardWorkspace';
+import { Gizlilik } from './Gizlilik';
 
 type Config = { devAuth: boolean; supabaseUrl: string | null; supabaseKey: string | null };
 
@@ -81,6 +82,9 @@ const Login = () => {
         )}
         {info && <p role="status">{info}</p>}
         {error && <p role="alert">{error}</p>}
+        <Link to="/gizlilik" style={{ fontSize: 13, textAlign: 'center', color: 'var(--color-muted)' }}>
+          Gizlilik
+        </Link>
       </form>
     </main>
   );
@@ -108,8 +112,16 @@ const Gate = () => {
 
 export const App = () => (
   <BrowserRouter>
-    <AuthProvider>
-      <Gate />
-    </AuthProvider>
+    <Routes>
+      <Route path="/gizlilik" element={<Gizlilik />} />
+      <Route
+        path="*"
+        element={
+          <AuthProvider>
+            <Gate />
+          </AuthProvider>
+        }
+      />
+    </Routes>
   </BrowserRouter>
 );
