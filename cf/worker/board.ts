@@ -14,6 +14,7 @@ import { contentOf, emptyContent, diffContent, merge3, nextServerStamp, reconcil
 import { Doc, type Commit, type DocJSON, type Op, type Touch } from '../shared/doc';
 import { PROTOCOL_VERSION, type BoardMeta, type ClientMsg, type Peer, type ServerMsg, type VcEvent } from '../shared/protocol';
 import { LIMITS } from '../shared/specs';
+import { Bucket } from '../shared/bucket';
 import { NODE_ID, makeStamp } from '../shared/stamp';
 import { validateTxn } from '../shared/validate';
 import type { Env } from './index';
@@ -421,7 +422,16 @@ export class BoardDO extends DurableObject<Env> {
     return [...seen.values()];
   }
 
+  /** Bağlantı başına mesaj sınırı (bellekte): saniyede 150, ani 300. Aşan bağlantı kapatılır; istemci yeniden bağlanıp bekleyen op'ları yollar. */
+  private buckets = new WeakMap<WebSocket, Bucket>();
+
   async webSocketMessage(ws: WebSocket, raw: string | ArrayBuffer) {
+    let bucket = this.buckets.get(ws);
+    if (!bucket) this.buckets.set(ws, (bucket = new Bucket(300, 150)));
+    if (!bucket.take()) {
+      ws.close(1008, 'rate limited');
+      return;
+    }
     const session = ws.deserializeAttachment() as Session | null;
     if (!session || typeof raw !== 'string' || raw.length > LIMITS.frame) {
       ws.close(1009, 'bad frame');

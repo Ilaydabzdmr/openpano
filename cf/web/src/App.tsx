@@ -110,8 +110,36 @@ const Gate = () => {
   );
 };
 
+/** Sunucu 429 (istek sınırı) verince kısa süre görünen uyarı. */
+const LimitNotice = () => {
+  const [shown, setShown] = useState(false);
+  useEffect(() => {
+    let timer = 0;
+    const on = () => {
+      setShown(true);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => setShown(false), 6000);
+    };
+    window.addEventListener('pano-limit', on);
+    return () => {
+      window.removeEventListener('pano-limit', on);
+      window.clearTimeout(timer);
+    };
+  }, []);
+  if (!shown) return null;
+  return (
+    <div
+      role="status"
+      style={{ position: 'fixed', bottom: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 1000, padding: '10px 16px', borderRadius: 12, background: 'var(--color-ink)', color: 'var(--color-on-dark)', fontFamily: 'var(--font-sans)', fontSize: 14 }}
+    >
+      Çok hızlı gidiyorsun. Birkaç saniye bekleyip tekrar dene.
+    </div>
+  );
+};
+
 export const App = () => (
   <BrowserRouter>
+    <LimitNotice />
     <Routes>
       <Route path="/gizlilik" element={<Gizlilik />} />
       <Route

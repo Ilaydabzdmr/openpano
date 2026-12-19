@@ -21,6 +21,7 @@ export const authedFetch = async (input: string, init: RequestInit = {}): Promis
     localStorage.removeItem(KEY);
     window.dispatchEvent(new Event('pano-auth'));
   }
+  if (res.status === 429) window.dispatchEvent(new Event('pano-limit'));
   return res;
 };
 

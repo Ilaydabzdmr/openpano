@@ -15,6 +15,7 @@ const call = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   const res = await authedFetch(path, { ...init, headers });
+  if (res.status === 429) throw new Error('Çok hızlı gidiyorsun. Birkaç saniye bekleyip tekrar dene.');
   if (!res.ok) throw new Error(`${init.method ?? 'GET'} ${path}: ${res.status}`);
   return (await res.json()) as T;
 };

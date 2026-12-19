@@ -17,5 +17,12 @@
     "SUPABASE_URL": "https://zamovezytquhjsngimls.supabase.co",
     "SUPABASE_PUBLISHABLE_KEY": "sb_publishable_whWh_A3CN_SMBrSA54bSwg_HVdKUov0"
   },
+  // İstek sınırı (ücretsiz planda ek maliyet yok). namespace_id hesap içinde benzersiz olmalı; period 60 sn.
+  "ratelimits": [
+    { "name": "RATE_IP", "namespace_id": "7101", "simple": { "limit": 600, "period": 60 } },
+    { "name": "RATE_CREATE", "namespace_id": "7102", "simple": { "limit": 6, "period": 60 } },
+    { "name": "RATE_WRITE", "namespace_id": "7103", "simple": { "limit": 120, "period": 60 } },
+    { "name": "RATE_WS", "namespace_id": "7104", "simple": { "limit": 30, "period": 60 } }
+  ],
   "observability": { "enabled": true }
 }
