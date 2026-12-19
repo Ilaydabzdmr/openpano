@@ -11,11 +11,13 @@
   },
   "durable_objects": { "bindings": [{ "name": "BOARD", "class_name": "BoardDO" },
       { "name": "INBOX", "class_name": "InboxDO" },
-      { "name": "PROJECT", "class_name": "ProjectDO" }] },
+      { "name": "PROJECT", "class_name": "ProjectDO" },
+      { "name": "DIRECTORY", "class_name": "DirectoryDO" }] },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["BoardDO"] },
     { "tag": "v2", "new_sqlite_classes": ["InboxDO"] },
-    { "tag": "v3", "new_sqlite_classes": ["ProjectDO"] }
+    { "tag": "v3", "new_sqlite_classes": ["ProjectDO"] },
+    { "tag": "v4", "new_sqlite_classes": ["DirectoryDO"] }
   ],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "pano-files" }],
   // Açık değerler (sır değil): Supabase proje adresi ve publishable anahtar. JWT_SECRET `wrangler secret put` ile.

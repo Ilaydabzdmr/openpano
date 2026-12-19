@@ -11,22 +11,29 @@ import { sha256 } from '../shared/sha256';
 /** `SqlStorage` ile aynı biçimli en küçük arayüz. */
 export type Sql = { exec(query: string, ...bindings: any[]): { toArray(): any[]; one(): any } };
 
-export type Fail = { error: string; status: number };
+export type Fail = { error: string; status: number; code?: string };
 export type Res<T> = T | Fail;
 export const isFail = (r: unknown): r is Fail => typeof r === 'object' && r !== null && 'error' in r && 'status' in r;
-const fail = (error: string, status: number): Fail => ({ error, status });
+const fail = (error: string, status: number, code?: string): Fail => (code ? { error, status, code } : { error, status });
 
 export const DAY = 24 * 3600 * 1000;
 export const DEFAULT_INVITE_DAYS = 7;
 export const MAX_INVITE_DAYS = 30;
 export const MAX_INVITE_USES = 1000;
 const MAX_NAME = 200;
+/** Yeni projede ad ve açıklama sınırları (arayüzle aynı). */
+export const MAX_PROJECT_NAME = 60;
+export const MAX_DESCRIPTION = 280;
+export const MAX_NOTE = 200;
+/** Reddedilen kişi bu kadar reddedildikten sonra yeniden istek atamaz (tek tanım; sunucu kuralı). */
+export const MAX_JOIN_REJECTIONS = 3;
 
 export type ProjectInfo = {
   id: string;
   name: string;
   slug: string;
   visibility: 'private' | 'public';
+  description: string;
   defaultBranch: string;
   ownerId: string;
   /** Ana dal koruması: şimdilik yalnız alan; zorlama 8c'de. */
@@ -34,7 +41,15 @@ export type ProjectInfo = {
   /** Editor kendi önerisini birleştirebilir mi (8c'de kullanılır). */
   editorSelfMerge: boolean;
   createdAt: number;
+  updatedAt: number;
 };
+export type JoinStatus = 'none' | 'pending' | 'rejected' | 'blocked';
+/** Ana sayfa ve proje sayfasının kullandığı ortak biçim (docs/ana-sayfa-tasarim.md §8). */
+export type ProjectSummary = {
+  id: string; name: string; description: string; visibility: 'private' | 'public'; owner: { id: string; name: string };
+  boardCount: number; updatedAt: number; myRole: ProjectRole | null; joinStatus: JoinStatus | null;
+};
+export type JoinRequestInfo = { id: string; userId: string; name: string; note: string; createdAt: number };
 export type Member = { userId: string; name: string; role: ProjectRole; addedBy: string | null; createdAt: number };
 export type InviteState = 'active' | 'expired' | 'revoked' | 'used';
 export type InviteInfo = { id: string; role: InviteRole; createdBy: string; expiresAt: number; maxUses: number | null; uses: number; revokedAt: number | null; createdAt: number; state: InviteState };
@@ -76,6 +91,10 @@ export class ProjectStore {
         protect_main INTEGER NOT NULL DEFAULT 0, protect_main_manual INTEGER NOT NULL DEFAULT 0, editor_self_merge INTEGER NOT NULL DEFAULT 0,
         migrated_from TEXT, created_at INTEGER NOT NULL
       );
+      CREATE TABLE IF NOT EXISTS join_request (
+        user_id TEXT PRIMARY KEY, id TEXT NOT NULL UNIQUE, name TEXT NOT NULL, note TEXT NOT NULL DEFAULT '',
+        status TEXT NOT NULL, rejections INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL
+      ) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS membership (
         user_id TEXT PRIMARY KEY, name TEXT NOT NULL, role TEXT NOT NULL, added_by TEXT, created_at INTEGER NOT NULL
       ) WITHOUT ROWID;
@@ -87,6 +106,14 @@ export class ProjectStore {
       CREATE TABLE IF NOT EXISTS board (id TEXT PRIMARY KEY, parent_board_id TEXT, title TEXT NOT NULL, created_at INTEGER NOT NULL) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS audit (id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, actor TEXT NOT NULL, action TEXT NOT NULL, target TEXT, detail TEXT);
     `);
+    // 8a'dan kalan tablolara sütun ekle (varsa hata verir, yok sayılır).
+    for (const col of [`description TEXT NOT NULL DEFAULT ''`, `updated_at INTEGER NOT NULL DEFAULT 0`]) {
+      try {
+        this.sql.exec(`ALTER TABLE project ADD COLUMN ${col}`);
+      } catch {
+        /* sütun zaten var */
+      }
+    }
   }
 
   private rows<T>(q: string, ...b: unknown[]): T[] {
@@ -103,18 +130,21 @@ export class ProjectStore {
   }
 
   /** Projeyi kurar (idempotent: kuruluysa dokunmaz). `migratedFrom`: tembel taşımada kaynak pano kimliği. */
-  create(p: { id: string; name: string; ownerId: string; ownerName: string; migratedFrom?: string }): void {
+  create(p: { id: string; name: string; ownerId: string; ownerName: string; migratedFrom?: string; visibility?: 'private' | 'public'; description?: string }): void {
     if (this.ready()) return;
     const t = this.now();
     const name = p.name.trim().slice(0, MAX_NAME) || 'Adsız proje';
-    this.sql.exec(`INSERT INTO project (id, name, slug, owner_id, migrated_from, created_at) VALUES (?, ?, ?, ?, ?, ?)`, p.id, name, slugify(name), p.ownerId, p.migratedFrom ?? null, t);
+    this.sql.exec(
+      `INSERT INTO project (id, name, slug, visibility, description, owner_id, migrated_from, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
+      p.id, name, slugify(name), p.visibility === 'public' ? 'public' : 'private', (p.description ?? '').trim().slice(0, MAX_DESCRIPTION), p.ownerId, p.migratedFrom ?? null, t, t,
+    );
     this.sql.exec(`INSERT INTO membership (user_id, name, role, added_by, created_at) VALUES (?, ?, 'owner', NULL, ?)`, p.ownerId, p.ownerName.slice(0, 80), t);
     this.audit(p.ownerId, p.migratedFrom ? 'project.migrate' : 'project.create', p.id);
   }
 
   info(): ProjectInfo | null {
-    const r = this.rows<{ id: string; name: string; slug: string; visibility: 'private' | 'public'; default_branch: string; owner_id: string; protect_main: number; editor_self_merge: number; created_at: number }>(`SELECT * FROM project`)[0];
-    return r && { id: r.id, name: r.name, slug: r.slug, visibility: r.visibility, defaultBranch: r.default_branch, ownerId: r.owner_id, protectMain: !!r.protect_main, editorSelfMerge: !!r.editor_self_merge, createdAt: r.created_at };
+    const r = this.rows<{ id: string; name: string; slug: string; visibility: 'private' | 'public'; description: string; default_branch: string; owner_id: string; protect_main: number; editor_self_merge: number; created_at: number; updated_at: number }>(`SELECT * FROM project`)[0];
+    return r && { id: r.id, name: r.name, slug: r.slug, visibility: r.visibility, description: r.description, defaultBranch: r.default_branch, ownerId: r.owner_id, protectMain: !!r.protect_main, editorSelfMerge: !!r.editor_self_merge, createdAt: r.created_at, updatedAt: r.updated_at || r.created_at };
   }
 
   migratedFrom(): string | null {
@@ -126,10 +156,11 @@ export class ProjectStore {
     return isRole(r) ? r : null;
   }
 
-  /** Ayarlar (yalnız owner): ad, ana dal koruması, editor kendi önerisini birleştirir mi. Görünürlük 8d'ye kadar private. */
-  update(actor: string, patch: { name?: unknown; protectMain?: unknown; editorSelfMerge?: unknown; visibility?: unknown }): Res<ProjectInfo> {
+  /** Ayarlar (yalnız owner): ad, açıklama, ana dal koruması, editor kendi önerisini birleştirir mi. Görünürlük sonradan değişmez (ayrı iş). */
+  update(actor: string, patch: { name?: unknown; description?: unknown; protectMain?: unknown; editorSelfMerge?: unknown; visibility?: unknown }): Res<ProjectInfo> {
     if (this.role(actor) !== 'owner') return fail('only the owner can change settings', 403);
-    if (patch.visibility !== undefined && patch.visibility !== 'private') return fail('public projects are not available yet', 400);
+    if (patch.visibility !== undefined && patch.visibility !== this.info()?.visibility) return fail('visibility cannot be changed yet', 400);
+    if (typeof patch.description === 'string') this.sql.exec(`UPDATE project SET description = ?`, patch.description.trim().slice(0, MAX_DESCRIPTION));
     if (typeof patch.name === 'string') {
       const name = patch.name.trim().slice(0, MAX_NAME);
       if (!name) return fail('bad name', 400);
@@ -137,8 +168,19 @@ export class ProjectStore {
     }
     if (typeof patch.protectMain === 'boolean') this.sql.exec(`UPDATE project SET protect_main = ?, protect_main_manual = 1`, patch.protectMain ? 1 : 0);
     if (typeof patch.editorSelfMerge === 'boolean') this.sql.exec(`UPDATE project SET editor_self_merge = ?`, patch.editorSelfMerge ? 1 : 0);
+    this.touch();
     this.audit(actor, 'project.update', null, patch);
     return this.info()!;
+  }
+
+  private touch() {
+    this.sql.exec(`UPDATE project SET updated_at = ?`, this.now());
+  }
+
+  /** Worker için: proje var mı, görünürlüğü ne, bu kullanıcının rolü ne (girişsizde null). */
+  access(userId: string | null): { ready: boolean; role: ProjectRole | null; visibility: 'private' | 'public' | null } {
+    const info = this.info();
+    return { ready: !!info, role: userId ? this.role(userId) : null, visibility: info?.visibility ?? null };
   }
 
   // ---- üyeler ----
@@ -231,17 +273,125 @@ export class ProjectStore {
     this.sql.exec(`INSERT INTO membership (user_id, name, role, added_by, created_at) VALUES (?, ?, ?, ?, ?)`, user.id, user.name.slice(0, 80), l.role, l.created_by, t);
     // İlk üye girince ana dal korumalı olur (owner elle ayarlamadıysa); zorlama 8c'de.
     this.sql.exec(`UPDATE project SET protect_main = 1 WHERE protect_main_manual = 0`);
+    this.touch();
     this.audit(user.id, 'invite.accept', l.id, { role: l.role });
     return { projectId: info.id, role: l.role, already: false };
   }
 
   // ---- panolar ----
 
-  addBoard(id: string, parentId: string | null, title: string) {
+  /** Yeni pano eklendiyse true (her WebSocket bağlantısında çağrılır; yinelenen kayıt güncelleme sayılmaz). */
+  addBoard(id: string, parentId: string | null, title: string): boolean {
+    const before = this.rows<{ n: number }>(`SELECT COUNT(*) AS n FROM board`)[0].n;
     this.sql.exec(`INSERT OR IGNORE INTO board (id, parent_board_id, title, created_at) VALUES (?, ?, ?, ?)`, id, parentId, title.slice(0, MAX_NAME), this.now());
+    const added = this.rows<{ n: number }>(`SELECT COUNT(*) AS n FROM board`)[0].n > before;
+    if (added) this.touch();
+    return added;
   }
   boards(): BoardRow[] {
     return this.rows<{ id: string; parent_board_id: string | null; title: string }>(`SELECT id, parent_board_id, title FROM board`).map((b) => ({ id: b.id, parentId: b.parent_board_id, title: b.title }));
+  }
+  /** Proje sayfası için panolar (kök önce). */
+  boardList(): { id: string; parentId: string | null; title: string; updatedAt: number }[] {
+    return this.rows<{ id: string; parent_board_id: string | null; title: string; created_at: number }>(`SELECT * FROM board ORDER BY parent_board_id IS NOT NULL, created_at`).map((b) => ({ id: b.id, parentId: b.parent_board_id, title: b.title, updatedAt: b.created_at }));
+  }
+
+  // ---- özet ve katılma istekleri ----
+
+  joinStatus(userId: string): JoinStatus {
+    const r = this.rows<{ status: string; rejections: number }>(`SELECT status, rejections FROM join_request WHERE user_id = ?`, userId)[0];
+    if (!r) return 'none';
+    if (r.status === 'pending') return 'pending';
+    if (r.rejections >= MAX_JOIN_REJECTIONS) return 'blocked';
+    return r.status === 'rejected' ? 'rejected' : 'none';
+  }
+
+  /** Ortak proje nesnesi. `userId` null ise girişsiz. */
+  summary(userId: string | null): ProjectSummary | null {
+    const info = this.info();
+    if (!info) return null;
+    const owner = this.rows<{ name: string }>(`SELECT name FROM membership WHERE user_id = ?`, info.ownerId)[0]?.name ?? '';
+    const myRole = userId ? this.role(userId) : null;
+    return {
+      id: info.id, name: info.name, description: info.description, visibility: info.visibility, owner: { id: info.ownerId, name: owner },
+      boardCount: this.rows<{ n: number }>(`SELECT COUNT(*) AS n FROM board`)[0].n, updatedAt: info.updatedAt, myRole,
+      joinStatus: userId && !myRole ? this.joinStatus(userId) : null,
+    };
+  }
+
+  /** Bekleyen isteği olanların sayısı (yalnız yönetenlere gösterilir). */
+  pendingRequests(): number {
+    return this.rows<{ n: number }>(`SELECT COUNT(*) AS n FROM join_request WHERE status = 'pending'`)[0].n;
+  }
+
+  /** Açık projeye katılma isteği. Gizli projede ya da proje yoksa 404 (varlık sızdırılmaz). */
+  requestJoin(user: { id: string; name: string }, noteIn: unknown): Res<{ status: 'pending' }> {
+    if (this.info()?.visibility !== 'public') return fail('not found', 404);
+    if (this.role(user.id)) return fail('already a member', 409, 'member');
+    const note = typeof noteIn === 'string' ? noteIn.trim() : '';
+    if (note.length > MAX_NOTE) return fail(`note must be at most ${MAX_NOTE} characters`, 400);
+    const cur = this.rows<{ status: string; rejections: number }>(`SELECT status, rejections FROM join_request WHERE user_id = ?`, user.id)[0];
+    if (cur?.status === 'pending') return fail('request already pending', 409, 'pending');
+    if (cur && cur.rejections >= MAX_JOIN_REJECTIONS) return fail('no more requests allowed', 409, 'limit');
+    const id = b64u(crypto.getRandomValues(new Uint8Array(9)));
+    this.sql.exec(
+      `INSERT INTO join_request (user_id, id, name, note, status, rejections, created_at) VALUES (?, ?, ?, ?, 'pending', 0, ?)
+       ON CONFLICT(user_id) DO UPDATE SET id = excluded.id, name = excluded.name, note = excluded.note, status = 'pending', created_at = excluded.created_at`,
+      user.id, id, user.name.slice(0, 80), note, this.now(),
+    );
+    this.audit(user.id, 'join.request', id);
+    return { status: 'pending' };
+  }
+
+  /** Kişinin kendi bekleyen isteğini geri çekmesi. */
+  withdrawJoin(userId: string): Res<{ ok: true }> {
+    if (this.info()?.visibility !== 'public') return fail('not found', 404);
+    const cur = this.rows<{ status: string }>(`SELECT status FROM join_request WHERE user_id = ?`, userId)[0];
+    if (cur?.status !== 'pending') return fail('no pending request', 404);
+    this.sql.exec(`UPDATE join_request SET status = 'idle' WHERE user_id = ?`, userId);
+    this.audit(userId, 'join.withdraw');
+    return { ok: true };
+  }
+
+  joinRequests(actor: string): Res<JoinRequestInfo[]> {
+    if (this.info()?.visibility !== 'public') return fail('not found', 404);
+    if (!canManage(this.role(actor))) return fail('forbidden', 403);
+    return this.rows<{ id: string; user_id: string; name: string; note: string; created_at: number }>(`SELECT * FROM join_request WHERE status = 'pending' ORDER BY created_at`).map((r) => ({
+      id: r.id, userId: r.user_id, name: r.name, note: r.note, createdAt: r.created_at,
+    }));
+  }
+
+  approveJoin(actor: string, rid: string, role: unknown): Res<{ member: { userId: string; name: string; role: InviteRole } }> {
+    if (this.info()?.visibility !== 'public') return fail('not found', 404);
+    if (!canManage(this.role(actor))) return fail('forbidden', 403);
+    if (!isInviteRole(role)) return fail(`role must be one of ${INVITE_ROLES.join(', ')}`, 400);
+    const r = this.rows<{ user_id: string; name: string }>(`SELECT user_id, name FROM join_request WHERE id = ? AND status = 'pending'`, rid)[0];
+    if (!r) return fail('no such request', 404);
+    this.sql.exec(`DELETE FROM join_request WHERE user_id = ?`, r.user_id);
+    this.sql.exec(`INSERT OR IGNORE INTO membership (user_id, name, role, added_by, created_at) VALUES (?, ?, ?, ?, ?)`, r.user_id, r.name, role, actor, this.now());
+    this.sql.exec(`UPDATE project SET protect_main = 1 WHERE protect_main_manual = 0`);
+    this.touch();
+    this.audit(actor, 'join.approve', r.user_id, { role });
+    return { member: { userId: r.user_id, name: r.name, role } };
+  }
+
+  rejectJoin(actor: string, rid: string): Res<{ userId: string }> {
+    if (this.info()?.visibility !== 'public') return fail('not found', 404);
+    if (!canManage(this.role(actor))) return fail('forbidden', 403);
+    const r = this.rows<{ user_id: string }>(`SELECT user_id FROM join_request WHERE id = ? AND status = 'pending'`, rid)[0];
+    if (!r) return fail('no such request', 404);
+    this.sql.exec(`UPDATE join_request SET status = 'rejected', rejections = rejections + 1 WHERE user_id = ?`, r.user_id);
+    this.audit(actor, 'join.reject', r.user_id);
+    return { userId: r.user_id };
+  }
+
+  /** Dizin için özet satırı. */
+  entry() {
+    const s = this.summary(null);
+    return s && { id: s.id, name: s.name, description: s.description, visibility: s.visibility, ownerId: s.owner.id, ownerName: s.owner.name, boardCount: s.boardCount, updatedAt: s.updatedAt };
+  }
+  memberIds(): string[] {
+    return this.rows<{ user_id: string }>(`SELECT user_id FROM membership`).map((m) => m.user_id);
   }
 
   auditLog(limit = 100) {

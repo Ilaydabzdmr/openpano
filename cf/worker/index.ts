@@ -7,12 +7,14 @@ import { handleContact, isOwner, type Inbox } from './contact';
 import { InboxDO } from './inbox';
 import { BoardDO, MAIN, type VcErr } from './board';
 import { ProjectDO } from './project';
+import { DirectoryDO } from './directory';
+import { explore, projects } from './home';
 import { boardAccess, handleProjectRoute, project, projectAccess } from './projects';
 import { canEdit } from '../shared/roles';
 import { checkLimit, type LimitEnv } from './limits';
 import type { Pick, Strategy } from '../shared/content';
 
-export { BoardDO, InboxDO, ProjectDO };
+export { BoardDO, DirectoryDO, InboxDO, ProjectDO };
 
 export interface Env extends LimitEnv {
   BOARD: DurableObjectNamespace<BoardDO>;
@@ -20,6 +22,7 @@ export interface Env extends LimitEnv {
   FILES?: R2Bucket;
   INBOX: DurableObjectNamespace<InboxDO>;
   PROJECT: DurableObjectNamespace<ProjectDO>;
+  DIRECTORY: DurableObjectNamespace<DirectoryDO>;
   ASSETS: Fetcher;
   /** Gelen kutusunu açabilen tek e-posta (secret; tanımlı değilse gelen kutusu uçları kapalı). */
   OWNER_EMAIL?: string;
@@ -85,10 +88,17 @@ export default {
       const inbox = env.INBOX.get(env.INBOX.idFromName('inbox')) as unknown as Inbox;
       return handleContact(req, env, inbox, user && { id: user.id, email: user.email }, () => checkLimit(env, 'contact', ip));
     }
-    if (!user) return fail(401, 'sign in required');
+    // Girişsiz yalnız okur: keşfet, açık projenin sayfası ve panosu (salt okunur). Gerisi 401.
+    if (!user) {
+      const readable = req.method === 'GET' && (path === '/api/explore' || /^\/api\/p\/[A-Za-z0-9_-]{1,64}$/.test(path) || /^\/api\/boards\/[^/]+(\/(path|vc\/(log|branches|diff)))?$/.test(path));
+      const socket = req.method === 'GET' && /^\/api\/boards\/[^/]+\/ws$/.test(path);
+      if (!readable && !socket) return fail(401, 'sign in required');
+    }
+    if (path === '/api/explore' && req.method === 'GET') return explore(env, user, url, ip);
+    if (path === '/api/projects') return user ? projects(req, env, user) : fail(401, 'sign in required');
 
     // Yazan uçlar kullanıcı başına sayılır; GET (okuma) yalnız IP sınırına tabidir.
-    if (req.method !== 'GET' && !path.endsWith('/summary') && path !== '/api/me') {
+    if (user && req.method !== 'GET' && !path.endsWith('/summary') && path !== '/api/me' && path !== '/api/projects' && !path.includes('/join-requests')) {
       const over = await checkLimit(env, path === '/api/boards' ? 'create' : 'write', user.id);
       if (over) return over;
     }
@@ -100,11 +110,12 @@ export default {
       return fail(404, 'not found');
     }
 
-    if (path === '/api/me') return json({ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl, owner: isOwner(user.email, env.OWNER_EMAIL) });
-    if (path === '/api/home' && req.method === 'POST') return home(env, user);
-    if (path === '/api/files' && req.method === 'PUT') return uploadFile(req, env, user, url);
-    if (path === '/api/boards/summary' && req.method === 'POST') return summaries(req, env, user);
-    if (path === '/api/boards' && req.method === 'POST') return createBoard(req, env, user);
+    if (!user && !path.startsWith('/api/boards/')) return fail(401, 'sign in required');
+    if (user && path === '/api/me') return json({ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl, owner: isOwner(user.email, env.OWNER_EMAIL) });
+    if (user && path === '/api/home' && req.method === 'POST') return home(env, user);
+    if (user && path === '/api/files' && req.method === 'PUT') return uploadFile(req, env, user, url);
+    if (user && path === '/api/boards/summary' && req.method === 'POST') return summaries(req, env, user);
+    if (user && path === '/api/boards' && req.method === 'POST') return createBoard(req, env, user);
 
     const m = /^\/api\/boards\/([^/]+)(?:\/(path|ws|vc\/[a-z]+))?$/.exec(path);
     if (!m || !ID.test(m[1])) return fail(404, 'not found');
@@ -115,15 +126,18 @@ export default {
     if (acc instanceof Response) return acc;
     const { meta: boardMeta, role } = acc;
     const writing = req.method !== 'GET';
+    // Girişsiz yalnız açık projeyi okur (yukarıdaki süzgeç yazmayı zaten 401'ler); kimlik gerektiren yerlerde misafir.
+    const actor: User = user ?? { id: `anon-${crypto.randomUUID().slice(0, 8)}`, name: 'Misafir', email: null };
+    if (!user && writing) return fail(401, 'sign in required');
 
     if (sub === 'ws') {
       if (req.headers.get('Upgrade') !== 'websocket') return fail(426, 'expected websocket');
-      const over = await checkLimit(env, 'ws', user.id);
+      const over = await checkLimit(env, 'ws', user?.id ?? ip);
       if (over) return over;
       const headers = new Headers(req.headers);
-      headers.set('X-Pano-User', encodeURIComponent(user.id));
-      headers.set('X-Pano-Name', encodeURIComponent(user.name));
-      headers.set('X-Pano-Avatar', encodeURIComponent(user.avatarUrl ?? ''));
+      headers.set('X-Pano-User', encodeURIComponent(actor.id));
+      headers.set('X-Pano-Name', encodeURIComponent(actor.name));
+      headers.set('X-Pano-Avatar', encodeURIComponent(actor.avatarUrl ?? ''));
       headers.set('X-Pano-Branch', url.searchParams.get('branch') ?? MAIN);
       headers.set('X-Pano-Role', role); // istemcinin gönderdiği X-Pano-* başlıkları burada ezilir
       await project(env, boardMeta.rootId).addBoard(id, boardMeta.parentId, boardMeta.title); // açık WS'leri kapatabilmek için pano projeye kayıtlı olsun
@@ -141,7 +155,7 @@ export default {
     }
     if (sub?.startsWith('vc/')) {
       if (writing && !canEdit(role)) return fail(403, 'read only');
-      return vc(req, stub, sub.slice(3), user, url);
+      return vc(req, stub, sub.slice(3), actor, url);
     }
     if (req.method === 'GET') {
       const state = await stub.getState(url.searchParams.get('branch') ?? MAIN);
@@ -157,7 +171,7 @@ export default {
       // Kök panoyu silmek projeyi silmektir: yalnız owner.
       if (id === boardMeta.rootId ? role !== 'owner' : !canEdit(role)) return fail(403, 'forbidden');
       await stub.destroy();
-      if (id === boardMeta.rootId) await project(env, id).destroy(user.id);
+      if (id === boardMeta.rootId) await project(env, id).destroy(actor.id);
       return json({ ok: true });
     }
     return fail(405, 'method not allowed');
