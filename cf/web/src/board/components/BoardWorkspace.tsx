@@ -37,6 +37,8 @@ import {
   uploadBoardFile,
 } from '../api';
 import { BoardActionsContext, targetKey, type BoardActions, type Target } from '../context';
+import type { VcEvent } from '../../../../shared/protocol';
+import { HistoryPanel } from './HistoryPanel';
 import { useBoardSync, type SaveState } from '../hooks/useBoardSync';
 import { useHistory } from '../hooks/useHistory';
 import {
@@ -148,9 +150,9 @@ const kindForFile = (file: File): CardKind => {
   return 'file';
 };
 
-type CanvasProps = { content: BoardContent; initialPath: BoardMeta[]; me: BoardPeer };
+type CanvasProps = { content: BoardContent; initialPath: BoardMeta[]; me: BoardPeer; branch: string };
 
-const Canvas = ({ content, initialPath, me }: CanvasProps) => {
+const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
   const navigate = useNavigate();
   const { screenToFlowPosition, getIntersectingNodes, deleteElements, updateNodeData } = useReactFlow<BoardNode, BoardEdge>();
   const [nodes, setNodes, onNodesChange] = useNodesState<BoardNode>(content.nodes);
@@ -178,7 +180,11 @@ const Canvas = ({ content, initialPath, me }: CanvasProps) => {
   const boardId = content.meta.id;
 
   const history = useHistory(nodes, edges, setNodes, setEdges);
-  const { saveState, peers, connected, cursors, sendCursor } = useBoardSync({
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [vcEvent, setVcEvent] = useState<{ n: number; event: VcEvent } | null>(null);
+  const { saveState, peers, connected, cursors, sendCursor, getYDoc, canSeedY, yEpoch } = useBoardSync({
+    branch,
+    onVc: (event) => setVcEvent((cur) => ({ n: (cur?.n ?? 0) + 1, event })),
     initial: content,
     nodes,
     edges,
@@ -716,6 +722,9 @@ const Canvas = ({ content, initialPath, me }: CanvasProps) => {
 
   const actions = useMemo<BoardActions>(
     () => ({
+      getYDoc,
+      canSeedY,
+      yEpoch,
       me,
       members,
       dropTargetId,
@@ -745,7 +754,7 @@ const Canvas = ({ content, initialPath, me }: CanvasProps) => {
       openDocument: setDocTarget,
       openPanel: setMenu,
     }),
-    [activeEditor, boardCounts, boardLabels, boardOwners, cellFocus, childBoards, deleteElements, dropTargetId, editing, focusedItem, getData, me, members, navigate, patch, popOutOfColumn, todoFocus, uploadInto],
+    [getYDoc, canSeedY, yEpoch, activeEditor, boardCounts, boardLabels, boardOwners, cellFocus, childBoards, deleteElements, dropTargetId, editing, focusedItem, getData, me, members, navigate, patch, popOutOfColumn, todoFocus, uploadInto],
   );
 
   // Görünüm: katman sırası ve kilit karttaki veriden gelir.
@@ -800,6 +809,9 @@ const Canvas = ({ content, initialPath, me }: CanvasProps) => {
                 <AvatarStack people={others.map((p) => ({ name: p.name, src: p.avatarUrl }))} max={4} moreLabel={(n) => `+${n}`} />
               </div>
             ) : null}
+            <button type="button" className={styles.textButton} onClick={() => setHistoryOpen((o) => !o)} aria-pressed={historyOpen} title="Sürüm geçmişi, dallar">
+              Geçmiş{branch !== 'main' ? ` · ${branch}` : ''}
+            </button>
             <button type="button" className={styles.textButton} onClick={undo} disabled={!history.canUndo} title="Geri al (Ctrl+Z)">
               Geri al
             </button>
@@ -810,6 +822,16 @@ const Canvas = ({ content, initialPath, me }: CanvasProps) => {
         }
       />
 
+      {branch !== 'main' ? (
+        <div className={styles.branchBanner} role="status">
+          <span>
+            <strong>{branch}</strong> dalındasın. Buradaki değişiklikler ana panoyu etkilemez.
+          </span>
+          <button type="button" className={styles.textButton} onClick={() => navigate(`/pano/${boardId}`)}>
+            Ana panoya dön
+          </button>
+        </div>
+      ) : null}
       <div className={styles.body}>
         <Sidebar
           selection={selection}
@@ -940,6 +962,15 @@ const Canvas = ({ content, initialPath, me }: CanvasProps) => {
       {docTarget && docData?.kind === 'document' ? (
         <DocumentModal data={docData} onChange={(p) => patch(docTarget, p)} onClose={() => setDocTarget(null)} />
       ) : null}
+      {historyOpen ? (
+        <HistoryPanel
+          boardId={boardId}
+          branch={branch}
+          vcEvent={vcEvent}
+          onClose={() => setHistoryOpen(false)}
+          onSwitch={(name) => navigate(name === 'main' ? `/pano/${boardId}` : `/pano/${boardId}?dal=${encodeURIComponent(name)}`)}
+        />
+      ) : null}
     </BoardActionsContext.Provider>
   );
 };
@@ -958,10 +989,10 @@ const Message = ({ path = [], children }: { path?: BoardMeta[]; children: ReactN
 );
 
 /** Pano ekranı: oturum kontrolü ve pano yükleme, sonra tuval. */
-export const BoardWorkspace = ({ boardId }: { boardId?: string }) => {
+export const BoardWorkspace = ({ boardId, branch = 'main' }: { boardId?: string; branch?: string }) => {
   const { user, loading } = useAuth();
   const userId = user?.id;
-  const requestKey = `${userId ?? ''}:${boardId ?? ''}`;
+  const requestKey = `${userId ?? ''}:${boardId ?? ''}:${branch}`;
   const [loaded, setLoaded] = useState<{ key: string; state: LoadState }>({ key: '', state: { status: 'loading' } });
   // Yeni pano ya da kullanıcı: sonuç gelene kadar "yükleniyor".
   const state: LoadState = loaded.key === requestKey ? loaded.state : { status: 'loading' };
@@ -972,7 +1003,7 @@ export const BoardWorkspace = ({ boardId }: { boardId?: string }) => {
     (async () => {
       const id = boardId ?? (await loadRootBoard())?.id;
       if (!id) return { status: 'missing' } as const;
-      const [content, path] = await Promise.all([loadBoardContent(id), loadBoardPath(id)]);
+      const [content, path] = await Promise.all([loadBoardContent(id, branch), loadBoardPath(id)]);
       if (!content) return { status: 'missing' } as const;
       return { status: 'ready', content, path } as const;
     })()
@@ -984,7 +1015,7 @@ export const BoardWorkspace = ({ boardId }: { boardId?: string }) => {
     return () => {
       active = false;
     };
-  }, [boardId, userId, requestKey]);
+  }, [boardId, branch, userId, requestKey]);
 
   const title = state.status === 'ready' ? state.content.meta.title : 'Pano';
   useEffect(() => {
@@ -1009,7 +1040,7 @@ export const BoardWorkspace = ({ boardId }: { boardId?: string }) => {
   return (
     <div className={styles.shell}>
       <ReactFlowProvider key={state.content.meta.id}>
-        <Canvas content={state.content} initialPath={state.path} me={me} />
+        <Canvas content={state.content} initialPath={state.path} me={me} branch={branch} />
       </ReactFlowProvider>
     </div>
   );

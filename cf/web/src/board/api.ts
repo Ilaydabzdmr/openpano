@@ -1,3 +1,4 @@
+import type { Conflict, DiffEntry, Pick } from '../../../shared/content';
 import { Doc } from '../../../shared/doc';
 import { authedFetch, getToken } from '../auth';
 import { BoardClient } from '../sync/client';
@@ -23,8 +24,9 @@ const toMeta = (m: { id: string; title: string; parentId: string | null; ownerId
 /** Kullanıcının ana panosu (yoksa kurulur). */
 export const loadRootBoard = async (): Promise<BoardMeta | null> => toMeta(await call('/api/home', { method: 'POST' }));
 
-export const loadBoardContent = async (id: string): Promise<BoardContent> => {
-  const res = await call<{ board: BoardMeta; seq: number; state: Parameters<typeof Doc.fromJSON>[0] }>(`/api/boards/${encodeURIComponent(id)}`);
+export const loadBoardContent = async (id: string, branch = 'main'): Promise<BoardContent> => {
+  const q = branch === 'main' ? '' : `?branch=${encodeURIComponent(branch)}`;
+  const res = await call<{ board: BoardMeta; seq: number; state: Parameters<typeof Doc.fromJSON>[0] }>(`/api/boards/${encodeURIComponent(id)}${q}`);
   const doc = Doc.fromJSON(res.state);
   return { meta: toMeta(res.board), nodes: docNodes(doc), edges: docEdges(doc), doc, seq: res.seq };
 };
@@ -109,3 +111,23 @@ export const uploadFile = uploadBoardFile;
 
 export { defaultData, defaultSize } from './defaults';
 
+
+/* ---------- Sürüm geçmişi (cf/worker/index.ts: /vc/*) ---------- */
+
+export type VcLogEntry = { hash: string; parents: string[]; author: string; message: string; time: number };
+export type VcBranch = { name: string; head: string | null; author: string; created: number; base: string | null };
+export type VcDiff = { entries: DiffEntry[]; truncated: boolean };
+export type VcMerge = { applied: true; hash: string } | { applied: false; upToDate: true } | { applied: false; conflicts: Conflict[] };
+
+const vcPath = (id: string, op: string, query = '') => `/api/boards/${encodeURIComponent(id)}/vc/${op}${query}`;
+const post = (body: unknown): RequestInit => ({ method: 'POST', body: JSON.stringify(body) });
+
+export const vcLog = (id: string, branch: string) => call<VcLogEntry[]>(vcPath(id, 'log', `?branch=${encodeURIComponent(branch)}&limit=50`));
+export const vcBranches = (id: string) => call<VcBranch[]>(vcPath(id, 'branches'));
+export const vcDiff = (id: string, from: string, to: string) => call<VcDiff>(vcPath(id, 'diff', `?from=${encodeURIComponent(from)}&to=${encodeURIComponent(to)}`));
+export const vcCommit = (id: string, branch: string, message: string) => call<{ hash: string; unchanged: boolean }>(vcPath(id, 'commit'), post({ branch, message }));
+export const vcRevert = (id: string, branch: string, to: string) => call<{ hash: string }>(vcPath(id, 'revert'), post({ branch, to }));
+export const vcCreateBranch = (id: string, name: string, from: string) => call<unknown>(vcPath(id, 'branch'), post({ name, from }));
+export const vcDeleteBranch = (id: string, name: string) => call<unknown>(vcPath(id, 'branch', `?name=${encodeURIComponent(name)}`), { method: 'DELETE' });
+export const vcMerge = (id: string, into: string, from: string, strategy: 'ours' | 'theirs' | 'lww' | undefined, picks: Pick[]) =>
+  call<VcMerge>(vcPath(id, 'merge'), post({ into, from, strategy, picks }));

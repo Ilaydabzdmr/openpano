@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { BrowserRouter, Navigate, Route, Routes, useParams } from 'react-router-dom';
+import { BrowserRouter, Navigate, Route, Routes, useParams, useSearchParams } from 'react-router-dom';
 
 import { AuthProvider, devSignIn, useAuth } from './auth';
 import { BoardWorkspace } from './board/components/BoardWorkspace';
@@ -41,7 +41,9 @@ const Login = () => {
 
 const Board = () => {
   const { id } = useParams();
-  return <BoardWorkspace key={id ?? 'root'} boardId={id} />;
+  const [query] = useSearchParams();
+  const branch = query.get('dal') ?? 'main';
+  return <BoardWorkspace key={`${id ?? 'root'}:${branch}`} boardId={id} branch={branch} />;
 };
 
 const Gate = () => {
