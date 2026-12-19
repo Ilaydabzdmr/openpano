@@ -57,7 +57,8 @@ export const handleProjectRoute = async (req: Request, env: Env, user: User, url
   if (accept) {
     if (req.method !== 'POST') return fail(405, 'method not allowed');
     // Jeton tahminine karşı IP başına sayılır.
-    const over = await checkLimit(env, 'invite', ip);
+    // Yerel e2e (DEV_AUTH) aynı IP'den çok kişi sokar; orada sayılmaz.
+    const over = env.DEV_AUTH === '1' ? null : await checkLimit(env, 'invite', ip);
     if (over) return over;
     const token = decodeURIComponent(accept[1]);
     const pid = tokenProject(token);

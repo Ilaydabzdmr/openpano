@@ -87,3 +87,16 @@ export const rawSendTo = (page: Page, boardId: string, branch: string, ops: unkn
       }),
     { id: boardId, branch, ops, client },
   );
+
+/** Davet bağlantısı kurar; `/join/<token>` yolunu döner. */
+export const invitePath = async (owner: Page, boardId: string, role = 'editor', extra: Record<string, unknown> = {}) => {
+  const r = await api<{ url: string }>(owner, 'POST', `/api/p/${boardId}/invites`, { role, ...extra });
+  expect(r.status).toBe(200);
+  return new URL(r.body.url).pathname;
+};
+
+/** Sahibin panosuna davet bağlantısıyla giren ikinci kullanıcı (düzenleyen). */
+export const joinAs = async (browser: Browser, name: string, owner: Page, boardId: string, role = 'editor') => {
+  const path = await invitePath(owner, boardId, role);
+  return open(browser, name, path);
+};

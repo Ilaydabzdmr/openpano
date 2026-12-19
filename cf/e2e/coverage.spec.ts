@@ -1,13 +1,13 @@
 import { expect, test } from '@playwright/test';
 
-import { homeId, open, rawSend, serverCards, stamp } from './login';
+import { joinAs, homeId, open, rawSend, serverCards, stamp } from './login';
 
 const PNG = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64');
 
 test('silme ile duzenleme yarisinda kart geri gelmez (mezar tasi)', async ({ browser }) => {
   const a = await open(browser, 'Ela');
   const id = await homeId(a);
-  const b = await open(browser, 'Fatih', `/pano/${id}`);
+  const b = await joinAs(browser, 'Fatih', a, id);
   await expect(b.getByText('Kaydedildi')).toBeVisible();
 
   const t0 = stamp(-3000);
@@ -42,14 +42,14 @@ test('sayfa yenilenince durum kalir; uc kart turu ve metin', async ({ browser })
   await a.reload();
   await expect(a.getByText('kalici metin')).toBeVisible({ timeout: 10_000 });
   // Yeni bir bağlam (temiz tarayıcı) aynı durumu sunucudan alır.
-  const c = await open(browser, 'Hakan', `/pano/${id}`);
+  const c = await joinAs(browser, 'Hakan', a, id);
   await expect(c.getByText('kalici metin')).toBeVisible({ timeout: 10_000 });
 });
 
 test('gorsel ve dosya R2ye yuklenir, geri okunur, baska sekmede gorunur', async ({ browser }) => {
   const a = await open(browser, 'Ipek');
   const id = await homeId(a);
-  const b = await open(browser, 'Jale', `/pano/${id}`);
+  const b = await joinAs(browser, 'Jale', a, id);
   await expect(b.getByText('Kaydedildi')).toBeVisible();
 
   await a.locator('input[type=file][accept^="image"]').setInputFiles({ name: 'nokta.png', mimeType: 'image/png', buffer: PNG });

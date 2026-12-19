@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test';
 
-import { api, homeId, open, serverCards } from './login';
+import { joinAs, api, homeId, open, serverCards } from './login';
 
 const uid = () => Math.random().toString(36).slice(2, 7);
 const edit = async (page: Page, text: string) => {
@@ -18,7 +18,7 @@ const yLists = async (page: Page, id: string) => {
 test('iki sekme ayni notu ayni anda yazar (Yjs birlesir), yenileyince kalir', async ({ browser }) => {
   const a = await open(browser, `Ayse${uid()}`);
   const id = await homeId(a);
-  const b = await open(browser, `Burak${uid()}`, `/pano/${id}`);
+  const b = await joinAs(browser, `Burak${uid()}`, a, id);
   await expect(b.getByText('Kaydedildi')).toBeVisible();
 
   await a.getByRole('button', { name: 'Note' }).click();
@@ -43,7 +43,7 @@ test('iki sekme ayni notu ayni anda yazar (Yjs birlesir), yenileyince kalir', as
 test('geri donunce Yjs sifirlanir; acik sekmeler eski metni gorur ve yazmaya devam eder', async ({ browser }) => {
   const a = await open(browser, `Ayse${uid()}`);
   const id = await homeId(a);
-  const b = await open(browser, `Burak${uid()}`, `/pano/${id}`);
+  const b = await joinAs(browser, `Burak${uid()}`, a, id);
   await expect(b.getByText('Kaydedildi')).toBeVisible();
 
   await a.getByRole('button', { name: 'Note' }).click();
@@ -75,7 +75,7 @@ test('geri donunce Yjs sifirlanir; acik sekmeler eski metni gorur ve yazmaya dev
 test('Gecmis paneli: kaydet, yenileyince kalir, dal ac, geri don', async ({ browser }) => {
   const a = await open(browser, `Ayse${uid()}`);
   const id = await homeId(a);
-  const b = await open(browser, `Burak${uid()}`, `/pano/${id}`);
+  const b = await joinAs(browser, `Burak${uid()}`, a, id);
   await expect(b.getByText('Kaydedildi')).toBeVisible();
 
   await a.getByRole('button', { name: 'Note' }).click();

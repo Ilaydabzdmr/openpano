@@ -102,7 +102,9 @@ export class BoardClient {
     const url = `${scheme}://${location.host}/api/boards/${encodeURIComponent(this.opts.boardId)}/ws${this.opts.branch && this.opts.branch !== 'main' ? `?branch=${encodeURIComponent(this.opts.branch)}` : ''}`;
     const ws = (this.opts.socketFactory ?? ((u, p) => new WebSocket(u, p)))(url, [SUBPROTOCOL, `bearer.${token}`]);
     this.ws = ws;
+    let opened = false;
     ws.onopen = () => {
+      opened = true;
       this.retry = 0;
       this.raw({ t: 'hello', v: PROTOCOL_VERSION, client: this.id, since: this.resyncFull ? null : this.seq });
       this.resyncFull = false;
@@ -124,10 +126,27 @@ export class BoardClient {
         return;
       }
       if (this.closed) return;
+      // Bağlantı hiç açılamadıysa erişim kapanmış olabilir (el sıkışma 403): kısa bir yoklama ile ayırt et.
+      if (!opened) void this.probe();
       this.retry += 1;
       this.timer = window.setTimeout(() => this.connect(), Math.min(5000, 300 * 2 ** Math.min(this.retry, 5)));
     };
     ws.onerror = () => ws.close();
+  }
+
+  private async probe() {
+    const token = this.opts.token();
+    if (!token) return;
+    try {
+      const res = await fetch(`/api/boards/${encodeURIComponent(this.opts.boardId)}/path`, { headers: { Authorization: `Bearer ${token}` } });
+      if (res.status === 403 || res.status === 404) {
+        this.closed = true;
+        if (this.timer !== null) window.clearTimeout(this.timer);
+        this.ev.onRevoked?.();
+      }
+    } catch {
+      /* çevrimdışı: normal yeniden bağlanma sürer */
+    }
   }
 
   close() {

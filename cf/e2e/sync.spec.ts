@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
 
-import { homeId, open, serverCards } from './login';
+import { joinAs, homeId, open, serverCards } from './login';
 
 test('iki sekme: kart olustur, yaz, tasi, sil, imlec, kalicilik', async ({ browser }) => {
   const a = await open(browser, 'Ayse');
   const id = await homeId(a);
-  const b = await open(browser, 'Burak', `/pano/${id}`);
+  const b = await joinAs(browser, 'Burak', a, id);
   await expect(b.getByText('Kaydedildi')).toBeVisible();
 
   // Ayse not ekler ve yazar; Burak canlı görür.
@@ -50,7 +50,7 @@ test('iki sekme: kart olustur, yaz, tasi, sil, imlec, kalicilik', async ({ brows
 test('kopunca yazilan sonradan gider (cevrimdisi)', async ({ browser }) => {
   const a = await open(browser, 'Cem');
   const id = await homeId(a);
-  const b = await open(browser, 'Deniz', `/pano/${id}`);
+  const b = await joinAs(browser, 'Deniz', a, id);
   await a.context().setOffline(true);
   await a.getByRole('button', { name: 'Note' }).click();
   await a.locator('.tiptap, textarea').first().click();
