@@ -5,6 +5,9 @@ import { setText, setup } from './proposalsFixture';
 
 const SHOTS = process.env.SHOTS ?? '';
 
+// Çok oturum açıldığı için önceki spec'lerden kalan hız sınırı ilk açılışı vurabilir; bir yeniden deneme yeter.
+test.describe.configure({ retries: 1 });
+
 test('arayüz: liste, satıra yorum, onay, çakışma seçimi, birleştirme, tuval vurgusu', async ({ browser }) => {
   const t = await setup(browser, 'SahipUi');
   const { owner, editor, other, pid } = t;

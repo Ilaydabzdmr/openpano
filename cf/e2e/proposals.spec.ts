@@ -3,6 +3,9 @@ import { expect, test } from '@playwright/test';
 import { api, rawSendTo } from './login';
 import { putFile, setText, setup } from './proposalsFixture';
 
+// Çok oturum açıldığı için önceki spec'lerden kalan hız sınırı ilk açılışı vurabilir; bir yeniden deneme yeter.
+test.describe.configure({ retries: 1 });
+
 test('yetki kuralları: acma, yorum, review, self-merge, changes_requested, protectMain', async ({ browser }) => {
   const t = await setup(browser, 'Sahip1');
   const { owner, editor, other, commenter, viewer, base } = t;
