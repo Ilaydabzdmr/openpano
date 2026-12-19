@@ -201,3 +201,10 @@ Kabul ölçütleri:
 3. Bir editor kendi önerisini birleştirebilsin mi? Öneri: hayır, en az bir maintainer/owner onayı; tek üyeli projede owner kendi önerisini birleştirebilir.
 4. Fork nesneleri: kaynak silinirse ne olsun? Öneri: silmeden önce fork'lar hidrate edilir (içerik korunur), owner'a "N fork var" uyarısı gösterilir; alternatif "fork'lar boşalır" reddedildi.
 5. Pano kartı tuval farkı için yorum "eski" sayılınca ne olsun, ve proje URL biçimi? Öneri: yorumlar silinmez, "eski sürüme ait" etiketiyle kalır; URL `/p/<slug>` (slug sahip başına benzersiz, değişince eskisi yönlendirir). Kısa not: görünürlük "herkese açık" yapılınca lisans alanı (varsayılan boş, owner seçer) eklensin mi sorusu 8d'ye kalır.
+
+## Verilen kararlar (19 Aralık 2026)
+1. R2: 8a bitince açılır. O zamana kadar 8b yalnız metin/kod.
+2. Ana dal: ilk üye girince korumalı olur; owner kapatabilir.
+3. Editor kendi önerisini birleştirebilir mi: proje ayarı, owner seçer (izin ver / onay gerekir). Varsayılan: onay gerekir. Yetki matrisindeki "~" bu ayara bağlıdır.
+4. Kaynak proje silinirse fork'lar yaşar: silmeden önce içerik fork'lara kopyalanır, silen "N fork var" uyarısını görür.
+5. Eski çapalı yorumlar ve URL biçimi: öneriler aynen kabul (yorum silinmez, `/p/<slug>`, eski slug yönlendirir).
