@@ -1,0 +1,17 @@
+import { defineConfig } from '@playwright/test';
+
+// Yerel wrangler dev (DO + R2 miniflare) üzerinde iki sekmeli deneme. Her çalıştırmada temiz veri.
+export default defineConfig({
+  testDir: './e2e',
+  timeout: 60_000,
+  fullyParallel: false,
+  workers: 1,
+  reporter: [['list']],
+  use: { baseURL: 'http://127.0.0.1:8788', channel: process.env.PW_CHANNEL || undefined },
+  webServer: {
+    command: 'rm -rf .e2e-data && npm run build && wrangler dev --port 8788 --persist-to .e2e-data --var DEV_AUTH:1 --var JWT_SECRET:e2e-anahtari',
+    url: 'http://127.0.0.1:8788/api/healthz',
+    reuseExistingServer: false,
+    timeout: 120_000,
+  },
+});

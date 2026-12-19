@@ -139,3 +139,17 @@ Alan bazlı LWW, aynı metni iki kişi aynı anda yazınca birini kaybeder. Not 
 - Pano başına dosya yerine gömülü depo (SQLite/Pebble) gerekirse; WAL biçimi buna taşınabilir (`seq` + JSON kayıt).
 - Birden çok süreçte panoları dağıtmak (pano id'sine göre shard) ve "bu pano şu süreçte" yönlendirmesi.
 - Ön yüz: boyutlandırma, kenar uç noktaları, geri al/yinele (undo/redo, kendi işlemlerimizi tersleyen yeni işlemler).
+
+## M7 Cloudflare'e taşı (parça 1 bitti)
+
+Karar: sunucu Cloudflare'de olacak (Go sunucusu `server/` referans olarak duruyor). Eski arayüz (Milanote benzeri tuval, 17 kart türü) alınıp bu deponun git mantığı üstüne oturtulacak. Mimari: pano başına bir Durable Object (SQLite), dosyalar R2'de, kimlik Supabase Auth.
+
+- [x] **Parça 1: arayüz + DO motoru, yerel** (`cf/`). `cf/worker` (BoardDO, WebSocket hibernation, alan alan LWW + mezar taşı, `txn`/`commit`/`reject`), `cf/shared` (sunucu ve tarayıcının ortak kullandığı `doc`, `validate`, `specs`, `stamp`), `cf/web` (arayüz, `sync/client.ts` ile canlı eşitleme, bağlantı kopunca bekleyen yazıların yeniden gönderilmesi). Yerel giriş `DEV_AUTH=1` ile ad yazarak. Çalıştırma: `cd cf && npm install && npm run dev` (http://127.0.0.1:8787). Test: `npm test` (vitest), `PW_CHANNEL=chrome npm run e2e` (iki sekmeli Playwright, yerel wrangler dev).
+- [ ] **Parça 2: sürümleme + Yjs.** Commit/dal/birleştirme DO üstünde, zengin metin için Yjs, geçmiş paneli.
+- [ ] **Parça 3: canlıya çıkış.** Deploy, Supabase Auth (HS256 doğrulaması hazır, giriş ekranı bağlanacak), kapı çalma ve sahiplik, bağlantı önizlemesi (SSRF korumalı), hız sınırları, atama listesi için üyelik.
+
+**Açık kalanlar (M7 parça 1):**
+
+- Yetki: giriş yapmış herkes pano id'sini bilirse açabilir; kapı çalma ve sahiplik parça 3'te.
+- Bağlantı önizlemesi yok (kart çalışır, önizleme boş); Assign listesi yalnız kendini gösterir.
+- Sürümleme ve Yjs yok: metin alanları şimdilik alan düzeyinde son yazan kazanır.
