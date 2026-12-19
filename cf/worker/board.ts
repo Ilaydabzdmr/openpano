@@ -19,6 +19,7 @@ import { Bucket } from '../shared/bucket';
 import { NODE_ID, makeStamp } from '../shared/stamp';
 import { validateTxn } from '../shared/validate';
 import type { Env } from './index';
+import { changes, FileStore, mergeFiles, type Change, type FileErr, type Putted } from './files';
 import { Repo } from './repo';
 
 type Session = { client: string; user: string; name: string; avatar?: string; hello: boolean; br: string; role?: ProjectRole };
@@ -40,12 +41,14 @@ const ZERO_STAMP = makeStamp(0, 0, 'srv');
 const BIG_OPS = 1_500_000;
 
 export type LogEntry = { hash: string; parents: string[]; author: string; message: string; time: number; tree: string };
+export type FileEntry = { name: string; path: string; kind: 'blob' | 'tree'; hash?: string; size?: number; count?: number };
 export type BranchInfo = { name: string; head: string | null; author: string; created: number; base: string | null };
-export type MergeResult = { applied: true; hash: string } | { applied: false; upToDate: true } | { applied: false; conflicts: Conflict[] };
+export type MergeResult = { applied: true; hash: string; fileConflicts?: string[] } | { applied: false; upToDate: true } | { applied: false; conflicts: Conflict[] };
 
 export class BoardDO extends DurableObject<Env> {
   private sql: SqlStorage;
   private repo: Repo;
+  private files: FileStore;
   private branches = new Map<string, Entry>();
   private meta: StoredMeta | null = null;
   private id = '';
@@ -54,6 +57,7 @@ export class BoardDO extends DurableObject<Env> {
     super(ctx, env);
     this.sql = ctx.storage.sql;
     this.repo = new Repo(this.sql);
+    this.files = new FileStore(this.sql, this.repo);
     ctx.blockConcurrencyWhile(async () => {
       this.migrate();
       this.loadMeta();
@@ -75,6 +79,7 @@ export class BoardDO extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS clients (client TEXT PRIMARY KEY, cs INTEGER NOT NULL, at INTEGER NOT NULL);
     `);
     this.repo.init();
+    this.files.init();
     if (legacy) {
       this.sql.exec(`INSERT INTO cards SELECT 'main', id, kind, created, deleted FROM cards_v1`);
       this.sql.exec(`INSERT INTO edges SELECT 'main', id, src, dst, created, deleted FROM edges_v1`);
@@ -246,7 +251,7 @@ export class BoardDO extends DurableObject<Env> {
   private snapshot(br: string, e: Entry, message: string, author: string, now: number, extraParents: string[] = [], force = false): { hash: string; unchanged: boolean } {
     const head = this.headOf(br);
     const headC = head ? this.repo.commit(head) : null;
-    const tree = this.repo.putContent(contentOf(e.doc), headC ? this.repo.tree(headC.tree) : null);
+    const tree = this.repo.putContent(contentOf(e.doc), headC ? this.repo.tree(headC.tree) : null, this.files.list(br));
     if (headC && headC.tree === tree && !force) return { hash: head!, unchanged: true };
     const hash = this.repo.putCommit({ tree, parents: [...(head ? [head] : []), ...extraParents], author, message: message.slice(0, 500), time: now, branch: br });
     if (!this.repo.cas(`heads/${br}`, head, hash)) throw new Error('ref_moved');
@@ -281,6 +286,7 @@ export class BoardDO extends DurableObject<Env> {
       this.snapshot(br, e, 'Geri dönmeden önce otomatik kayıt', author, now);
       const ops = reconcile(e.doc, this.repo.content(target.tree), nextServerStamp(e.doc, now));
       const commit = this.writeServerOps(br, e, ops, author, now);
+      this.files.replace(br, this.repo.treeFiles(target.tree)); // dosyalar da aynı transaction'da geri döner
       const { hash } = this.snapshot(br, e, `Geri dön: ${target.message}`, author, now + 1, [], true);
       return { hash, ops: ops.length, commit };
     });
@@ -297,22 +303,26 @@ export class BoardDO extends DurableObject<Env> {
     if ((this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM branches`).one().n ?? 0) >= MAX_BRANCHES) return err(`at most ${MAX_BRANCHES} branches`, 409);
     let content: Content;
     let parent: string | null;
+    let files: Record<string, string>;
     if (HASH.test(from)) {
       const c = this.repo.commit(from);
       if (!c) return err('no such commit', 404);
       content = this.repo.content(c.tree);
+      files = this.repo.treeFiles(c.tree);
       parent = from;
     } else {
       const src = this.entry(from);
       if (!src) return err('no such branch', 404);
       content = contentOf(src.doc);
+      files = this.files.list(from);
       parent = this.headOf(from);
     }
     const now = Date.now();
     const hash = this.ctx.storage.transactionSync(() => {
       this.sql.exec(`INSERT INTO branches (name, base, created, author) VALUES (?, ?, ?, ?)`, name, parent, now, author);
       this.seed(name, content);
-      const tree = this.repo.putContent(content, parent ? this.repo.tree(this.repo.commit(parent)!.tree) : null);
+      this.files.replace(name, files);
+      const tree = this.repo.putContent(content, parent ? this.repo.tree(this.repo.commit(parent)!.tree) : null, files);
       const h = this.repo.putCommit({ tree, parents: parent ? [parent] : [], author, message: `Dal: ${name}`, time: now, branch: name });
       this.repo.cas(`heads/${name}`, null, h);
       return h;
@@ -345,6 +355,7 @@ export class BoardDO extends DurableObject<Env> {
     }
     this.ctx.storage.transactionSync(() => {
       for (const t of ['cards', 'edges', 'fields', 'yupd', 'commits']) this.sql.exec(`DELETE FROM ${t} WHERE br = ?`, name);
+      this.files.dropBranch(name);
       this.sql.exec(`DELETE FROM branches WHERE name = ?`, name);
       this.repo.dropRef(`heads/${name}`);
     });
@@ -364,26 +375,94 @@ export class BoardDO extends DurableObject<Env> {
     if (!headO || !headT) return err('both branches need a commit', 409);
     const baseHash = this.repo.mergeBase(headO, headT);
     if (baseHash === headT) return { applied: false, upToDate: true };
-    const base = baseHash ? this.repo.content(this.repo.commit(baseHash)!.tree) : { cards: {}, edges: {}, dead: { cards: {}, edges: {} } };
-    const theirs = this.repo.content(this.repo.commit(headT)!.tree);
+    const baseTree = baseHash ? this.repo.commit(baseHash)!.tree : null;
+    const base = baseTree ? this.repo.content(baseTree) : { cards: {}, edges: {}, dead: { cards: {}, edges: {} } };
+    const theirsTree = this.repo.commit(headT)!.tree;
+    const theirs = this.repo.content(theirsTree);
     const { content, conflicts } = merge3(base, contentOf(e.doc), theirs, strategy, Array.isArray(picks) ? picks : []);
     if (conflicts.length) return { applied: false, conflicts };
     const now = Date.now();
     const msg = (message || `Birleştir: ${from} → ${into}`).slice(0, 500);
+    // Dosyalar yola göre üç yönlü birleşir; iki tarafın da değiştirdiği dosyada `theirs` stratejisi değilse bizimki kalır.
+    const mergedFiles = mergeFiles(baseTree ? this.repo.treeFiles(baseTree) : {}, this.files.list(into), this.repo.treeFiles(theirsTree), strategy === 'theirs');
     const out = this.ctx.storage.transactionSync(() => {
       const ops = reconcile(e.doc, content, nextServerStamp(e.doc, now));
       const commit = this.writeServerOps(into, e, ops, author, now);
+      this.files.replace(into, mergedFiles.files);
       const { hash } = this.snapshot(into, e, msg, author, now, [headT], true);
       return { hash, commit };
     });
     this.ship(into, out.commit);
     this.announce('merge', into, out.hash, author, msg);
     this.dropIdle();
-    return { applied: true, hash: out.hash };
+    return { applied: true, hash: out.hash, ...(mergedFiles.conflicts.length ? { fileConflicts: mergedFiles.conflicts } : {}) };
   }
 
   private announce(kind: VcEvent['kind'], branch: string, head: string | null, author: string, message: string) {
     this.broadcast({ t: 'vc', event: { kind, branch, head, author, message, time: Date.now() } });
+  }
+
+  // ---- proje dosyaları (yalnız kök pano; docs/dosyalar.md) ----
+
+  private isRoot() {
+    return !!this.meta && this.meta.rootId === this.id;
+  }
+
+  /**
+   * Bir dizinin içeriği. `ref`: dal adı (çalışma ağacı, kaydedilmemiş hâl) ya da commit hash'i.
+   * `changes`: dal ucuna göre kaydedilmemiş dosya değişiklikleri (yalnız dal için).
+   */
+  async fileTree(ref: string, dir: string): Promise<{ ref: string; head: string | null; entries: FileEntry[]; changes: Change[]; count: number; usage: number } | VcErr> {
+    if (!this.isRoot()) return err('files live on the project root board', 404);
+    let map: Record<string, string>;
+    let head: string | null;
+    let diff: Change[] = [];
+    if (HASH.test(ref)) {
+      const c = this.repo.commit(ref);
+      if (!c) return err('no such commit', 404);
+      map = this.repo.treeFiles(c.tree);
+      head = ref;
+    } else {
+      if (!this.branchExists(ref)) return err('no such branch', 404);
+      map = this.files.list(ref);
+      head = this.headOf(ref);
+      const headC = head ? this.repo.commit(head) : null;
+      diff = changes(headC ? this.repo.treeFiles(headC.tree) : {}, map);
+    }
+    const prefix = dir ? `${dir}/` : '';
+    if (dir && !Object.keys(map).some((p) => p.startsWith(prefix))) return err('no such directory', 404);
+    const dirs = new Map<string, number>();
+    const entries: FileEntry[] = [];
+    for (const [p, h] of Object.entries(map)) {
+      if (!p.startsWith(prefix)) continue;
+      const rest = p.slice(prefix.length);
+      const slash = rest.indexOf('/');
+      if (slash === -1) entries.push({ name: rest, path: p, kind: 'blob', hash: h, size: this.files.size(h) });
+      else dirs.set(rest.slice(0, slash), (dirs.get(rest.slice(0, slash)) ?? 0) + 1);
+    }
+    for (const [name, n] of dirs) entries.push({ name, path: prefix + name, kind: 'tree', count: n });
+    entries.sort((a, b) => (a.kind === b.kind ? (a.name < b.name ? -1 : 1) : a.kind === 'tree' ? -1 : 1));
+    return { ref, head, entries, changes: diff, count: Object.keys(map).length, usage: this.files.usage() };
+  }
+
+  /** Dosyayı dalın çalışma ağacına yazar (kaydedilmemiş; commit pano ile birlikte alır). */
+  async filePut(br: string, path: string, bytes: Uint8Array): Promise<Putted | FileErr | VcErr> {
+    if (!this.isRoot()) return err('files live on the project root board', 404);
+    if (!this.branchExists(br)) return err('no such branch', 404);
+    return this.ctx.storage.transactionSync(() => this.files.put(br, path, bytes));
+  }
+
+  async fileDelete(br: string, path: string): Promise<{ ok: true } | VcErr> {
+    if (!this.isRoot()) return err('files live on the project root board', 404);
+    if (!this.branchExists(br)) return err('no such branch', 404);
+    return this.files.remove(br, path) ? { ok: true } : err('no such file', 404);
+  }
+
+  /** Ham gövde (raw ucu için): yalnız bu projenin depoladığı metin nesneleri. */
+  async fileBody(hash: string): Promise<{ text: string; size: number } | VcErr> {
+    if (!this.isRoot() || !HASH.test(hash)) return err('not found', 404);
+    const text = this.files.body(hash);
+    return text === null ? err('not found', 404) : { text, size: this.files.size(hash) };
   }
 
   // ---- WebSocket ----

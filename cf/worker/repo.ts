@@ -10,7 +10,9 @@ import { hashObject } from '../shared/sha256';
 
 const CHUNK = 500_000;
 
-export type Tree = { cards: Record<string, string>; edges: Record<string, string>; dead: Content['dead'] };
+// `files` (proje dosyaları: yol -> fblob hash'i) yalnız kök panoda ve boş değilse yazılır; böylece dosyasız eski
+// commit'lerin tree hash'i değişmez.
+export type Tree = { cards: Record<string, string>; edges: Record<string, string>; dead: Content['dead']; files?: Record<string, string> };
 export type CommitObj = { tree: string; parents: string[]; author: string; message: string; time: number; branch: string };
 
 export class Repo {
@@ -72,8 +74,9 @@ export class Repo {
   }
 
   /** İçeriği ağaç olarak yazar; önceki ağaçla aynı kalan blob'lara hiç dokunmaz (satır yazımı bütçesi). */
-  putContent(c: Content, prev: Tree | null): string {
+  putContent(c: Content, prev: Tree | null, files: Record<string, string> = {}): string {
     const tree: Tree = { cards: {}, edges: {}, dead: c.dead };
+    if (Object.keys(files).length) tree.files = files;
     const blob = (id: string, v: CardC | EdgeC, old: Record<string, string> | undefined, into: Record<string, string>) => {
       const data = canon(v);
       const hash = hashObject('blob', data);
@@ -83,6 +86,11 @@ export class Repo {
     for (const [id, v] of Object.entries(c.cards)) blob(id, v, prev?.cards, tree.cards);
     for (const [id, v] of Object.entries(c.edges)) blob(id, v, prev?.edges, tree.edges);
     return this.put('tree', canon(tree));
+  }
+
+  /** Commit ağacının dosya haritası (yol -> hash); yoksa boş. */
+  treeFiles(treeHash: string): Record<string, string> {
+    return this.tree(treeHash)?.files ?? {};
   }
 
   content(treeHash: string): Content {

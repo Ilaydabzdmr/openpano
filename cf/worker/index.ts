@@ -91,7 +91,7 @@ export default {
     }
     // Girişsiz yalnız okur: keşfet, açık projenin sayfası ve panosu (salt okunur). Gerisi 401.
     if (!user) {
-      const readable = req.method === 'GET' && (path === '/api/explore' || /^\/api\/p\/[A-Za-z0-9_-]{1,64}$/.test(path) || /^\/api\/boards\/[^/]+(\/(path|vc\/(log|branches|diff)))?$/.test(path));
+      const readable = req.method === 'GET' && (path === '/api/explore' || /^\/api\/p\/[A-Za-z0-9_-]{1,64}(\/(tree|raw\/[0-9a-f]{64}))?$/.test(path) || /^\/api\/boards\/[^/]+(\/(path|vc\/(log|branches|diff)))?$/.test(path));
       const socket = req.method === 'GET' && /^\/api\/boards\/[^/]+\/ws$/.test(path);
       if (!readable && !socket) return fail(401, 'sign in required');
     }

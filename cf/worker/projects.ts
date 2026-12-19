@@ -2,12 +2,15 @@
 // istemcinin söylediği rol/kimliğe güvenilmez. Proje yoksa (M8 öncesi pano) ilk erişimde tembel kurulur:
 // proje kimliği = kök panonun kimliği, sahip = kök panonun sahibi. Eski BoardDO verisine dokunulmaz.
 
-import { canManage, type ProjectRole } from '../shared/roles';
+import { canEdit, canManage, type ProjectRole } from '../shared/roles';
 import type { BoardMeta } from '../shared/protocol';
 import { checkLimit } from './limits';
 import type { Env } from './index';
 import type { User } from './auth';
 import { isFail, tokenProject, type Fail } from './projectStore';
+import { MAX_INLINE, kindByPath, pathError } from '../shared/filetypes';
+import { MAIN } from './board';
+import { serveRaw } from './rawFile';
 
 const json = (data: unknown, status = 200) => new Response(JSON.stringify(data), { status, headers: { 'Content-Type': 'application/json' } });
 const fail = (status: number, reason: string) => json({ error: reason }, status);
@@ -75,7 +78,7 @@ export const handleProjectRoute = async (req: Request, env: Env, user: User | nu
     return json(r);
   }
 
-  const m = /^\/api\/p\/([A-Za-z0-9_-]{1,64})(?:\/(members|invites|invite-emails|join-requests)(?:\/([A-Za-z0-9_-]{1,64}))?(?:\/(approve|reject))?)?$/.exec(path);
+  const m = /^\/api\/p\/([A-Za-z0-9_-]{1,64})(?:\/(members|invites|invite-emails|join-requests|tree|files|raw)(?:\/([A-Za-z0-9_-]{1,64}))?(?:\/(approve|reject))?)?$/.exec(path);
   if (!m) return null;
   const [, pid, sub, arg, action] = m;
   const acc = await projectAccess(env, pid, user);
@@ -131,8 +134,51 @@ export const handleProjectRoute = async (req: Request, env: Env, user: User | nu
     return fail(405, 'method not allowed');
   }
 
+  // Dosya ağacı ve ham gövde: açık projede üye olmayan ve girişsiz de okur (private projede projectAccess 404 verdi).
+  if (sub === 'tree' || sub === 'raw') {
+    if (method !== 'GET') return fail(405, 'method not allowed');
+    const over = await checkLimit(env, 'explore', user?.id ?? ip);
+    if (over) return over;
+    const root = boardStub(env, pid);
+    if (sub === 'tree') {
+      const ref = url.searchParams.get('ref') || MAIN;
+      const dir = url.searchParams.get('path') ?? '';
+      if (dir && pathError(dir)) return fail(400, 'bad path');
+      const r = await root.fileTree(ref, dir);
+      return 'error' in r ? fail(r.status, r.error) : json(r);
+    }
+    return serveRaw(await root.fileBody(arg ?? ''), arg ?? '', url.searchParams.get('name'));
+  }
+
   // Geri kalanı yalnız üyeler içindir.
   if (!user || !acc.member) return fail(403, 'forbidden');
+
+  if (sub === 'files') {
+    if (arg || (method !== 'PUT' && method !== 'DELETE')) return fail(405, 'method not allowed');
+    if (!canEdit(acc.role)) return fail(403, 'read only');
+    const over = await checkLimit(env, 'upload', user.id);
+    if (over) return over;
+    const path = url.searchParams.get('path') ?? '';
+    const br = url.searchParams.get('branch') || MAIN;
+    const pe = pathError(path);
+    if (pe) return json({ error: pe, code: 'bad_path' }, 400);
+    const root = boardStub(env, pid);
+    if (method === 'DELETE') {
+      const r = await root.fileDelete(br, path);
+      return 'error' in r ? fail(r.status, r.error) : json(r);
+    }
+    // İkili (görsel/PDF) dosya R2 ister; 8b yalnız metin/kod. Gövdeyi okumadan reddedilir.
+    if (kindByPath(path) === 'binary') {
+      return json({ error: env.FILES ? 'İkili dosya (görsel/PDF) yükleme sonraki sürümde açılacak.' : 'İkili dosya (görsel/PDF) yükleme bu kurulumda kapalı (R2 etkin değil).', code: 'binary_disabled' }, 503);
+    }
+    const len = Number(req.headers.get('Content-Length'));
+    if (!Number.isFinite(len) || req.headers.get('Content-Length') === null) return json({ error: 'content-length required', code: 'length_required' }, 411);
+    if (len > MAX_INLINE) return json({ error: `metin/kod dosyası en çok ${MAX_INLINE / 1024 / 1024} MB olabilir`, code: 'too_large' }, 413);
+    const bytes = new Uint8Array(await req.arrayBuffer());
+    if (bytes.length > MAX_INLINE) return json({ error: `metin/kod dosyası en çok ${MAX_INLINE / 1024 / 1024} MB olabilir`, code: 'too_large' }, 413);
+    const r = await root.filePut(br, path, bytes);
+    return 'error' in r ? json({ error: r.error, ...('code' in r ? { code: r.code } : {}) }, r.status) : json(r);
+  }
 
   if (sub === 'members') {
     if (!arg) return method === 'GET' ? json({ me: user.id, role: acc.role, members: await p.members(), ...(canManage(acc.role) ? { pendingRequests: await p.pendingRequests() } : {}) }) : fail(405, 'method not allowed');
