@@ -1,12 +1,14 @@
 // WebSocket çerçeveleri (JSON metin). Ayrıntı: protocol/PROTOCOL-CF.md
 
 import type { Commit, DocJSON, Op } from './doc';
+import type { ProjectRole } from './roles';
 
 export const PROTOCOL_VERSION = 1;
 /** Alt protokol adı; jeton `bearer.<jwt>` alt protokolüyle gider (URL'ye ve günlüklere sızmasın diye). */
 export const SUBPROTOCOL = 'pano.v1';
 
-export type Role = 'owner' | 'member' | 'guest';
+/** Bağlantının proje rolü (sunucu el sıkışmada okur; istemcinin söylediğine güvenilmez). */
+export type Role = ProjectRole;
 
 export type BoardMeta = { id: string; title: string; parentId: string | null; rootId: string; ownerId: string | null; ownerName: string | null };
 export type Peer = { key: string; name: string; avatarUrl?: string };

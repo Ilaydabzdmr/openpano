@@ -6,16 +6,20 @@ import { signJwt, userFromRequest, type User } from './auth';
 import { handleContact, isOwner, type Inbox } from './contact';
 import { InboxDO } from './inbox';
 import { BoardDO, MAIN, type VcErr } from './board';
+import { ProjectDO } from './project';
+import { boardAccess, handleProjectRoute, project, projectAccess } from './projects';
+import { canEdit } from '../shared/roles';
 import { checkLimit, type LimitEnv } from './limits';
 import type { Pick, Strategy } from '../shared/content';
 
-export { BoardDO, InboxDO };
+export { BoardDO, InboxDO, ProjectDO };
 
 export interface Env extends LimitEnv {
   BOARD: DurableObjectNamespace<BoardDO>;
   /** R2 etkin değilse (ücretsiz hesapta kart gerektirir) bağlanmaz; dosya uçları 503 verir. */
   FILES?: R2Bucket;
   INBOX: DurableObjectNamespace<InboxDO>;
+  PROJECT: DurableObjectNamespace<ProjectDO>;
   ASSETS: Fetcher;
   /** Gelen kutusunu açabilen tek e-posta (secret; tanımlı değilse gelen kutusu uçları kapalı). */
   OWNER_EMAIL?: string;
@@ -89,16 +93,28 @@ export default {
       if (over) return over;
     }
 
+    // Davet kabulü ve proje uçları (üyelik, davet linkleri).
+    if (path.startsWith('/api/p/') || path.startsWith('/api/invites/')) {
+      const res = await handleProjectRoute(req, env, user, url, ip);
+      if (res) return res;
+      return fail(404, 'not found');
+    }
+
     if (path === '/api/me') return json({ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl, owner: isOwner(user.email, env.OWNER_EMAIL) });
     if (path === '/api/home' && req.method === 'POST') return home(env, user);
     if (path === '/api/files' && req.method === 'PUT') return uploadFile(req, env, user, url);
-    if (path === '/api/boards/summary' && req.method === 'POST') return summaries(req, env);
+    if (path === '/api/boards/summary' && req.method === 'POST') return summaries(req, env, user);
     if (path === '/api/boards' && req.method === 'POST') return createBoard(req, env, user);
 
     const m = /^\/api\/boards\/([^/]+)(?:\/(path|ws|vc\/[a-z]+))?$/.exec(path);
     if (!m || !ID.test(m[1])) return fail(404, 'not found');
     const [, id, sub] = m;
     const stub = board(env, id);
+    // Yetki: panonun projesindeki rol ProjectDO'dan okunur (eski panolar için proje tembel kurulur).
+    const acc = await boardAccess(env, id, user);
+    if (acc instanceof Response) return acc;
+    const { meta: boardMeta, role } = acc;
+    const writing = req.method !== 'GET';
 
     if (sub === 'ws') {
       if (req.headers.get('Upgrade') !== 'websocket') return fail(426, 'expected websocket');
@@ -109,6 +125,8 @@ export default {
       headers.set('X-Pano-Name', encodeURIComponent(user.name));
       headers.set('X-Pano-Avatar', encodeURIComponent(user.avatarUrl ?? ''));
       headers.set('X-Pano-Branch', url.searchParams.get('branch') ?? MAIN);
+      headers.set('X-Pano-Role', role); // istemcinin gönderdiği X-Pano-* başlıkları burada ezilir
+      await project(env, boardMeta.rootId).addBoard(id, boardMeta.parentId, boardMeta.title); // açık WS'leri kapatabilmek için pano projeye kayıtlı olsun
       return stub.fetch(new Request(req, { headers }));
     }
     if (sub === 'path') {
@@ -121,18 +139,25 @@ export default {
       }
       return chain.length ? json(chain) : fail(404, 'no such board');
     }
-    if (sub?.startsWith('vc/')) return vc(req, stub, sub.slice(3), user, url);
+    if (sub?.startsWith('vc/')) {
+      if (writing && !canEdit(role)) return fail(403, 'read only');
+      return vc(req, stub, sub.slice(3), user, url);
+    }
     if (req.method === 'GET') {
       const state = await stub.getState(url.searchParams.get('branch') ?? MAIN);
       return state ? json(state) : fail(404, 'no such board');
     }
     if (req.method === 'PATCH') {
+      if (!canEdit(role)) return fail(403, 'read only');
       const body = await readJson(req);
       const meta = await stub.rename(title(body?.title, 'Adsız pano'));
       return meta ? json(meta) : fail(404, 'no such board');
     }
     if (req.method === 'DELETE') {
+      // Kök panoyu silmek projeyi silmektir: yalnız owner.
+      if (id === boardMeta.rootId ? role !== 'owner' : !canEdit(role)) return fail(403, 'forbidden');
       await stub.destroy();
+      if (id === boardMeta.rootId) await project(env, id).destroy(user.id);
       return json({ ok: true });
     }
     return fail(405, 'method not allowed');
@@ -143,7 +168,8 @@ export default {
 const home = async (env: Env, user: User) => {
   const id = `h-${user.id}`.slice(0, 64);
   const meta = await board(env, id).init(id, { title: 'Panom', parentId: null, rootId: id, ownerId: user.id, ownerName: user.name });
-  return json(meta);
+  const acc = await projectAccess(env, id, user, meta); // kullanıcının ilk projesi
+  return acc instanceof Response ? acc : json(meta);
 };
 
 const createBoard = async (req: Request, env: Env, user: User) => {
@@ -151,18 +177,26 @@ const createBoard = async (req: Request, env: Env, user: User) => {
   const id = typeof body?.id === 'string' ? body.id : '';
   const parentId = typeof body?.parentId === 'string' ? body.parentId : '';
   if (!ID.test(id) || !ID.test(parentId)) return fail(400, 'bad id');
-  const parent = await board(env, parentId).getMeta();
-  if (!parent) return fail(404, 'no such parent');
+  const access = await boardAccess(env, parentId, user);
+  if (access instanceof Response) return access.status === 404 ? fail(404, 'no such parent') : access;
+  if (!canEdit(access.role)) return fail(403, 'read only');
+  const parent = access.meta;
   const meta = await board(env, id).init(id, { title: title(body?.title, 'Yeni pano'), parentId, rootId: parent.rootId, ownerId: user.id, ownerName: user.name });
+  // Var olan başka bir projenin panosunun kimliği verildiyse onun bilgisini sızdırma.
+  if (meta.rootId !== parent.rootId) return fail(409, 'board id taken');
+  await project(env, parent.rootId).addBoard(id, parentId, meta.title);
   return json(meta);
 };
 
-const summaries = async (req: Request, env: Env) => {
+const summaries = async (req: Request, env: Env, user: User) => {
   const body = await readJson(req);
   const ids = Array.isArray(body?.ids) ? body.ids.filter((v): v is string => typeof v === 'string' && ID.test(v)).slice(0, 50) : [];
   const out: Record<string, { count: number; ownerId: string | null }> = {};
   await Promise.all(
     ids.map(async (id) => {
+      // Yalnız erişebildiği projelerin panoları.
+      const acc = await boardAccess(env, id, user);
+      if (acc instanceof Response) return;
       const s = await board(env, id).summary();
       if (s) out[id] = s;
     }),

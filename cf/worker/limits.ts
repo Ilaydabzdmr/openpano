@@ -7,7 +7,7 @@ export interface Limiter {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
-export type LimitKind = 'ip' | 'create' | 'write' | 'ws' | 'contact';
+export type LimitKind = 'ip' | 'create' | 'write' | 'ws' | 'contact' | 'project' | 'invite' | 'upload' | 'review' | 'explore';
 
 export interface LimitEnv {
   RATE_IP?: Limiter;
@@ -15,9 +15,15 @@ export interface LimitEnv {
   RATE_WRITE?: Limiter;
   RATE_WS?: Limiter;
   RATE_CONTACT?: Limiter;
+  /** M8: proje oluştur / fork, davet oluştur / kabul, dosya yükle, yorum-review, keşfet. */
+  RATE_PROJECT?: Limiter;
+  RATE_INVITE?: Limiter;
+  RATE_UPLOAD?: Limiter;
+  RATE_REVIEW?: Limiter;
+  RATE_EXPLORE?: Limiter;
 }
 
-const BINDING = { ip: 'RATE_IP', create: 'RATE_CREATE', write: 'RATE_WRITE', ws: 'RATE_WS', contact: 'RATE_CONTACT' } as const;
+const BINDING = { ip: 'RATE_IP', create: 'RATE_CREATE', write: 'RATE_WRITE', ws: 'RATE_WS', contact: 'RATE_CONTACT', project: 'RATE_PROJECT', invite: 'RATE_INVITE', upload: 'RATE_UPLOAD', review: 'RATE_REVIEW', explore: 'RATE_EXPLORE' } as const;
 
 /** wrangler'daki `period` ile aynı olmalı (Retry-After için). */
 export const PERIOD_SEC = 60;

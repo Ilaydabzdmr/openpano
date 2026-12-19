@@ -13,6 +13,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { contentOf, emptyContent, diffContent, merge3, nextServerStamp, reconcile, type Conflict, type Content, type DiffEntry, type Pick, type Strategy } from '../shared/content';
 import { Doc, type Commit, type DocJSON, type Op, type Touch } from '../shared/doc';
 import { PROTOCOL_VERSION, type BoardMeta, type ClientMsg, type Peer, type ServerMsg, type VcEvent } from '../shared/protocol';
+import { canEdit, isRole, type ProjectRole } from '../shared/roles';
 import { LIMITS } from '../shared/specs';
 import { Bucket } from '../shared/bucket';
 import { NODE_ID, makeStamp } from '../shared/stamp';
@@ -20,7 +21,7 @@ import { validateTxn } from '../shared/validate';
 import type { Env } from './index';
 import { Repo } from './repo';
 
-type Session = { client: string; user: string; name: string; avatar?: string; hello: boolean; br: string };
+type Session = { client: string; user: string; name: string; avatar?: string; hello: boolean; br: string; role?: ProjectRole };
 type StoredMeta = { title: string; parentId: string | null; rootId: string; ownerId: string | null; ownerName: string | null };
 type Entry = { doc: Doc; seq: number };
 export type VcErr = { error: string; status: number };
@@ -168,6 +169,22 @@ export class BoardDO extends DurableObject<Env> {
     this.meta = null;
     this.branches.clear();
     this.migrate();
+  }
+
+  /** Kullanıcının bu panodaki açık bağlantılarını kapatır (rol değişti ya da üyelikten çıkarıldı). */
+  async kick(userId: string, code: number, reason: string): Promise<number> {
+    let n = 0;
+    for (const ws of this.ctx.getWebSockets()) {
+      const s = ws.deserializeAttachment() as Session | null;
+      if (s?.user !== userId) continue;
+      n++;
+      try {
+        ws.close(code, reason);
+      } catch {
+        /* zaten kapalı */
+      }
+    }
+    return n;
   }
 
   private boardMeta(): BoardMeta {
@@ -377,7 +394,9 @@ export class BoardDO extends DurableObject<Env> {
     const br = req.headers.get('X-Pano-Branch') || MAIN;
     if (!this.entry(br)) return new Response('no such branch', { status: 404 });
     const dec = (h: string) => decodeURIComponent(req.headers.get(h) ?? '');
-    const session: Session = { client: '', user: dec('X-Pano-User'), name: dec('X-Pano-Name'), avatar: dec('X-Pano-Avatar') || undefined, hello: false, br };
+    const role = dec('X-Pano-Role');
+    if (!isRole(role)) return new Response('forbidden', { status: 403 }); // Worker rolü ProjectDO'dan okuyup ekler; yoksa bağlantı kurulmaz
+    const session: Session = { client: '', user: dec('X-Pano-User'), name: dec('X-Pano-Name'), avatar: dec('X-Pano-Avatar') || undefined, hello: false, br, role };
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
     pair[1].serializeAttachment(session);
@@ -451,13 +470,18 @@ export class BoardDO extends DurableObject<Env> {
     }
     switch (msg.t) {
       case 'txn':
+        // Rol yalnız sunucuda (el sıkışmada ProjectDO'dan) belirlenir; salt okunur bağlantının op'u reddedilir.
+        if (!canEdit(session.role)) {
+          this.send(ws, { t: 'reject', cs: typeof msg.cs === 'number' ? msg.cs : 0, reason: 'read only' });
+          return;
+        }
         return this.onTxn(ws, session, msg.cs, msg.ops);
       case 'cursor':
         if (msg.x === null || msg.y === null || (Number.isFinite(msg.x) && Number.isFinite(msg.y)))
           this.broadcast({ t: 'cursor', key: session.user, name: session.name, x: msg.x, y: msg.y }, ws, session.br);
         return;
       case 'rename':
-        if (typeof msg.title === 'string') await this.rename(msg.title);
+        if (typeof msg.title === 'string' && canEdit(session.role)) await this.rename(msg.title);
         return;
       default:
         return; // knock/admit/... M7 parça 3'te (kapı)
@@ -490,7 +514,7 @@ export class BoardDO extends DurableObject<Env> {
     session.hello = true;
     ws.serializeAttachment(session);
     const since = typeof msg.since === 'number' ? msg.since : null;
-    const base = { v: PROTOCOL_VERSION, seq: e.seq, you: session.user, role: 'member' as const, board: this.boardMeta() };
+    const base = { v: PROTOCOL_VERSION, seq: e.seq, you: session.user, role: session.role ?? 'viewer', board: this.boardMeta() };
     let delta: Commit[] | null = null;
     if (since !== null && since <= e.seq && e.seq - since <= MAX_DELTA) {
       const rows = this.sql.exec<{ seq: number; client: string; user: string; cs: number; at: number; ops: string; big: number }>(`SELECT * FROM commits WHERE br = ? AND seq > ? ORDER BY seq`, session.br, since).toArray();

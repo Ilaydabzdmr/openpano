@@ -10,10 +10,12 @@
     "run_worker_first": ["/api/*"]
   },
   "durable_objects": { "bindings": [{ "name": "BOARD", "class_name": "BoardDO" },
-      { "name": "INBOX", "class_name": "InboxDO" }] },
+      { "name": "INBOX", "class_name": "InboxDO" },
+      { "name": "PROJECT", "class_name": "ProjectDO" }] },
   "migrations": [
     { "tag": "v1", "new_sqlite_classes": ["BoardDO"] },
-    { "tag": "v2", "new_sqlite_classes": ["InboxDO"] }
+    { "tag": "v2", "new_sqlite_classes": ["InboxDO"] },
+    { "tag": "v3", "new_sqlite_classes": ["ProjectDO"] }
   ],
   "r2_buckets": [{ "binding": "FILES", "bucket_name": "pano-files" }],
   // Açık değerler (sır değil): Supabase proje adresi ve publishable anahtar. JWT_SECRET `wrangler secret put` ile.
@@ -27,7 +29,13 @@
     { "name": "RATE_CREATE", "namespace_id": "7102", "simple": { "limit": 6, "period": 60 } },
     { "name": "RATE_WRITE", "namespace_id": "7103", "simple": { "limit": 120, "period": 60 } },
     { "name": "RATE_WS", "namespace_id": "7104", "simple": { "limit": 30, "period": 60 } },
-    { "name": "RATE_CONTACT", "namespace_id": "7105", "simple": { "limit": 3, "period": 60 } }
+    { "name": "RATE_CONTACT", "namespace_id": "7105", "simple": { "limit": 3, "period": 60 } },
+    // M8: proje / davet / yükleme / review / keşfet (docs/m8-tasarim.md §3)
+    { "name": "RATE_PROJECT", "namespace_id": "7106", "simple": { "limit": 6, "period": 60 } },
+    { "name": "RATE_INVITE", "namespace_id": "7107", "simple": { "limit": 10, "period": 60 } },
+    { "name": "RATE_UPLOAD", "namespace_id": "7108", "simple": { "limit": 30, "period": 60 } },
+    { "name": "RATE_REVIEW", "namespace_id": "7109", "simple": { "limit": 30, "period": 60 } },
+    { "name": "RATE_EXPLORE", "namespace_id": "7110", "simple": { "limit": 60, "period": 60 } }
   ],
   "observability": { "enabled": true }
 }
