@@ -16,3 +16,6 @@ cf/.e2e-data/
 cf/test-results/
 cf/.wrangler/
 cf/web/dist/
+
+# supabase cli yerel durumu
+supabase/.temp/
