@@ -5,6 +5,7 @@ import { useAuth } from '../auth';
 import { ago, ApiError, projectDetail, type JoinStatus, type ProjectDetail } from './api';
 import { VisibilityBadge } from './Bits';
 import homeStyles from './Home.module.css';
+import { FileExplorer } from './FileExplorer';
 import { JoinAction } from './JoinAction';
 import styles from './Project.module.css';
 import { Skeletons } from './Bits';
@@ -101,6 +102,7 @@ export const ProjectPage = () => {
                 </div>
               )}
             </section>
+            <FileExplorer projectId={data.id} canWrite={data.myRole === 'owner' || data.myRole === 'maintainer' || data.myRole === 'editor'} />
           </>
         )}
       </main>

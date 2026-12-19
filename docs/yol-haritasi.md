@@ -148,6 +148,8 @@ Karar: sunucu Cloudflare'de olacak (Go sunucusu `server/` referans olarak duruyo
 - [x] **Parça 2: sürümleme + Yjs.** Commit/dal/birleştirme DO üstünde, zengin metin için Yjs, geçmiş paneli. Ayrıntı: [mimari.md](mimari.md#15-cloudflare-sürümleme-dal-ve-yjs-m7-parça-2). Dallar ayrı DO değil, aynı DO'da ayrı canlı durum (gerekçe orada). Test: `npm test` (41), `PW_CHANNEL=chrome npm run e2e` (12).
 - [ ] **Parça 3: canlıya çıkış (kısmen).** Bitenler: Cloudflare'e deploy (`cf/`, `npm run deploy:r2siz`) ve giriş ekranının Supabase Auth'a bağlanması (e-posta + şifre, Google düğmesi). Sunucu Supabase jetonunu JWKS ile (ES256) doğrular; HS256 yolu yerel geliştirme için durur. Canlıda giriş → pano → kart → ikinci sekme akışı Playwright ile doğrulandı. Kalanlar: kapı çalma ve sahiplik, ~~bağlantı önizlemesi (SSRF korumalı)~~ (M8'de bitti), hız sınırları, atama listesi için üyelik; R2 (dosya kartları) ve Google girişi hesap ayarı bekliyor.
 
+- [x] **M8 8b: proje dosyaları, yalnız metin/kod.** Biten: dosya ağacı, satır içi (en çok 1 MB) metin/kod yükleme, ham uç, pano+dosya tek commit/revert, dosya gezgini ve Markdown önizleme. Kalan (8c): R2 ile görsel/PDF, dosya diff görüntüleyici, dal seçici. Ayrıntı: [dosyalar.md](dosyalar.md).
+
 **Açık kalanlar (M7 parça 1):**
 
 - Yetki: giriş yapmış herkes pano id'sini bilirse açabilir; kapı çalma ve sahiplik parça 3'te.

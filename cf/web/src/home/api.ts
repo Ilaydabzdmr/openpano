@@ -68,3 +68,23 @@ export const ago = (t: number) => {
 export const safeNext = (v: string | null) => (v && v.startsWith('/') && !v.startsWith('//') ? v : '/');
 export const loginUrl = (next: string) => `/giris?sonra=${encodeURIComponent(next)}`;
 export const ROLE_LABEL: Record<string, string> = { owner: 'Sahip', maintainer: 'Yönetici', editor: 'Düzenleyen', commenter: 'Yorumcu', viewer: 'İzleyen' };
+
+// ---- Proje dosyaları (yalnız metin/kod) ----
+export type FileEntry = { name: string; path: string; kind: 'blob' | 'tree'; hash?: string; size?: number; count?: number };
+export type FileChange = { path: string; status: 'new' | 'modified' | 'deleted' };
+export type FileTree = { ref: string; head: string | null; entries: FileEntry[]; changes: FileChange[]; count: number; usage: number };
+
+const pid = (id: string) => `/api/p/${encodeURIComponent(id)}`;
+export const fileTree = (id: string, dir: string) => json<FileTree>(`${pid(id)}/tree?path=${encodeURIComponent(dir)}`);
+export const fileText = async (id: string, hash: string) => (await send(`${pid(id)}/raw/${hash}`)).text();
+export const rawUrl = (id: string, hash: string, name: string) => `${pid(id)}/raw/${hash}?name=${encodeURIComponent(name)}`;
+export const fileUpload = async (id: string, path: string, body: Blob | string) => {
+  const res = await authedFetch(`${pid(id)}/files?path=${encodeURIComponent(path)}`, { method: 'PUT', body });
+  if (!res.ok) {
+    const b = (await res.json().catch(() => null)) as { code?: string; error?: string } | null;
+    throw Object.assign(new ApiError(res.status, b?.code), { detail: b?.error });
+  }
+  return (await res.json()) as { path: string; hash: string; size: number; deduped: boolean };
+};
+export const fileRemove = (id: string, path: string) => send(`${pid(id)}/files?path=${encodeURIComponent(path)}`, { method: 'DELETE' });
+export const saveFiles = (id: string, message: string) => send(`/api/boards/${encodeURIComponent(id)}/vc/commit`, { method: 'POST', body: JSON.stringify({ message }) });
