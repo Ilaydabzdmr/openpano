@@ -166,7 +166,7 @@ Karar: sunucu Cloudflare'de olacak (Go sunucusu `server/` referans olarak duruyo
 
 **Deploy notları (M7 parça 3, ilk bölüm):**
 
-- Canlı adres: https://pano-playground.ceng418.workers.dev (kişisel Cloudflare hesabı, ücretsiz plan). `wrangler.jsonc` açık değerleri taşır (`SUPABASE_URL`, publishable anahtar); `JWT_SECRET` yalnız `wrangler secret put`/`secret bulk` ile girilir, repoda yok. Yerel `dev` ve e2e komutları Supabase değişkenlerini boşaltır, giriş ekranı dev moduna düşer.
+- Canlı adres: https://app.openpano.workers.dev (openpano Cloudflare hesabı, worker adı "app", ücretsiz plan). `wrangler.jsonc` açık değerleri taşır (`SUPABASE_URL`, publishable anahtar); `JWT_SECRET` yalnız `wrangler secret put`/`secret bulk` ile girilir, repoda yok. Yerel `dev` ve e2e komutları Supabase değişkenlerini boşaltır, giriş ekranı dev moduna düşer.
 - R2 bu hesapta etkin değil (etkinleştirmek kart ister), bu yüzden `wrangler.r2siz.jsonc` ile R2 bağlamasız deploy edildi: dosya yükleme 503 verir (Türkçe uyarı), dosya kartları ve görsel yükleme çalışmaz. R2 açılınca `npm run build && wrangler deploy` (R2'li `wrangler.jsonc`) yeterli.
 - Supabase e-posta onayı açık (`mailer_autoconfirm: false`) ve Google sağlayıcısı kapalı: yeni kayıt e-postadaki bağlantıyla onaylanmadan girilemez. Dahili e-posta gönderimi saatte birkaç postayla sınırlı.
 - Ücretsiz plan sınırları: Workers 100 bin istek/gün; DO SQLite günde 100 bin satır yazısı ve 5 GB toplam depolama; DO istekleri günde 100 bin; hibernation kullanıldığı için boştaki WebSocket süre yemez. Aşılınca istekler hata verir (ücretli plana geçilmez).
