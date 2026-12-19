@@ -3,66 +3,126 @@
 //
 // Anlam Go sunucusundakiyle aynı: işlem (txn) ya hep kabul ya hiç; kabul edilen işlem sıra numaralı bir
 // commit olur ve herkese (gönderen dahil, o onay sayılır) yayılır. Birleştirme shared/doc.ts'te.
+//
+// Dallar (branch) AYNI nesnenin içinde yaşar: her tablo bir `br` sütunu taşır, her dalın kendi canlı Doc'u
+// ve kendi sıra numarası vardır. Sürüm deposu (objects/refs) tüm dallar için ortaktır. Neden ayrı DO değil:
+// docs/mimari.md "M7 parça 2" bölümü.
 
 import { DurableObject } from 'cloudflare:workers';
 
+import { contentOf, diffContent, merge3, nextServerStamp, reconcile, type Conflict, type Content, type DiffEntry, type Pick, type Strategy } from '../shared/content';
 import { Doc, type Commit, type DocJSON, type Op, type Touch } from '../shared/doc';
-import { PROTOCOL_VERSION, type BoardMeta, type ClientMsg, type Peer, type ServerMsg } from '../shared/protocol';
+import { PROTOCOL_VERSION, type BoardMeta, type ClientMsg, type Peer, type ServerMsg, type VcEvent } from '../shared/protocol';
 import { LIMITS } from '../shared/specs';
-import { NODE_ID } from '../shared/stamp';
+import { NODE_ID, makeStamp } from '../shared/stamp';
 import { validateTxn } from '../shared/validate';
 import type { Env } from './index';
+import { Repo } from './repo';
 
-type Session = { client: string; user: string; name: string; avatar?: string; hello: boolean };
+type Session = { client: string; user: string; name: string; avatar?: string; hello: boolean; br: string };
 type StoredMeta = { title: string; parentId: string | null; rootId: string; ownerId: string | null; ownerName: string | null };
+type Entry = { doc: Doc; seq: number };
+export type VcErr = { error: string; status: number };
+const err = (error: string, status = 400): VcErr => ({ error, status });
 
 /** `since` bu kadardan fazla gerideyse delta yerine tam görüntü. */
 const MAX_DELTA = 2000;
 const CLIENT_TTL_MS = 24 * 3600 * 1000;
+export const MAIN = 'main';
+export const MAX_BRANCHES = 20;
+export const BRANCH_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/;
+const HASH = /^[0-9a-f]{64}$/;
+/** Dal kurulurken satırların `created` damgası: her gerçek damgadan küçük. */
+const ZERO_STAMP = makeStamp(0, 0, 'srv');
+/** Bir commit satırının op'ları bundan büyükse satıra yazılmaz (2 MB sınırı); gelen delta yerine tam görüntü gider. */
+const BIG_OPS = 1_500_000;
+
+export type LogEntry = { hash: string; parents: string[]; author: string; message: string; time: number; tree: string };
+export type BranchInfo = { name: string; head: string | null; author: string; created: number; base: string | null };
+export type MergeResult = { applied: true; hash: string } | { applied: false; upToDate: true } | { applied: false; conflicts: Conflict[] };
 
 export class BoardDO extends DurableObject<Env> {
   private sql: SqlStorage;
-  private doc = new Doc();
-  private seq = 0;
+  private repo: Repo;
+  private branches = new Map<string, Entry>();
   private meta: StoredMeta | null = null;
   private id = '';
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.sql = ctx.storage.sql;
+    this.repo = new Repo(this.sql);
     ctx.blockConcurrencyWhile(async () => {
       this.migrate();
-      this.load();
+      this.loadMeta();
     });
   }
 
   private migrate() {
+    this.sql.exec(`CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL)`);
+    // v1 (dal öncesi, M7 parça 1) tabloları `br` sütunsuzdu: adını değiştir, v2'yi kur, satırları 'main'e taşı.
+    const legacy = this.sql.exec(`SELECT 1 FROM pragma_table_info('cards')`).toArray().length > 0 && this.sql.exec(`SELECT 1 FROM pragma_table_info('cards') WHERE name = 'br'`).toArray().length === 0;
+    if (legacy) for (const t of ['cards', 'edges', 'fields', 'commits']) this.sql.exec(`ALTER TABLE ${t} RENAME TO ${t}_v1`);
     this.sql.exec(`
-      CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
-      CREATE TABLE IF NOT EXISTS cards (id TEXT PRIMARY KEY, kind TEXT NOT NULL, created TEXT NOT NULL, deleted TEXT);
-      CREATE TABLE IF NOT EXISTS edges (id TEXT PRIMARY KEY, src TEXT NOT NULL, dst TEXT NOT NULL, created TEXT NOT NULL, deleted TEXT);
-      CREATE TABLE IF NOT EXISTS fields (obj TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, v TEXT NOT NULL, s TEXT NOT NULL, PRIMARY KEY (obj, id, name)) WITHOUT ROWID;
-      CREATE TABLE IF NOT EXISTS commits (seq INTEGER PRIMARY KEY, client TEXT NOT NULL, user TEXT NOT NULL, cs INTEGER NOT NULL, at INTEGER NOT NULL, ops TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS branches (name TEXT PRIMARY KEY, base TEXT, created INTEGER NOT NULL, author TEXT NOT NULL) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS cards (br TEXT NOT NULL, id TEXT NOT NULL, kind TEXT NOT NULL, created TEXT NOT NULL, deleted TEXT, PRIMARY KEY (br, id)) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS edges (br TEXT NOT NULL, id TEXT NOT NULL, src TEXT NOT NULL, dst TEXT NOT NULL, created TEXT NOT NULL, deleted TEXT, PRIMARY KEY (br, id)) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS fields (br TEXT NOT NULL, obj TEXT NOT NULL, id TEXT NOT NULL, name TEXT NOT NULL, v TEXT NOT NULL, s TEXT NOT NULL, PRIMARY KEY (br, obj, id, name)) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS yupd (br TEXT NOT NULL, id TEXT NOT NULL, field TEXT NOT NULL, idx INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (br, id, field, idx)) WITHOUT ROWID;
+      CREATE TABLE IF NOT EXISTS commits (br TEXT NOT NULL, seq INTEGER NOT NULL, client TEXT NOT NULL, user TEXT NOT NULL, cs INTEGER NOT NULL, at INTEGER NOT NULL, ops TEXT NOT NULL, big INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (br, seq)) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS clients (client TEXT PRIMARY KEY, cs INTEGER NOT NULL, at INTEGER NOT NULL);
     `);
+    this.repo.init();
+    if (legacy) {
+      this.sql.exec(`INSERT INTO cards SELECT 'main', id, kind, created, deleted FROM cards_v1`);
+      this.sql.exec(`INSERT INTO edges SELECT 'main', id, src, dst, created, deleted FROM edges_v1`);
+      this.sql.exec(`INSERT INTO fields SELECT 'main', obj, id, name, v, s FROM fields_v1`);
+      this.sql.exec(`INSERT INTO commits (br, seq, client, user, cs, at, ops) SELECT 'main', seq, client, user, cs, at, ops FROM commits_v1`);
+      for (const t of ['cards', 'edges', 'fields', 'commits']) this.sql.exec(`DROP TABLE ${t}_v1`);
+    }
+    this.sql.exec(`INSERT OR IGNORE INTO branches (name, base, created, author) VALUES (?, NULL, ?, '')`, MAIN, Date.now());
   }
 
-  private load() {
+  private loadMeta() {
     const m = this.sql.exec<{ v: string }>(`SELECT v FROM meta WHERE k = 'board'`).toArray()[0];
     this.meta = m ? (JSON.parse(m.v) as StoredMeta) : null;
-    const idRow = this.sql.exec<{ v: string }>(`SELECT v FROM meta WHERE k = 'id'`).toArray()[0];
-    this.id = idRow?.v ?? '';
+    this.id = this.sql.exec<{ v: string }>(`SELECT v FROM meta WHERE k = 'id'`).toArray()[0]?.v ?? '';
+  }
+
+  // ---- dal başına canlı durum ----
+
+  private branchExists(br: string) {
+    return this.sql.exec(`SELECT 1 FROM branches WHERE name = ?`, br).toArray().length > 0;
+  }
+
+  /** Dalın canlı durumu (ilk istekte SQLite'tan okunur). Dal yoksa null. */
+  private entry(br: string): Entry | null {
+    const hit = this.branches.get(br);
+    if (hit) return hit;
+    if (!this.branchExists(br)) return null;
     const json: DocJSON = { cards: {}, edges: {} };
-    for (const r of this.sql.exec<{ id: string; kind: string; created: string; deleted: string | null }>(`SELECT * FROM cards`))
+    for (const r of this.sql.exec<{ id: string; kind: string; created: string; deleted: string | null }>(`SELECT id, kind, created, deleted FROM cards WHERE br = ?`, br))
       json.cards[r.id] = { id: r.id, kind: r.kind, created: r.created, deleted: r.deleted, fields: {} };
-    for (const r of this.sql.exec<{ id: string; src: string; dst: string; created: string; deleted: string | null }>(`SELECT * FROM edges`))
+    for (const r of this.sql.exec<{ id: string; src: string; dst: string; created: string; deleted: string | null }>(`SELECT id, src, dst, created, deleted FROM edges WHERE br = ?`, br))
       json.edges[r.id] = { id: r.id, from: r.src, to: r.dst, created: r.created, deleted: r.deleted, fields: {} };
-    for (const r of this.sql.exec<{ obj: string; id: string; name: string; v: string; s: string }>(`SELECT * FROM fields`)) {
+    for (const r of this.sql.exec<{ obj: string; id: string; name: string; v: string; s: string }>(`SELECT obj, id, name, v, s FROM fields WHERE br = ?`, br)) {
       const target = r.obj === 'c' ? json.cards[r.id] : json.edges[r.id];
       if (target) target.fields[r.name] = { v: JSON.parse(r.v), s: r.s };
     }
-    this.doc = Doc.fromJSON(json);
-    this.seq = this.sql.exec<{ m: number | null }>(`SELECT MAX(seq) AS m FROM commits`).one().m ?? 0;
+    for (const r of this.sql.exec<{ id: string; field: string; data: string }>(`SELECT id, field, data FROM yupd WHERE br = ? ORDER BY id, field, idx`, br)) {
+      const c = json.cards[r.id];
+      if (c) ((c.y ??= {})[r.field] ??= []).push(r.data);
+    }
+    const seq = this.sql.exec<{ m: number | null }>(`SELECT MAX(seq) AS m FROM commits WHERE br = ?`, br).one().m ?? 0;
+    const e = { doc: Doc.fromJSON(json), seq };
+    this.branches.set(br, e);
+    return e;
+  }
+
+  /** Kimsenin bağlı olmadığı dalların belleğini bırak (main hariç). */
+  private dropIdle() {
+    const live = new Set(this.sessions().map((s) => s.br));
+    for (const br of [...this.branches.keys()]) if (br !== MAIN && !live.has(br)) this.branches.delete(br);
   }
 
   // ---- RPC (Worker'dan çağrılır; kimlik denetimi orada yapılır) ----
@@ -83,11 +143,12 @@ export class BoardDO extends DurableObject<Env> {
 
   /** Kart sayısı ve sahibi (pano kartının altındaki "3 kart" yazısı için). */
   async summary(): Promise<{ count: number; ownerId: string | null } | null> {
-    return this.meta ? { count: this.doc.liveCards().length, ownerId: this.meta.ownerId } : null;
+    return this.meta ? { count: this.entry(MAIN)!.doc.liveCards().length, ownerId: this.meta.ownerId } : null;
   }
 
-  async getState(): Promise<{ board: BoardMeta; seq: number; state: DocJSON } | null> {
-    return this.meta ? { board: this.boardMeta(), seq: this.seq, state: this.doc.toJSON() } : null;
+  async getState(br = MAIN): Promise<{ board: BoardMeta; seq: number; state: DocJSON } | null> {
+    const e = this.meta ? this.entry(br) : null;
+    return this.meta && e ? { board: this.boardMeta(), seq: e.seq, state: e.doc.toJSON() } : null;
   }
 
   async rename(title: string): Promise<BoardMeta | null> {
@@ -104,8 +165,7 @@ export class BoardDO extends DurableObject<Env> {
     for (const ws of this.ctx.getWebSockets()) ws.close(1000, 'deleted');
     await this.ctx.storage.deleteAll();
     this.meta = null;
-    this.doc = new Doc();
-    this.seq = 0;
+    this.branches.clear();
     this.migrate();
   }
 
@@ -114,13 +174,208 @@ export class BoardDO extends DurableObject<Env> {
     return { id: this.id, title: m.title, parentId: m.parentId, rootId: m.rootId, ownerId: m.ownerId, ownerName: m.ownerName };
   }
 
+  // ---- sürüm kontrolü (RPC) ----
+
+  private headOf(br: string) {
+    return this.repo.ref(`heads/${br}`);
+  }
+
+  async vcBranches(): Promise<BranchInfo[]> {
+    return this.sql
+      .exec<{ name: string; base: string | null; created: number; author: string }>(`SELECT name, base, created, author FROM branches ORDER BY created, name`)
+      .toArray()
+      .map((b) => ({ ...b, head: this.headOf(b.name) }));
+  }
+
+  async vcLog(br: string, limit = 50): Promise<LogEntry[] | VcErr> {
+    if (!this.branchExists(br)) return err('no such branch', 404);
+    const head = this.headOf(br);
+    if (!head) return [];
+    return this.repo.log(head, Math.min(Math.max(limit, 1), 200)).map(({ hash, c }) => ({ hash, parents: c.parents, author: c.author, message: c.message, time: c.time, tree: c.tree }));
+  }
+
+  /** `ref`: commit hash'i ya da `live:<dal>` (dalın şimdiki canlı hâli). */
+  private contentAt(ref: string): Content | VcErr {
+    if (ref.startsWith('live:')) {
+      const e = this.entry(ref.slice(5));
+      return e ? contentOf(e.doc) : err('no such branch', 404);
+    }
+    const c = HASH.test(ref) ? this.repo.commit(ref) : null;
+    return c ? this.repo.content(c.tree) : err('no such commit', 404);
+  }
+
+  async vcDiff(from: string, to: string): Promise<{ entries: DiffEntry[]; truncated: boolean } | VcErr> {
+    const a = this.contentAt(from);
+    if ('error' in a) return a;
+    const b = this.contentAt(to);
+    if ('error' in b) return b;
+    return diffContent(a, b);
+  }
+
+  /** Canlı hâli commit'ler. Son commit'le aynıysa hiçbir şey yazmaz. `expect`: beklenen dal ucu (CAS). */
+  async vcCommit(br: string, message: string, author: string, expect?: string | null): Promise<{ hash: string; unchanged: boolean } | VcErr> {
+    const e = this.entry(br);
+    if (!e) return err('no such branch', 404);
+    const head = this.headOf(br);
+    if (expect !== undefined && expect !== head) return err('ref_moved', 409);
+    const res = this.ctx.storage.transactionSync(() => this.snapshot(br, e, message || 'Kaydedildi', author, Date.now()));
+    if (!res.unchanged) this.announce('commit', br, res.hash, author, message);
+    return res;
+  }
+
+  /** Canlı durumu commit nesnesine çevirir (ek ata varsa `extraParents`). Çağıran transaction içindedir. */
+  private snapshot(br: string, e: Entry, message: string, author: string, now: number, extraParents: string[] = [], force = false): { hash: string; unchanged: boolean } {
+    const head = this.headOf(br);
+    const headC = head ? this.repo.commit(head) : null;
+    const tree = this.repo.putContent(contentOf(e.doc), headC ? this.repo.tree(headC.tree) : null);
+    if (headC && headC.tree === tree && !force) return { hash: head!, unchanged: true };
+    const hash = this.repo.putCommit({ tree, parents: [...(head ? [head] : []), ...extraParents], author, message: message.slice(0, 500), time: now, branch: br });
+    if (!this.repo.cas(`heads/${br}`, head, hash)) throw new Error('ref_moved');
+    return { hash, unchanged: false };
+  }
+
+  /** Sunucunun kendi op'larını bir dala yazar ve yayar (revert/merge). Çağıran transaction içindedir. */
+  private writeServerOps(br: string, e: Entry, ops: Op[], author: string, now: number): Commit {
+    const touches: Touch[] = [];
+    for (const op of ops) touches.push(...e.doc.apply(op));
+    this.persist(br, e.doc, touches);
+    const json = JSON.stringify(ops);
+    const big = json.length > BIG_OPS ? 1 : 0;
+    const commit: Commit = { seq: e.seq + 1, client: 'srv', user: author, cs: 0, at: now, ops };
+    this.sql.exec(`INSERT INTO commits (br, seq, client, user, cs, at, ops, big) VALUES (?, ?, 'srv', ?, 0, ?, ?, ?)`, br, commit.seq, author, now, big ? '[]' : json, big);
+    e.seq = commit.seq;
+    return commit;
+  }
+
+  private ship(br: string, commit: Commit) {
+    if (commit.ops.length) this.broadcast({ t: 'commit', commit }, undefined, br);
+  }
+
+  async vcRevert(br: string, to: string, author: string): Promise<{ hash: string; ops: number } | VcErr> {
+    const e = this.entry(br);
+    if (!e) return err('no such branch', 404);
+    const target = HASH.test(to) ? this.repo.commit(to) : null;
+    if (!target) return err('no such commit', 404);
+    const now = Date.now();
+    const out = this.ctx.storage.transactionSync(() => {
+      // Kaydedilmemiş değişiklik kaybolmasın: önce otomatik kayıt, geri dönüş de geri alınabilir olsun.
+      this.snapshot(br, e, 'Geri dönmeden önce otomatik kayıt', author, now);
+      const ops = reconcile(e.doc, this.repo.content(target.tree), nextServerStamp(e.doc, now));
+      const commit = this.writeServerOps(br, e, ops, author, now);
+      const { hash } = this.snapshot(br, e, `Geri dön: ${target.message}`, author, now + 1, [], true);
+      return { hash, ops: ops.length, commit };
+    });
+    this.ship(br, out.commit);
+    this.announce('revert', br, out.hash, author, `Geri dön: ${target.message}`);
+    this.dropIdle();
+    return { hash: out.hash, ops: out.ops };
+  }
+
+  /** Yeni dal. `from`: dal adı (canlı hâli) ya da commit hash'i. */
+  async vcBranch(name: string, from: string, author: string): Promise<{ name: string; hash: string } | VcErr> {
+    if (!BRANCH_NAME.test(name)) return err('bad branch name');
+    if (this.branchExists(name)) return err('branch exists', 409);
+    if ((this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM branches`).one().n ?? 0) >= MAX_BRANCHES) return err(`at most ${MAX_BRANCHES} branches`, 409);
+    let content: Content;
+    let parent: string | null;
+    if (HASH.test(from)) {
+      const c = this.repo.commit(from);
+      if (!c) return err('no such commit', 404);
+      content = this.repo.content(c.tree);
+      parent = from;
+    } else {
+      const src = this.entry(from);
+      if (!src) return err('no such branch', 404);
+      content = contentOf(src.doc);
+      parent = this.headOf(from);
+    }
+    const now = Date.now();
+    const hash = this.ctx.storage.transactionSync(() => {
+      this.sql.exec(`INSERT INTO branches (name, base, created, author) VALUES (?, ?, ?, ?)`, name, parent, now, author);
+      this.seed(name, content);
+      const tree = this.repo.putContent(content, parent ? this.repo.tree(this.repo.commit(parent)!.tree) : null);
+      const h = this.repo.putCommit({ tree, parents: parent ? [parent] : [], author, message: `Dal: ${name}`, time: now, branch: name });
+      this.repo.cas(`heads/${name}`, null, h);
+      return h;
+    });
+    this.announce('branch', name, hash, author, `Dal: ${name}`);
+    return { name, hash };
+  }
+
+  /** Bir içeriği dalın satırları olarak yazar. */
+  private seed(br: string, c: Content) {
+    const putFields = (obj: 'c' | 'e', id: string, f: Record<string, { v: unknown; s: string }>) => {
+      for (const [n, x] of Object.entries(f)) this.sql.exec(`INSERT INTO fields (br, obj, id, name, v, s) VALUES (?, ?, ?, ?, ?, ?)`, br, obj, id, n, JSON.stringify(x.v ?? null), x.s);
+    };
+    for (const [id, k] of Object.entries(c.cards)) {
+      this.sql.exec(`INSERT INTO cards (br, id, kind, created, deleted) VALUES (?, ?, ?, ?, NULL)`, br, id, k.kind, ZERO_STAMP);
+      putFields('c', id, k.fields);
+      for (const [f, list] of Object.entries(k.y ?? {})) list.forEach((d, i) => this.sql.exec(`INSERT INTO yupd (br, id, field, idx, data) VALUES (?, ?, ?, ?, ?)`, br, id, f, i, d));
+    }
+    for (const [id, k] of Object.entries(c.edges)) {
+      this.sql.exec(`INSERT INTO edges (br, id, src, dst, created, deleted) VALUES (?, ?, ?, ?, ?, NULL)`, br, id, k.from, k.to, ZERO_STAMP);
+      putFields('e', id, k.fields);
+    }
+  }
+
+  async vcDeleteBranch(name: string, author: string): Promise<{ ok: true } | VcErr> {
+    if (name === MAIN) return err('main cannot be deleted', 409);
+    if (!this.branchExists(name)) return err('no such branch', 404);
+    for (const ws of this.ctx.getWebSockets()) {
+      if ((ws.deserializeAttachment() as Session | null)?.br === name) ws.close(4404, 'branch deleted');
+    }
+    this.ctx.storage.transactionSync(() => {
+      for (const t of ['cards', 'edges', 'fields', 'yupd', 'commits']) this.sql.exec(`DELETE FROM ${t} WHERE br = ?`, name);
+      this.sql.exec(`DELETE FROM branches WHERE name = ?`, name);
+      this.repo.dropRef(`heads/${name}`);
+    });
+    this.branches.delete(name);
+    this.announce('delete', name, null, author, `Dal silindi: ${name}`);
+    return { ok: true };
+  }
+
+  /** `from` dalının commit'lenmiş ucunu `into` dalının canlı hâline birleştirir. Çözülmemiş çakışma varsa hiçbir şey uygulanmaz. */
+  async vcMerge(into: string, from: string, author: string, strategy?: Strategy, picks?: Pick[], message?: string): Promise<MergeResult | VcErr> {
+    const e = this.entry(into);
+    if (!e || !this.branchExists(from)) return err('no such branch', 404);
+    if (into === from) return err('cannot merge a branch into itself');
+    if (strategy !== undefined && !['ours', 'theirs', 'lww'].includes(strategy)) return err('bad strategy');
+    const headO = this.headOf(into);
+    const headT = this.headOf(from);
+    if (!headO || !headT) return err('both branches need a commit', 409);
+    const baseHash = this.repo.mergeBase(headO, headT);
+    if (baseHash === headT) return { applied: false, upToDate: true };
+    const base = baseHash ? this.repo.content(this.repo.commit(baseHash)!.tree) : { cards: {}, edges: {}, dead: { cards: {}, edges: {} } };
+    const theirs = this.repo.content(this.repo.commit(headT)!.tree);
+    const { content, conflicts } = merge3(base, contentOf(e.doc), theirs, strategy, Array.isArray(picks) ? picks : []);
+    if (conflicts.length) return { applied: false, conflicts };
+    const now = Date.now();
+    const msg = (message || `Birleştir: ${from} → ${into}`).slice(0, 500);
+    const out = this.ctx.storage.transactionSync(() => {
+      const ops = reconcile(e.doc, content, nextServerStamp(e.doc, now));
+      const commit = this.writeServerOps(into, e, ops, author, now);
+      const { hash } = this.snapshot(into, e, msg, author, now, [headT], true);
+      return { hash, commit };
+    });
+    this.ship(into, out.commit);
+    this.announce('merge', into, out.hash, author, msg);
+    this.dropIdle();
+    return { applied: true, hash: out.hash };
+  }
+
+  private announce(kind: VcEvent['kind'], branch: string, head: string | null, author: string, message: string) {
+    this.broadcast({ t: 'vc', event: { kind, branch, head, author, message, time: Date.now() } });
+  }
+
   // ---- WebSocket ----
 
   async fetch(req: Request): Promise<Response> {
     if (req.headers.get('Upgrade') !== 'websocket') return new Response('expected websocket', { status: 426 });
     if (!this.meta) return new Response('no such board', { status: 404 });
+    const br = req.headers.get('X-Pano-Branch') || MAIN;
+    if (!this.entry(br)) return new Response('no such branch', { status: 404 });
     const dec = (h: string) => decodeURIComponent(req.headers.get(h) ?? '');
-    const session: Session = { client: '', user: dec('X-Pano-User'), name: dec('X-Pano-Name'), avatar: dec('X-Pano-Avatar') || undefined, hello: false };
+    const session: Session = { client: '', user: dec('X-Pano-User'), name: dec('X-Pano-Name'), avatar: dec('X-Pano-Avatar') || undefined, hello: false, br };
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
     pair[1].serializeAttachment(session);
@@ -135,12 +390,13 @@ export class BoardDO extends DurableObject<Env> {
     }
   }
 
-  private broadcast(msg: ServerMsg, except?: WebSocket) {
+  /** `br` verilirse yalnız o dalda bağlı olanlara; verilmezse hepsine. */
+  private broadcast(msg: ServerMsg, except?: WebSocket, br?: string) {
     const data = JSON.stringify(msg);
     for (const ws of this.ctx.getWebSockets()) {
       if (ws === except) continue;
       const s = ws.deserializeAttachment() as Session | null;
-      if (!s?.hello) continue;
+      if (!s?.hello || (br !== undefined && s.br !== br)) continue;
       try {
         ws.send(data);
       } catch {
@@ -149,11 +405,17 @@ export class BoardDO extends DurableObject<Env> {
     }
   }
 
-  private peers(): Peer[] {
-    const seen = new Map<string, Peer>();
-    for (const ws of this.ctx.getWebSockets()) {
+  private sessions(): Session[] {
+    return this.ctx.getWebSockets().flatMap((ws) => {
       const s = ws.deserializeAttachment() as Session | null;
-      if (s?.hello && !seen.has(s.user)) seen.set(s.user, { key: s.user, name: s.name, ...(s.avatar ? { avatarUrl: s.avatar } : {}) });
+      return s ? [s] : [];
+    });
+  }
+
+  private peers(br: string): Peer[] {
+    const seen = new Map<string, Peer>();
+    for (const s of this.sessions()) {
+      if (s.hello && s.br === br && !seen.has(s.user)) seen.set(s.user, { key: s.user, name: s.name, ...(s.avatar ? { avatarUrl: s.avatar } : {}) });
     }
     return [...seen.values()];
   }
@@ -181,13 +443,13 @@ export class BoardDO extends DurableObject<Env> {
         return this.onTxn(ws, session, msg.cs, msg.ops);
       case 'cursor':
         if (msg.x === null || msg.y === null || (Number.isFinite(msg.x) && Number.isFinite(msg.y)))
-          this.broadcast({ t: 'cursor', key: session.user, name: session.name, x: msg.x, y: msg.y }, ws);
+          this.broadcast({ t: 'cursor', key: session.user, name: session.name, x: msg.x, y: msg.y }, ws, session.br);
         return;
       case 'rename':
         if (typeof msg.title === 'string') await this.rename(msg.title);
         return;
       default:
-        return; // knock/admit/... M7 parça 2-3'te (kapı)
+        return; // knock/admit/... M7 parça 3'te (kapı)
     }
   }
 
@@ -199,7 +461,8 @@ export class BoardDO extends DurableObject<Env> {
     } catch {
       /* zaten kapalı */
     }
-    this.broadcast({ t: 'presence', peers: this.peers() });
+    if (s) this.broadcast({ t: 'presence', peers: this.peers(s.br) }, undefined, s.br);
+    this.dropIdle();
   }
 
   async webSocketError(ws: WebSocket) {
@@ -207,7 +470,8 @@ export class BoardDO extends DurableObject<Env> {
   }
 
   private onHello(ws: WebSocket, session: Session, msg: Extract<ClientMsg, { t: 'hello' }>) {
-    if (msg.v !== PROTOCOL_VERSION || typeof msg.client !== 'string' || !NODE_ID.test(msg.client)) {
+    const e = this.entry(session.br);
+    if (!e || msg.v !== PROTOCOL_VERSION || typeof msg.client !== 'string' || !NODE_ID.test(msg.client)) {
       this.send(ws, { t: 'error', reason: 'bad hello' });
       return;
     }
@@ -215,20 +479,20 @@ export class BoardDO extends DurableObject<Env> {
     session.hello = true;
     ws.serializeAttachment(session);
     const since = typeof msg.since === 'number' ? msg.since : null;
-    const base = { v: PROTOCOL_VERSION, seq: this.seq, you: session.user, role: 'member' as const, board: this.boardMeta() };
-    if (since !== null && since <= this.seq && this.seq - since <= MAX_DELTA) {
-      const commits = this.sql
-        .exec<{ seq: number; client: string; user: string; cs: number; at: number; ops: string }>(`SELECT * FROM commits WHERE seq > ? ORDER BY seq`, since)
-        .toArray()
-        .map((r): Commit => ({ seq: r.seq, client: r.client, user: r.user, cs: r.cs, at: r.at, ops: JSON.parse(r.ops) as Op[] }));
-      this.send(ws, { t: 'sync', ...base, mode: 'delta', commits });
-    } else {
-      this.send(ws, { t: 'sync', ...base, mode: 'snapshot', state: this.doc.toJSON() });
+    const base = { v: PROTOCOL_VERSION, seq: e.seq, you: session.user, role: 'member' as const, board: this.boardMeta() };
+    let delta: Commit[] | null = null;
+    if (since !== null && since <= e.seq && e.seq - since <= MAX_DELTA) {
+      const rows = this.sql.exec<{ seq: number; client: string; user: string; cs: number; at: number; ops: string; big: number }>(`SELECT * FROM commits WHERE br = ? AND seq > ? ORDER BY seq`, session.br, since).toArray();
+      if (!rows.some((r) => r.big)) delta = rows.map((r): Commit => ({ seq: r.seq, client: r.client, user: r.user, cs: r.cs, at: r.at, ops: JSON.parse(r.ops) as Op[] }));
     }
-    this.broadcast({ t: 'presence', peers: this.peers() });
+    if (delta) this.send(ws, { t: 'sync', ...base, mode: 'delta', commits: delta });
+    else this.send(ws, { t: 'sync', ...base, mode: 'snapshot', state: e.doc.toJSON() });
+    this.broadcast({ t: 'presence', peers: this.peers(session.br) }, undefined, session.br);
   }
 
   private onTxn(ws: WebSocket, session: Session, cs: number, ops: Op[]) {
+    const e = this.entry(session.br);
+    if (!e) return;
     if (!Number.isInteger(cs) || cs < 1) {
       this.send(ws, { t: 'error', reason: 'bad cs' });
       return;
@@ -239,43 +503,55 @@ export class BoardDO extends DurableObject<Env> {
       return;
     }
     const now = Date.now();
-    const err = validateTxn(this.doc, ops, { client: session.client, now });
-    if (err) {
-      this.send(ws, { t: 'reject', cs, reason: err });
+    const bad = validateTxn(e.doc, ops, { client: session.client, now });
+    if (bad) {
+      this.send(ws, { t: 'reject', cs, reason: bad });
       return;
     }
     const touches: Touch[] = [];
-    for (const op of ops) touches.push(...this.doc.apply(op));
-    const commit: Commit = { seq: this.seq + 1, client: session.client, user: session.user, cs, at: now, ops };
+    for (const op of ops) touches.push(...e.doc.apply(op));
+    const commit: Commit = { seq: e.seq + 1, client: session.client, user: session.user, cs, at: now, ops };
     this.ctx.storage.transactionSync(() => {
-      this.persist(touches);
-      this.sql.exec(`INSERT INTO commits (seq, client, user, cs, at, ops) VALUES (?, ?, ?, ?, ?, ?)`, commit.seq, commit.client, commit.user, cs, now, JSON.stringify(ops));
+      this.persist(session.br, e.doc, touches);
+      this.sql.exec(`INSERT INTO commits (br, seq, client, user, cs, at, ops) VALUES (?, ?, ?, ?, ?, ?, ?)`, session.br, commit.seq, commit.client, commit.user, cs, now, JSON.stringify(ops));
       this.sql.exec(`INSERT OR REPLACE INTO clients (client, cs, at) VALUES (?, ?, ?)`, session.client, cs, now);
       this.sql.exec(`DELETE FROM clients WHERE at < ?`, now - CLIENT_TTL_MS);
     });
-    this.seq = commit.seq;
-    this.broadcast({ t: 'commit', commit });
+    e.seq = commit.seq;
+    this.broadcast({ t: 'commit', commit }, undefined, session.br);
   }
 
   /** Op'ların dokunduğu satırları yazar (tüm durumu değil). */
-  private persist(touches: Touch[]) {
+  private persist(br: string, doc: Doc, touches: Touch[]) {
     for (const t of touches) {
       if (t.obj === 'c') {
-        const c = this.doc.cards.get(t.id);
+        const c = doc.cards.get(t.id);
         if (!c) continue;
-        if (t.row) this.sql.exec(`INSERT OR REPLACE INTO cards (id, kind, created, deleted) VALUES (?, ?, ?, ?)`, c.id, c.kind, c.created, c.deleted);
-        for (const f of t.fields) this.putField('c', c.id, f, c.fields[f]);
+        if (t.row) this.sql.exec(`INSERT OR REPLACE INTO cards (br, id, kind, created, deleted) VALUES (?, ?, ?, ?, ?)`, br, c.id, c.kind, c.created, c.deleted);
+        for (const f of t.fields) this.putField(br, 'c', c.id, f, c.fields[f]);
+        if (t.y) this.putY(br, c.id, t.y);
       } else {
-        const e = this.doc.edges.get(t.id);
+        const e = doc.edges.get(t.id);
         if (!e) continue;
-        if (t.row) this.sql.exec(`INSERT OR REPLACE INTO edges (id, src, dst, created, deleted) VALUES (?, ?, ?, ?, ?)`, e.id, e.from, e.to, e.created, e.deleted);
-        for (const f of t.fields) this.putField('e', e.id, f, e.fields[f]);
+        if (t.row) this.sql.exec(`INSERT OR REPLACE INTO edges (br, id, src, dst, created, deleted) VALUES (?, ?, ?, ?, ?, ?)`, br, e.id, e.from, e.to, e.created, e.deleted);
+        for (const f of t.fields) this.putField(br, 'e', e.id, f, e.fields[f]);
       }
     }
   }
 
-  private putField(obj: 'c' | 'e', id: string, name: string, f: { v: unknown; s: string } | undefined) {
+  private putField(br: string, obj: 'c' | 'e', id: string, name: string, f: { v: unknown; s: string } | undefined) {
     if (!f) return;
-    this.sql.exec(`INSERT OR REPLACE INTO fields (obj, id, name, v, s) VALUES (?, ?, ?, ?, ?)`, obj, id, name, JSON.stringify(f.v ?? null), f.s);
+    this.sql.exec(`INSERT OR REPLACE INTO fields (br, obj, id, name, v, s) VALUES (?, ?, ?, ?, ?, ?)`, br, obj, id, name, JSON.stringify(f.v ?? null), f.s);
+  }
+
+  /** Yjs listesi: ekleme tek satır, sıfırlama sil + yeniden yaz. */
+  private putY(br: string, id: string, y: NonNullable<Touch['y']>) {
+    if (y.add !== undefined) {
+      const idx = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM yupd WHERE br = ? AND id = ? AND field = ?`, br, id, y.field).one().n;
+      this.sql.exec(`INSERT OR REPLACE INTO yupd (br, id, field, idx, data) VALUES (?, ?, ?, ?, ?)`, br, id, y.field, idx, y.add);
+    } else {
+      this.sql.exec(`DELETE FROM yupd WHERE br = ? AND id = ? AND field = ?`, br, id, y.field);
+      (y.reset ?? []).forEach((d, i) => this.sql.exec(`INSERT INTO yupd (br, id, field, idx, data) VALUES (?, ?, ?, ?, ?)`, br, id, y.field, i, d));
+    }
   }
 }

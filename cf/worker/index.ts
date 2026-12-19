@@ -3,7 +3,8 @@
 
 import { ID } from '../shared/specs';
 import { signJwt, userFromRequest, type User } from './auth';
-import { BoardDO } from './board';
+import { BoardDO, MAIN, type VcErr } from './board';
+import type { Pick, Strategy } from '../shared/content';
 
 export { BoardDO };
 
@@ -57,7 +58,7 @@ export default {
     }
 
     // Dosyayı adresi bilen okur (adres tahmin edilemez); <img>/<audio> Authorization başlığı gönderemez.
-    const fileMatch = /^\/api\/files\/([A-Za-z0-9-]{36})$/.exec(path);
+    const fileMatch = /^\/api\/files\/([A-Za-z0-9-]{36}|[0-9a-f]{64})$/.exec(path);
     if (fileMatch && req.method === 'GET') return serveFile(env, fileMatch[1]);
 
     const user = await userFromRequest(req, env.JWT_SECRET);
@@ -69,7 +70,7 @@ export default {
     if (path === '/api/boards/summary' && req.method === 'POST') return summaries(req, env);
     if (path === '/api/boards' && req.method === 'POST') return createBoard(req, env, user);
 
-    const m = /^\/api\/boards\/([^/]+)(?:\/(path|ws))?$/.exec(path);
+    const m = /^\/api\/boards\/([^/]+)(?:\/(path|ws|vc\/[a-z]+))?$/.exec(path);
     if (!m || !ID.test(m[1])) return fail(404, 'not found');
     const [, id, sub] = m;
     const stub = board(env, id);
@@ -80,6 +81,7 @@ export default {
       headers.set('X-Pano-User', encodeURIComponent(user.id));
       headers.set('X-Pano-Name', encodeURIComponent(user.name));
       headers.set('X-Pano-Avatar', encodeURIComponent(user.avatarUrl ?? ''));
+      headers.set('X-Pano-Branch', url.searchParams.get('branch') ?? MAIN);
       return stub.fetch(new Request(req, { headers }));
     }
     if (sub === 'path') {
@@ -92,8 +94,9 @@ export default {
       }
       return chain.length ? json(chain) : fail(404, 'no such board');
     }
+    if (sub?.startsWith('vc/')) return vc(req, stub, sub.slice(3), user, url);
     if (req.method === 'GET') {
-      const state = await stub.getState();
+      const state = await stub.getState(url.searchParams.get('branch') ?? MAIN);
       return state ? json(state) : fail(404, 'no such board');
     }
     if (req.method === 'PATCH') {
@@ -146,8 +149,14 @@ const uploadFile = async (req: Request, env: Env, user: User, url: URL) => {
   if (size > MAX_FILE) return fail(413, 'file too large');
   const contentType = (req.headers.get('Content-Type') ?? 'application/octet-stream').slice(0, 120);
   const name = (url.searchParams.get('name') ?? 'dosya').slice(0, 200);
-  const key = crypto.randomUUID();
-  await env.FILES.put(key, req.body, { httpMetadata: { contentType }, customMetadata: { name, user: user.id } });
+  // İçerik adresli: aynı baytlar tek nesne. Anahtar, JWT_SECRET ile anahtarlı SHA-256'dır (HMAC); böylece aynı dosya
+  // tek kez saklanır ama adres içerikten (dosyayı bilen biri tarafından) türetilemez.
+  const bytes = await req.arrayBuffer();
+  if (bytes.byteLength === 0 || bytes.byteLength > MAX_FILE) return fail(413, 'bad file size');
+  const mac = await crypto.subtle.importKey('raw', new TextEncoder().encode(env.JWT_SECRET), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const sum = new Uint8Array(await crypto.subtle.sign('HMAC', mac, bytes));
+  const key = [...sum].map((b) => b.toString(16).padStart(2, '0')).join('');
+  if (!(await env.FILES.head(key))) await env.FILES.put(key, bytes, { httpMetadata: { contentType }, customMetadata: { name, user: user.id } });
   return json({ url: `/api/files/${key}`, name, size, contentType });
 };
 
@@ -165,4 +174,53 @@ const serveFile = async (env: Env, key: string) => {
     'Content-Disposition': INLINE.test(type) ? 'inline' : `attachment; filename*=UTF-8''${encodeURIComponent(obj.customMetadata?.name ?? 'dosya')}`,
   });
   return new Response(obj.body, { headers });
+};
+
+const isErr = (r: unknown): r is VcErr => typeof r === 'object' && r !== null && 'error' in r && 'status' in r;
+const BRANCH_Q = (url: URL) => url.searchParams.get('branch') ?? MAIN;
+const str = (v: unknown, max = 500) => (typeof v === 'string' ? v.slice(0, max) : '');
+
+const parsePicks = (v: unknown): Pick[] | null => {
+  if (v === undefined) return [];
+  if (!Array.isArray(v) || v.length > 2000) return null;
+  const out: Pick[] = [];
+  for (const p of v) {
+    if (!p || typeof p !== 'object') return null;
+    const { kind, id, field, side } = p as Record<string, unknown>;
+    if ((kind !== 'card' && kind !== 'edge') || typeof id !== 'string' || (side !== 'ours' && side !== 'theirs')) return null;
+    out.push({ kind, id, ...(typeof field === 'string' && field ? { field } : {}), side });
+  }
+  return out;
+};
+
+/** Sürüm kontrolü uçları: /api/boards/:id/vc/{log,branches,diff,commit,revert,branch,merge}. */
+const vc = async (req: Request, stub: ReturnType<typeof board>, op: string, user: User, url: URL) => {
+  const get = req.method === 'GET';
+  const body = get ? {} : ((await readJson(req)) ?? {});
+  const done = (r: unknown) => (isErr(r) ? fail(r.status, r.error) : json(r));
+  switch (op) {
+    case 'log':
+      return get ? done(await stub.vcLog(BRANCH_Q(url), Number(url.searchParams.get('limit')) || 50)) : fail(405, 'method not allowed');
+    case 'branches':
+      return get ? done(await stub.vcBranches()) : fail(405, 'method not allowed');
+    case 'diff':
+      return get ? done(await stub.vcDiff(url.searchParams.get('from') ?? '', url.searchParams.get('to') ?? '')) : fail(405, 'method not allowed');
+    case 'commit':
+      if (get) return fail(405, 'method not allowed');
+      return done(await stub.vcCommit(str(body.branch, 40) || MAIN, str(body.message), user.name, body.expect === undefined ? undefined : typeof body.expect === 'string' ? body.expect : null));
+    case 'revert':
+      return get ? fail(405, 'method not allowed') : done(await stub.vcRevert(str(body.branch, 40) || MAIN, str(body.to, 64), user.name));
+    case 'branch':
+      if (req.method === 'DELETE') return done(await stub.vcDeleteBranch(url.searchParams.get('name') ?? '', user.name));
+      return get ? fail(405, 'method not allowed') : done(await stub.vcBranch(str(body.name, 40), str(body.from, 64) || MAIN, user.name));
+    case 'merge': {
+      if (get) return fail(405, 'method not allowed');
+      const picks = parsePicks(body.picks);
+      if (!picks) return fail(400, 'bad picks');
+      const strategy = typeof body.strategy === 'string' ? (body.strategy as Strategy) : undefined;
+      return done(await stub.vcMerge(str(body.into, 40) || MAIN, str(body.from, 40), user.name, strategy, picks, str(body.message) || undefined));
+    }
+    default:
+      return fail(404, 'not found');
+  }
 };

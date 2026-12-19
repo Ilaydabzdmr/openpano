@@ -56,3 +56,34 @@ export const rawSend = (page: Page, boardId: string, ops: unknown[]) =>
 
 /** Doğrudan op damgası: duvar saati (ms) + sayaç + düğüm. */
 export const stamp = (offsetMs: number, node = 'rawc') => `${String(Date.now() + offsetMs).padStart(15, '0')}.0000.${node}`;
+
+/** REST çağrısı (jetonlu). */
+export const api = <T = any>(page: Page, method: string, path: string, body?: unknown) =>
+  page.evaluate(
+    async ({ method, path, body }) => {
+      const res = await fetch(path, { method, headers: { Authorization: `Bearer ${localStorage.getItem('pano.token')}`, 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
+      return { status: res.status, body: (await res.json().catch(() => null)) as T };
+    },
+    { method, path, body },
+  );
+
+/** Belirli bir dala ham txn yollar (sunucudan commit ya da reject gelene kadar bekler). */
+export const rawSendTo = (page: Page, boardId: string, branch: string, ops: unknown[], client = 'rawc') =>
+  page.evaluate(
+    ({ id, branch, ops, client }) =>
+      new Promise<string>((resolve, reject) => {
+        const token = localStorage.getItem('pano.token');
+        const ws = new WebSocket(`ws://${location.host}/api/boards/${id}/ws?branch=${encodeURIComponent(branch)}`, ['pano.v1', `bearer.${token}`]);
+        ws.onopen = () => ws.send(JSON.stringify({ t: 'hello', v: 1, client, since: null }));
+        ws.onmessage = (e) => {
+          const m = JSON.parse(String(e.data));
+          if (m.t === 'sync') ws.send(JSON.stringify({ t: 'txn', cs: Date.now(), ops }));
+          if (m.t === 'commit' || m.t === 'ack') (ws.close(), resolve(m.t));
+          if (m.t === 'reject' || m.t === 'error') (ws.close(), resolve(`${m.t}: ${m.reason}`));
+        };
+        ws.onerror = () => reject(new Error('ws error'));
+        ws.onclose = (e) => e.code === 1006 && reject(new Error('ws closed'));
+        setTimeout(() => reject(new Error('ws timeout')), 10_000);
+      }),
+    { id: boardId, branch, ops, client },
+  );

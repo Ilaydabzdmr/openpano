@@ -24,6 +24,9 @@ export type ClientMsg =
   | { t: 'rename'; title: string }
   | { t: 'owner'; user: string | null };
 
+/** Sürüm olayı: biri commit/revert/merge yaptı ya da dal açtı/sildi. Panel kendini yeniler. */
+export type VcEvent = { kind: 'commit' | 'revert' | 'merge' | 'branch' | 'delete'; branch: string; head: string | null; author: string; message: string; time: number };
+
 export type DoorState = 'closed' | 'waiting' | 'rejected' | 'open';
 
 export type ServerMsg =
@@ -36,6 +39,7 @@ export type ServerMsg =
   | { t: 'cursor'; key: string; name: string; x: number | null; y: number | null }
   | { t: 'door'; state: DoorState; board: { id: string; title: string; ownerName: string | null }; limited?: number }
   | { t: 'knocks'; list: Knock[] }
+  | { t: 'vc'; event: VcEvent }
   | { t: 'meta'; board: BoardMeta }
   | { t: 'deleted' }
   | { t: 'error'; reason: string };
