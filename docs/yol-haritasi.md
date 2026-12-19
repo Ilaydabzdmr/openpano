@@ -145,11 +145,21 @@ Alan bazlı LWW, aynı metni iki kişi aynı anda yazınca birini kaybeder. Not 
 Karar: sunucu Cloudflare'de olacak (Go sunucusu `server/` referans olarak duruyor). Eski arayüz (Milanote benzeri tuval, 17 kart türü) alınıp bu deponun git mantığı üstüne oturtulacak. Mimari: pano başına bir Durable Object (SQLite), dosyalar R2'de, kimlik Supabase Auth.
 
 - [x] **Parça 1: arayüz + DO motoru, yerel** (`cf/`). `cf/worker` (BoardDO, WebSocket hibernation, alan alan LWW + mezar taşı, `txn`/`commit`/`reject`), `cf/shared` (sunucu ve tarayıcının ortak kullandığı `doc`, `validate`, `specs`, `stamp`), `cf/web` (arayüz, `sync/client.ts` ile canlı eşitleme, bağlantı kopunca bekleyen yazıların yeniden gönderilmesi). Yerel giriş `DEV_AUTH=1` ile ad yazarak. Çalıştırma: `cd cf && npm install && npm run dev` (http://127.0.0.1:8787). Test: `npm test` (vitest), `PW_CHANNEL=chrome npm run e2e` (iki sekmeli Playwright, yerel wrangler dev).
-- [ ] **Parça 2: sürümleme + Yjs.** Commit/dal/birleştirme DO üstünde, zengin metin için Yjs, geçmiş paneli.
+- [x] **Parça 2: sürümleme + Yjs.** Commit/dal/birleştirme DO üstünde, zengin metin için Yjs, geçmiş paneli. Ayrıntı: [mimari.md](mimari.md#15-cloudflare-sürümleme-dal-ve-yjs-m7-parça-2). Dallar ayrı DO değil, aynı DO'da ayrı canlı durum (gerekçe orada). Test: `npm test` (41), `PW_CHANNEL=chrome npm run e2e` (12).
 - [ ] **Parça 3: canlıya çıkış.** Deploy, Supabase Auth (HS256 doğrulaması hazır, giriş ekranı bağlanacak), kapı çalma ve sahiplik, bağlantı önizlemesi (SSRF korumalı), hız sınırları, atama listesi için üyelik.
 
 **Açık kalanlar (M7 parça 1):**
 
 - Yetki: giriş yapmış herkes pano id'sini bilirse açabilir; kapı çalma ve sahiplik parça 3'te.
 - Bağlantı önizlemesi yok (kart çalışır, önizleme boş); Assign listesi yalnız kendini gösterir.
-- Sürümleme ve Yjs yok: metin alanları şimdilik alan düzeyinde son yazan kazanır.
+
+**Açık kalanlar (M7 parça 2):**
+
+- Ücretsiz plan: her Yjs güncellemesi bir satır yazısı (günde 100 bin satır); istemci 250 ms'de bir toplar ama yoğun ortak yazım günlük payı yer. Y listeleri sıkıştırılmaz (sunucuda Yjs yok), kart başına 6 MB ve pano başına 20 bin güncelleme sınırı var.
+- Dal açmak tüm kart satırlarını kopyalar (5000 kart yaklaşık 50 bin satır yazısı); pano başına en çok 20 dal.
+- Depolama: ücretsiz planda tüm DO'lar için toplam SQLite depolaması 5 GB ile sınırlı; büyük panolar denenmedi. Satır başına 2 MB sınırı için büyük nesneler 500 bin karakterlik parçalara bölünür, çok büyük commit'ler `big` işaretlenir ve delta yerine tam görüntüyle eşitlenir.
+- R2'deki dosyalar için çöp toplama yok; dosya adresi `JWT_SECRET` ile anahtarlı HMAC-SHA256 (gizliyi değiştirmek yalnız tekilleştirmeyi bozar, erişimi bozmaz).
+- Canlı durumdan açılan dal ölü kart (mezar taşı) damgalarını taşımaz; merge mezar taşlarını yalnız commit ağaçları üzerinden bilir.
+- Çapraz tarihli (criss-cross) geçmişte ortak ata olarak ilk bulunan seçilir. Eski (Yjs'siz) notun tohumu iki sekmede aynı anda atılırsa `clientID=1` ile deterministik ve tekilleşir, ama yarış riski belgededir.
+- Geri dön, kaydedilmemiş değişiklikleri önce "Geri dönmeden önce otomatik kayıt" olarak commit'ler.
+- Geçmiş paneli yalnız tuvaldeki not kartlarını Yjs ile ortak yazdırır; sütun içi not, başlık ve belge penceresi hâlâ alan düzeyinde son yazan kazanır.

@@ -411,6 +411,28 @@ yalnız arayüzdedir.
 
 **Bilinen sınırlar (özet).** İzinler bellektedir: **sunucu yeniden başlarsa tüm konuk izinleri düşer** ve konuklar yeniden kapıyı çalar (sahip, yönetici ve üyeler etkilenmez, onların kaydı diskte). Hız sınırı sayaçları da süreç içidir. TLS'i bir ters vekil (reverse proxy) sağlar; `-trust-proxy` ile `X-Forwarded-*` okunur.
 
+## 15. Cloudflare: sürümleme, dal ve Yjs (M7 parça 2)
+
+Go sunucusunun M2 + M4 işi `cf/` içindeki Durable Object'e (DO) taşındı. Referans Go kodu (`server/`) değişmedi.
+
+**Depo.** `worker/repo.ts`: içerik adreslemeli nesne deposu (blob, tree, commit; hash = SHA-256 `"<tür> <bayt>\0<veri>"`, `shared/sha256.ts` eşzamanlı saf JS). Aynı içerik tek satır. Dallar `refs` tablosunda `heads/<dal>` ve ucu **CAS** ile ilerler (`expect` uymazsa 409 `ref_moved`). Bir commit'in ağacı değişmeyen kartların blob'unu yeniden yazmaz. Satır başına 2 MB sınırı için nesneler 500 bin karakterlik parçalara bölünür.
+
+**Dal = aynı DO, ayrı canlı durum.** Ayrı DO denendi ve seçilmedi:
+
+- Nesne deposu, ref'ler ve CAS dallar arasında tek atomik işlem ister; merge ve revert tek transaction olmalı. DO'lar arası RPC'de transaction yok.
+- Her dal kendi DO'sunda olsa nesneler kopyalanır, merge iki DO'yu birden kilitleyemez.
+- DO depolama sınırı DO başınadır; bölmek sınırı büyütmez, panoyu parçalar.
+
+Bu yüzden her tablo bir `br` sütunu taşır (`cards`, `edges`, `fields`, `commits`, `yupd`), her dalın canlı `Doc`'u ve `seq`'i ayrı tembel yüklenir (`entry(br)`), WebSocket oturumu dalını `?branch=` ile seçer ve yayın dala göre süzülür. Dal adı `^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$`, `main` ana dal, pano başına 20 dal. Eski (v1) şema ilk açılışta `main`'e taşınır.
+
+**Uçlar** (`/api/boards/:id/vc/...`): `GET log|branches|diff`, `POST commit|revert|branch|merge`, `DELETE branch?name=`. `diff` ucu bir commit hash'i ya da `live:<dal>` alır, alan alan fark verir. **Revert tek transaction ve kendisi de commit**: önce kaydedilmemiş durum otomatik commit'lenir, sonra hedef içerikle canlı durum arasındaki fark `reconcile` ile op'lara çevrilir ve sunucu damgasıyla (`srv`) yazılır, "Geri dön: <mesaj>" commit'i atılır. **Merge** üç yönlüdür (ortak ata, ours, theirs); çakışma alan alan döner (`ours`/`theirs`/`lww` stratejisi ya da kullanıcı `picks`), merge commit'inin iki ebeveyni vardır. Her yeni commit, geri dönüş, birleştirme ve dal olayı tüm bağlantılara `vc` mesajı olarak gider; geçmiş paneli 150 ms toplu yeniler.
+
+**Yjs.** Sunucu Yjs bilmez: yalnızca sıralar ve saklar. `card.yupdate` (istemci gönderebilir, idempotent) güncellemeyi kartın listesine ekler; `card.yreset` yalnız sunucudan gelir (revert/merge) ve listeyi hedef içerikteki liste ile değiştirir. İstemci (`sync/client.ts`) kart başına bir `Y.Doc` kurar, yerel düzenlemeleri 250 ms'de toplayıp yollar, `yreset` gelince belgeyi atar ve editörü yeniden kurar. Notun `d.text`/`d.doc` alanları eski istemciler ve arama için ayna olarak yazılmaya devam eder. Eski bir notun düz metni, kartın Y listesi boşsa ve kart açılışta zaten oradaysa, `clientID=1` ile sabit bir tohuma çevrilir; tohum ilk gerçek düzenlemeye kadar gönderilmez.
+
+**Go'dan ayrılıklar.** Notun ayna alanları (`d.doc`, `d.text`) Yjs'li kartta çakışmaz: Y'si değişen taraf kazanır, ikisi de değiştiyse `ours`. Y listeleri merge'de birleşir (önce `ours`). Dosyalar R2'de içerik özeti ile tekilleşir (`HMAC-SHA256`, adres içerikten türetilemez).
+
+**Sınırlar.** Ücretsiz plan payı, dal maliyeti ve kalanlar için [yol-haritasi.md](yol-haritasi.md) M7 parça 2 açık kalanlar.
+
 ## Bilinen sınırlar
 
 - Kimlik, kapı çalma ve hız sınırı bölüm 14'tedir; sınırları orada (izinler bellekte, harici kimlik sağlayıcı yok). Bir istemci başkasının adına yazamaz (damga `client` kontrolü); bağlantı kimliği hâlâ rastgele bir dizedir ama sunucu görünen adı hesaptan alır.
