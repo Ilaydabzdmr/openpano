@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
+import type { VcEvent } from '../../../../shared/protocol';
 import type { Op } from '../../../../shared/doc';
 import { getToken } from '../../auth';
 import { BoardClient } from '../../sync/client';
@@ -25,6 +26,8 @@ type Options = {
   /** Başkasının değişikliği uygulandığında (geri alma geçmişine yazılmasın diye). */
   onRemoteApplied: () => void;
   onBoardChange: (meta: BoardMeta | null) => void;
+  branch: string;
+  onVc: (event: VcEvent) => void;
 };
 
 /**
@@ -32,7 +35,7 @@ type Options = {
  * Yerel değişiklik → 350 ms bekleme → belge ile ekranın farkı op olarak gönderilir.
  * Uzak op → yalnız dokunduğu kart/bağlantı ekrana işlenir (sürüklenen kart hariç).
  */
-export const useBoardSync = ({ initial, nodes, edges, setNodes, setEdges, me, onRemoteApplied, onBoardChange }: Options) => {
+export const useBoardSync = ({ initial, nodes, edges, setNodes, setEdges, me, onRemoteApplied, onBoardChange, branch, onVc }: Options) => {
   const boardId = initial.meta.id;
   const latest = useRef({ nodes, edges });
   const client = useRef<BoardClient | null>(null);
@@ -44,13 +47,14 @@ export const useBoardSync = ({ initial, nodes, edges, setNodes, setEdges, me, on
   const pending = useRef<{ x: number | null; y: number | null } | null>(null);
   const lastSent = useRef<{ at: number; x: number | null; y: number | null }>({ at: 0, x: null, y: null });
   const timer = useRef<number | null>(null);
-  const cb = useRef({ onRemoteApplied, onBoardChange });
+  const cb = useRef({ onRemoteApplied, onBoardChange, onVc });
+  const [yEpoch, setYEpoch] = useState(0);
 
   useEffect(() => {
     latest.current = { nodes, edges };
   }, [nodes, edges]);
   useEffect(() => {
-    cb.current = { onRemoteApplied, onBoardChange };
+    cb.current = { onRemoteApplied, onBoardChange, onVc };
   });
 
   const flush = useCallback(() => {
@@ -110,8 +114,10 @@ export const useBoardSync = ({ initial, nodes, edges, setNodes, setEdges, me, on
     };
 
     const c = new BoardClient(
-      { boardId, doc: initial.doc, seq: initial.seq, token: getToken },
+      { boardId, doc: initial.doc, seq: initial.seq, token: getToken, branch },
       {
+        onYReset: () => setYEpoch((n) => n + 1),
+        onVc: (event) => cb.current.onVc(event),
         onStatus: setConnected,
         onPending: (n) => setSaveState(n > 0 ? 'saving' : 'saved'),
         onReject: () => setSaveState('error'),
@@ -173,6 +179,7 @@ export const useBoardSync = ({ initial, nodes, edges, setNodes, setEdges, me, on
       },
     );
     client.current = c;
+    setYEpoch((n) => n + 1); // not kartları ortak belgeye geçsin
     c.connect();
     return () => {
       flush();
@@ -186,7 +193,11 @@ export const useBoardSync = ({ initial, nodes, edges, setNodes, setEdges, me, on
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [boardId]);
 
-  return { saveState, peers, connected, cursors, sendCursor };
+  const getYDoc = useCallback((id: string) => client.current?.getYDoc(id) ?? null, []);
+
+  const canSeedY = useCallback((id: string) => client.current?.canSeed(id) ?? false, []);
+
+  return { saveState, peers, connected, cursors, sendCursor, getYDoc, canSeedY, yEpoch };
 };
 
 const edgeKey = (e: BoardEdge) => ({ s: e.source, t: e.target, sh: e.sourceHandle ?? null, th: e.targetHandle ?? null, l: e.label ?? null, st: e.data?.style ?? null });

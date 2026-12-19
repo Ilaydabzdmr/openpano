@@ -101,11 +101,16 @@ const UploadButton = ({ target, accept, label }: { target: Target; accept: strin
 /* ---------- Not ve başlık ---------- */
 
 const NoteBody = ({ data, target, onChange }: BodyProps<NoteData | HeadingData>) => {
-  const { editing } = useBoardActions();
+  const { editing, getYDoc, canSeedY, yEpoch } = useBoardActions();
   const isEditing = editing === targetKey(target);
+  // Yalnız tuvaldeki not kartı ortak düzenlenir (sütun içi, başlık ve belge penceresi değil).
+  const ydoc = data.kind === 'note' && !target.itemId ? getYDoc(target.nodeId) : null;
   return (
     <div className={data.kind === 'heading' ? styles.headingPad : styles.pad}>
       <RichText
+        key={ydoc ? yEpoch : 'plain'}
+        ydoc={ydoc ?? undefined}
+        seed={ydoc ? canSeedY(target.nodeId) : false}
         doc={data.doc}
         text={data.text}
         editable={isEditing}

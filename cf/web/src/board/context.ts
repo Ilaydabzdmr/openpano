@@ -7,6 +7,12 @@ export type Target = { nodeId: string; itemId?: string };
 export const targetKey = (t: Target) => (t.itemId ? `${t.nodeId}:${t.itemId}` : t.nodeId);
 
 export type BoardActions = {
+  /** Not metni için ortak (Yjs) belge; ortak düzenlenmeyen kartlarda null. */
+  getYDoc: (nodeId: string) => import('yjs').Doc | null;
+  /** Eski bir notun düz metni Yjs'e tohum olabilir mi. */
+  canSeedY: (nodeId: string) => boolean;
+  /** Sunucu bir kartın Yjs durumunu sıfırlayınca artar; editörler yeniden kurulur. */
+  yEpoch: number;
   me: BoardPeer;
   members: BoardPeer[];
   /** Pano kartına girer. */

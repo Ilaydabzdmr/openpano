@@ -10,7 +10,7 @@
 
 import { DurableObject } from 'cloudflare:workers';
 
-import { contentOf, diffContent, merge3, nextServerStamp, reconcile, type Conflict, type Content, type DiffEntry, type Pick, type Strategy } from '../shared/content';
+import { contentOf, emptyContent, diffContent, merge3, nextServerStamp, reconcile, type Conflict, type Content, type DiffEntry, type Pick, type Strategy } from '../shared/content';
 import { Doc, type Commit, type DocJSON, type Op, type Touch } from '../shared/doc';
 import { PROTOCOL_VERSION, type BoardMeta, type ClientMsg, type Peer, type ServerMsg, type VcEvent } from '../shared/protocol';
 import { LIMITS } from '../shared/specs';
@@ -196,6 +196,7 @@ export class BoardDO extends DurableObject<Env> {
 
   /** `ref`: commit hash'i ya da `live:<dal>` (dalın şimdiki canlı hâli). */
   private contentAt(ref: string): Content | VcErr {
+    if (ref === '') return emptyContent(); // ilk kaydın öncesi
     if (ref.startsWith('live:')) {
       const e = this.entry(ref.slice(5));
       return e ? contentOf(e.doc) : err('no such branch', 404);

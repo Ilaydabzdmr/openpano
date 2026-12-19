@@ -56,7 +56,7 @@ test('gorsel ve dosya R2ye yuklenir, geri okunur, baska sekmede gorunur', async 
   await expect.poll(async () => String((await serverCards(a, id)).find((c) => c.kind === 'image')?.fields.url), { timeout: 15_000 }).toMatch(/^\/api\/files\//);
   const image = (await serverCards(a, id)).find((c) => c.kind === 'image')!;
   const url = String(image.fields.url);
-  expect(url).toMatch(/^\/api\/files\/[0-9a-f-]{36}$/);
+  expect(url).toMatch(/^\/api\/files\/([0-9a-f-]{36}|[0-9a-f]{64})$/);
 
   // R2'den geri oku: gövde ve içerik türü aynı; oturumsuz da okunur (<img> başlık gönderemez).
   const got = await a.request.get(url);

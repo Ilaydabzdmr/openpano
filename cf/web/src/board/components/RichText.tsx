@@ -1,5 +1,8 @@
-import { useEffect, useLayoutEffect, useRef } from 'react';
-import { EditorContent, Extension, Node, mergeAttributes, useEditor, type Editor, type JSONContent } from '@tiptap/react';
+import { useEffect, useLayoutEffect, useMemo, useRef } from 'react';
+import { EditorContent, Extension, Node, getSchema, mergeAttributes, useEditor, type Editor, type JSONContent } from '@tiptap/react';
+import Collaboration, { isChangeOrigin } from '@tiptap/extension-collaboration';
+import { prosemirrorJSONToYXmlFragment } from '@tiptap/y-tiptap';
+import * as Y from 'yjs';
 import StarterKit from '@tiptap/starter-kit';
 import { Color, FontSize, TextStyle } from '@tiptap/extension-text-style';
 import Highlight from '@tiptap/extension-highlight';
@@ -8,6 +11,7 @@ import { Placeholder } from '@tiptap/extensions';
 import { useNavigate } from 'react-router-dom';
 
 import { stableKey } from '../api';
+import { SEED } from '../../sync/client';
 import { useBoardActions } from '../context';
 import styles from './Board.module.css';
 
@@ -38,12 +42,14 @@ const TextStyleKeys = Extension.create({
   },
 });
 
-export const richExtensions = (placeholder: string) => [
+export const richExtensions = (placeholder: string, collab = false) => [
   TextStyleKeys,
   StarterKit.configure({
     heading: { levels: [1, 2] },
     // Başlık kartında imleç alttaki boş paragrafa kaçmasın.
     trailingNode: false,
+    // Ortak düzenlemede geri alma Yjs'ten gelir (başkasının yazısını geri almasın).
+    ...(collab ? { undoRedo: false as const } : {}),
     link: { openOnClick: false, autolink: true, protocols: ['http', 'https', 'mailto'], HTMLAttributes: { rel: 'noreferrer noopener', target: '_blank' } },
   }),
   TextStyle,
@@ -70,10 +76,29 @@ type Props = {
   /** Düzenleme modu açılınca imleç sona gitsin. */
   focusOnEdit?: boolean;
   onReady?: (editor: Editor) => void;
+  /** Verilirse metin Yjs ile ortak düzenlenir; doc/text yalnız eski istemciler için ayna olarak yazılır. */
+  ydoc?: Y.Doc;
+  /** Y listesi boşsa doc/text'ten tohum at (eski notlar). */
+  seed?: boolean;
+};
+
+/** Y.Doc henüz boşsa ve kartın düz içeriği varsa, ondan sabit tohum üretir (her sekmede aynı bayt). */
+const seedFromMirror = (ydoc: Y.Doc, doc: JSONContent | undefined, text: string, placeholder: string) => {
+  if (Y.encodeStateVector(ydoc).length > 1) return;
+  const mirror = doc ?? (text ? textToDoc(text) : undefined);
+  if (!mirror || !text.trim()) return;
+  const tmp = new Y.Doc();
+  tmp.clientID = 1;
+  try {
+    prosemirrorJSONToYXmlFragment(getSchema(richExtensions(placeholder, true)), mirror, tmp.getXmlFragment('default'));
+    Y.applyUpdate(ydoc, Y.encodeStateAsUpdate(tmp), SEED);
+  } catch (error) {
+    console.warn('Yjs seed failed:', error);
+  }
 };
 
 /** Notlar, başlıklar ve belgeler için zengin metin. Düzenleme modunda değilken kart sürüklenebilir. */
-export const RichText = ({ doc, text = '', editable, placeholder = 'Bir şey yaz…', className, onChange, focusOnEdit = true, onReady }: Props) => {
+export const RichText = ({ doc, text = '', editable, placeholder = 'Bir şey yaz…', className, onChange, focusOnEdit = true, onReady, ydoc, seed = false }: Props) => {
   const { setActiveEditor, activeEditor } = useBoardActions();
   const navigate = useNavigate();
   const changeRef = useRef(onChange);
@@ -82,19 +107,27 @@ export const RichText = ({ doc, text = '', editable, placeholder = 'Bir şey yaz
   });
   const lastSent = useRef(stableKey(doc ?? null));
 
-  const editor = useEditor({
-    extensions: richExtensions(placeholder),
-    content: doc ?? textToDoc(text),
+  useMemo(() => {
+    if (ydoc && seed) seedFromMirror(ydoc, doc, text, placeholder);
+  }, [ydoc]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const editor = useEditor(
+    {
+    extensions: ydoc ? [...richExtensions(placeholder, true), Collaboration.configure({ document: ydoc, field: 'default' })] : richExtensions(placeholder),
+    content: ydoc ? undefined : doc ?? textToDoc(text),
     editable,
     immediatelyRender: true,
     shouldRerenderOnTransaction: false,
-    onUpdate: ({ editor: e }) => {
+    onUpdate: ({ editor: e, transaction }) => {
+      if (ydoc && isChangeOrigin(transaction)) return;
       const json = e.getJSON();
       lastSent.current = stableKey(json);
       changeRef.current(json, e.getText({ blockSeparator: '\n' }));
     },
     onFocus: ({ editor: e }) => setActiveEditor(e),
-  });
+    },
+    [ydoc],
+  );
 
   useEffect(() => {
     onReady?.(editor);
@@ -120,7 +153,7 @@ export const RichText = ({ doc, text = '', editable, placeholder = 'Bir şey yaz
   // Başkasının değişikliği: yazarken değil, editör boştayken uygula.
   useEffect(() => {
     const incoming = stableKey(doc ?? null);
-    if (!doc || incoming === lastSent.current || editor.isFocused) return;
+    if (ydoc || !doc || incoming === lastSent.current || editor.isFocused) return;
     lastSent.current = incoming;
     editor.commands.setContent(doc, { emitUpdate: false });
   }, [doc, editor]);
