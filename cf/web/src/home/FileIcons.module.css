@@ -1,0 +1,36 @@
+.tile {
+  flex: none;
+  display: inline-grid;
+  place-items: center;
+  width: 32px;
+  height: 28px;
+  border-radius: 8px;
+  font-family: var(--font-code);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  color: var(--color-ink);
+  background: var(--color-surface-muted);
+}
+.code {
+  background: var(--color-pastel-blue);
+}
+.doc {
+  background: var(--color-pastel-yellow);
+}
+.data {
+  background: var(--color-pastel-green);
+}
+.style {
+  background: var(--color-pastel-red);
+}
+.web {
+  background: var(--color-action-tint);
+}
+.plain {
+  background: var(--color-surface-muted);
+}
+.folder {
+  background: var(--color-ink);
+  color: var(--color-on-dark);
+}

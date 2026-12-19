@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 
 import { isMarkdown, langOf, MAX_INLINE, PROJECT_QUOTA } from '../../../shared/filetypes';
 import { ApiError, fileRemove, fileText, fileTree, fileUpload, rawUrl, saveFiles, type FileEntry, type FileTree } from './api';
+import { FileIcon, FolderIcon, TrashIcon } from './FileIcons';
 import { Markdown } from './Markdown';
 import styles from './FileExplorer.module.css';
 
@@ -35,6 +36,7 @@ export const FileExplorer = ({ projectId, canWrite }: { projectId: string; canWr
   const [composing, setComposing] = useState(false);
   const [newPath, setNewPath] = useState('');
   const [newBody, setNewBody] = useState('');
+  const [confirming, setConfirming] = useState<string | null>(null);
   const pick = useRef<HTMLInputElement>(null);
 
   const load = useCallback(() => {
@@ -89,6 +91,7 @@ export const FileExplorer = ({ projectId, canWrite }: { projectId: string; canWr
     }
   };
   const remove = async (e: FileEntry) => {
+    setConfirming(null);
     await fileRemove(projectId, e.path).catch(() => setMsg('Silinemedi.'));
     if (open?.path === e.path) setOpen(null);
     load();
@@ -117,11 +120,13 @@ export const FileExplorer = ({ projectId, canWrite }: { projectId: string; canWr
             </span>
           ))}
         </nav>
-        <span className={styles.quota} title="Geçmiş sürümler dahil toplam dosya boyutu">
-          <span className={styles.meter} aria-hidden="true">
+        <span className={`${styles.quota} ${pct >= 95 ? styles.qFull : pct >= 80 ? styles.qHigh : ''}`} title="Geçmiş sürümler dahil toplam dosya boyutu" data-testid="quota">
+          <span className={styles.qText}>
+            <strong>{kb(tree?.usage ?? 0)}</strong> / {kb(PROJECT_QUOTA)} kullanıldı
+          </span>
+          <span className={styles.meter} role="progressbar" aria-label="Dosya kotası" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
             <span style={{ width: `${Math.max(pct, tree?.usage ? 2 : 0)}%` }} />
           </span>
-          {kb(tree?.usage ?? 0)} / {kb(PROJECT_QUOTA)}
         </span>
         {canWrite ? (
           <div className={styles.actions}>
@@ -183,20 +188,30 @@ export const FileExplorer = ({ projectId, canWrite }: { projectId: string; canWr
             ) : null}
             {tree.entries.map((e) => {
               const st = e.kind === 'blob' ? statusOf(e.path) : undefined;
+              const asking = confirming === e.path;
               return (
                 <li key={e.path} className={`${styles.row} ${open?.path === e.path ? styles.active : ''}`}>
                   <button type="button" className={styles.rowMain} onClick={() => (e.kind === 'tree' ? setDir(e.path) : setOpen(e))} data-testid="file-row">
-                    <span className={styles.icon} aria-hidden="true">
-                      {e.kind === 'tree' ? '▸' : '·'}
-                    </span>
+                    {e.kind === 'tree' ? <FolderIcon /> : <FileIcon name={e.name} />}
                     <span className={styles.name}>{e.name}{e.kind === 'tree' ? '/' : ''}</span>
-                    <span className={styles.size}>{e.kind === 'tree' ? `${e.count} dosya` : kb(e.size ?? 0)}</span>
                     {st ? <span className={`${styles.tag} ${styles[st]}`}>{STATUS[st]}</span> : null}
+                    <span className={styles.size}>{e.kind === 'tree' ? `${e.count} dosya` : kb(e.size ?? 0)}</span>
                   </button>
                   {canWrite && e.kind === 'blob' ? (
-                    <button type="button" className={styles.del} aria-label={`${e.name} dosyasını sil`} onClick={() => void remove(e)}>
-                      Sil
-                    </button>
+                    asking ? (
+                      <span className={styles.confirm} role="group" aria-label={`${e.name} silinsin mi`}>
+                        <button type="button" className={styles.confirmYes} onClick={() => void remove(e)} autoFocus>
+                          Sil
+                        </button>
+                        <button type="button" className={styles.confirmNo} onClick={() => setConfirming(null)}>
+                          Vazgeç
+                        </button>
+                      </span>
+                    ) : (
+                      <button type="button" className={styles.del} aria-label={`${e.name} dosyasını sil`} onClick={() => setConfirming(e.path)}>
+                        <TrashIcon />
+                      </button>
+                    )
                   ) : null}
                 </li>
               );
@@ -204,9 +219,7 @@ export const FileExplorer = ({ projectId, canWrite }: { projectId: string; canWr
             {deleted.map((c) => (
               <li key={c.path} className={styles.row}>
                 <span className={styles.rowMain}>
-                  <span className={styles.icon} aria-hidden="true">
-                    ·
-                  </span>
+                  <FileIcon name={c.path.split('/').pop() ?? ''} />
                   <span className={`${styles.name} ${styles.gone}`}>{c.path.split('/').pop()}</span>
                   <span className={`${styles.tag} ${styles.deleted}`}>silindi</span>
                 </span>
