@@ -91,8 +91,11 @@ export const seedBoardCards = (boardId: string, nodes: BoardNode[]): Promise<voi
 /** Üyelik/rol yok: Assign listesi arayüzde yalnız kendini gösterir. */
 export const loadBoardMembers = async (): Promise<BoardPeer[]> => [];
 
-/** Bağlantı önizlemesi: sunucu tarafı getirme (SSRF riski) M7 parça 3'e bırakıldı. */
-export const fetchLinkPreview = async (_url: string): Promise<LinkPreview | null> => null;
+/** Bağlantı önizlemesi: sunucu adrese gider (worker/preview.ts, SSRF korumalı); görseli tarayıcı doğrudan https'ten yükler. */
+export const fetchLinkPreview = async (url: string): Promise<LinkPreview | null> => {
+  const res = await call<{ preview: LinkPreview | null }>(`/api/preview?url=${encodeURIComponent(url)}`);
+  return res.preview;
+};
 
 export type UploadedFile = { url: string; name: string; size: number; contentType: string };
 

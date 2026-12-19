@@ -248,6 +248,9 @@ const safeHref = (value: string | undefined) => {
   }
 };
 
+/** Önizleme görseli/simgesi yalnız https olur (belge başka birinin yazdığı veri olabilir). */
+const httpsSrc = (value: string | undefined) => (value && /^https:\/\//i.test(value) ? value : undefined);
+
 const normalizeUrl = (value: string) => {
   const v = value.trim();
   if (!v) return '';
@@ -282,7 +285,7 @@ const LinkBody = ({ data, onChange }: BodyProps<LinkData>) => {
     if (!host || data.preview) return;
     let active = true;
     fetchLinkPreview(data.url)
-      .then((preview) => active && preview && onChange({ preview, title: data.title || preview.title || '' }))
+      .then((preview) => active && onChange({ preview: preview ?? {}, ...(preview?.title && !data.title ? { title: preview.title } : {}) }))
       .catch(() => undefined);
     return () => {
       active = false;
@@ -309,16 +312,18 @@ const LinkBody = ({ data, onChange }: BodyProps<LinkData>) => {
       </div>
     );
   }
-  const showPreview = data.showPreview !== false && Boolean(data.preview?.image);
+  const image = httpsSrc(data.preview?.image);
+  const icon = httpsSrc(data.preview?.icon);
+  const showPreview = data.showPreview !== false && Boolean(image);
   const showInfo = data.showInfo !== false;
   return (
     <div className={styles.linkCard}>
-      {showPreview ? <img className={styles.linkImage} src={data.preview!.image} alt="" draggable={false} referrerPolicy="no-referrer" /> : null}
+      {showPreview ? <img className={styles.linkImage} src={image} alt="" draggable={false} loading="lazy" referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.style.display = 'none')} /> : null}
       {showInfo || !showPreview ? (
         <div className={styles.linkInfo}>
           <div className={styles.linkSite}>
-            {data.preview?.icon ? <img src={data.preview.icon} alt="" width={14} height={14} referrerPolicy="no-referrer" /> : <Icon d={ICONS.link} size={13} />}
-            <span>{data.url.replace(/^https?:\/\//, '').replace(/\/$/, '')}</span>
+            {icon ? <img src={icon} alt="" width={14} height={14} referrerPolicy="no-referrer" onError={(e) => (e.currentTarget.style.display = 'none')} /> : <Icon d={ICONS.link} size={13} />}
+            <span>{data.preview?.site || host}</span>
           </div>
           <a className={`${styles.linkTitle} nodrag`} href={safeHref(data.url)} target="_blank" rel="noreferrer noopener">
             {data.title || data.preview?.title || host}

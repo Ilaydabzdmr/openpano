@@ -12,6 +12,7 @@ import { explore, projects } from './home';
 import { boardAccess, handleProjectRoute, project, projectAccess } from './projects';
 import { canEdit } from '../shared/roles';
 import { checkLimit, type LimitEnv } from './limits';
+import { handlePreview } from './preview';
 import type { Pick, Strategy } from '../shared/content';
 
 export { BoardDO, DirectoryDO, InboxDO, ProjectDO };
@@ -95,6 +96,12 @@ export default {
       if (!readable && !socket) return fail(401, 'sign in required');
     }
     if (path === '/api/explore' && req.method === 'GET') return explore(env, user, url, ip);
+    // Bağlantı önizlemesi: yalnız girişli; kullanıcı başına dar sınır, sonuç Cache API'de tutulur.
+    if (path === '/api/preview' && req.method === 'GET') {
+      if (!user) return fail(401, 'sign in required');
+      const cache = typeof caches === 'undefined' ? null : (caches as unknown as { default: Cache }).default;
+      return handlePreview(url, { cache, limit: () => checkLimit(env, 'preview', user.id) });
+    }
     if (path === '/api/projects') return user ? projects(req, env, user) : fail(401, 'sign in required');
 
     // Yazan uçlar kullanıcı başına sayılır; GET (okuma) yalnız IP sınırına tabidir.

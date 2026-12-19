@@ -37,7 +37,9 @@
     { "name": "RATE_INVITE", "namespace_id": "7107", "simple": { "limit": 10, "period": 60 } },
     { "name": "RATE_UPLOAD", "namespace_id": "7108", "simple": { "limit": 30, "period": 60 } },
     { "name": "RATE_REVIEW", "namespace_id": "7109", "simple": { "limit": 30, "period": 60 } },
-    { "name": "RATE_EXPLORE", "namespace_id": "7110", "simple": { "limit": 60, "period": 60 } }
+    { "name": "RATE_EXPLORE", "namespace_id": "7110", "simple": { "limit": 60, "period": 60 } },
+    // Bağlantı önizlemesi (SSRF korumalı getirme): kullanıcı başına dakikada 20
+    { "name": "RATE_PREVIEW", "namespace_id": "7111", "simple": { "limit": 20, "period": 60 } }
   ],
   "observability": { "enabled": true }
 }

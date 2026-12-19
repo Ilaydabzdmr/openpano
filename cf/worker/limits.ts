@@ -7,7 +7,7 @@ export interface Limiter {
   limit(options: { key: string }): Promise<{ success: boolean }>;
 }
 
-export type LimitKind = 'ip' | 'create' | 'write' | 'ws' | 'contact' | 'project' | 'invite' | 'upload' | 'review' | 'explore';
+export type LimitKind = 'ip' | 'create' | 'write' | 'ws' | 'contact' | 'project' | 'invite' | 'upload' | 'review' | 'explore' | 'preview';
 
 export interface LimitEnv {
   RATE_IP?: Limiter;
@@ -21,9 +21,11 @@ export interface LimitEnv {
   RATE_UPLOAD?: Limiter;
   RATE_REVIEW?: Limiter;
   RATE_EXPLORE?: Limiter;
+  /** Bağlantı önizlemesi: sunucu dışarı istek atar, kullanıcı başına dar tutulur. */
+  RATE_PREVIEW?: Limiter;
 }
 
-const BINDING = { ip: 'RATE_IP', create: 'RATE_CREATE', write: 'RATE_WRITE', ws: 'RATE_WS', contact: 'RATE_CONTACT', project: 'RATE_PROJECT', invite: 'RATE_INVITE', upload: 'RATE_UPLOAD', review: 'RATE_REVIEW', explore: 'RATE_EXPLORE' } as const;
+const BINDING = { ip: 'RATE_IP', create: 'RATE_CREATE', write: 'RATE_WRITE', ws: 'RATE_WS', contact: 'RATE_CONTACT', project: 'RATE_PROJECT', invite: 'RATE_INVITE', upload: 'RATE_UPLOAD', review: 'RATE_REVIEW', explore: 'RATE_EXPLORE', preview: 'RATE_PREVIEW' } as const;
 
 /** wrangler'daki `period` ile aynı olmalı (Retry-After için). */
 export const PERIOD_SEC = 60;
