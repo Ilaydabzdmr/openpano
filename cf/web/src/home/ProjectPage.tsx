@@ -43,16 +43,16 @@ export const ProjectPage = () => {
           </>
         ) : state === 'missing' ? (
           <div className={homeStyles.state}>
-            <p>Bu proje bulunamadı.</p>
+            <p>This project was not found.</p>
             <Link to="/" className={homeStyles.primary}>
-              Ana sayfaya dön
+              Back to home
             </Link>
           </div>
         ) : state === 'error' || !data ? (
           <div className={homeStyles.state} role="alert">
-            <p>Proje yüklenemedi.</p>
+            <p>The project could not be loaded.</p>
             <button type="button" className={homeStyles.secondary} onClick={load}>
-              Tekrar dene
+              Try again
             </button>
           </div>
         ) : (
@@ -64,7 +64,7 @@ export const ProjectPage = () => {
               </div>
               {data.description ? <p className={homeStyles.lead}>{data.description}</p> : null}
               <p className={homeStyles.meta}>
-                Sahip: {data.owner.name} · {data.boardCount} pano · güncellendi: {ago(data.updatedAt)}
+                Owner: {data.owner.name} · {data.boardCount} {data.boardCount === 1 ? 'board' : 'boards'} · updated {ago(data.updatedAt)}
               </p>
               <div className={styles.actionRow}>
                 <JoinAction
@@ -77,7 +77,7 @@ export const ProjectPage = () => {
                 />
                 {data.myRole ? (
                   <Link to={`/pano/${data.id}`} className={homeStyles.secondary}>
-                    Panoyu aç
+                    Open board
                   </Link>
                 ) : null}
               </div>
@@ -85,19 +85,19 @@ export const ProjectPage = () => {
                 {notice}
               </p>
             </header>
-            {!data.myRole ? <p className={styles.readOnly}>Bu projeyi salt okunur görüyorsun.</p> : null}
+            {!data.myRole ? <p className={styles.readOnly}>You are viewing this project read-only.</p> : null}
             <section aria-labelledby="boards-h" className={homeStyles.section}>
               <h2 id="boards-h" className={homeStyles.h2}>
-                Panolar
+                Boards
               </h2>
               {data.boards.length === 0 ? (
-                <p className={homeStyles.meta}>Bu projede henüz pano yok.</p>
+                <p className={homeStyles.meta}>This project has no boards yet.</p>
               ) : (
                 <div className={homeStyles.grid}>
                   {data.boards.map((b) => (
                     <Link key={b.id} to={`/pano/${b.id}`} className={homeStyles.card} data-testid="board-card">
                       <h3 className={homeStyles.cardTitle}>{b.title}</h3>
-                      <p className={homeStyles.meta}>güncellendi: {ago(b.updatedAt)}</p>
+                      <p className={homeStyles.meta}>updated {ago(b.updatedAt)}</p>
                     </Link>
                   ))}
                 </div>

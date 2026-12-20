@@ -87,8 +87,8 @@ export class ProposalStore {
 
   open(input: { title: unknown; body: unknown; branch: string }, author: { id: string; name: string }, now: number): Proposal | PErr {
     const title = clip(input.title, TITLE_MAX);
-    if (!title) return fail(400, 'bad_title', 'başlık gerekli');
-    if (this.openFor(input.branch)) return fail(409, 'exists', 'bu dal için açık bir öneri var');
+    if (!title) return fail(400, 'bad_title', 'title is required');
+    if (this.openFor(input.branch)) return fail(409, 'exists', 'there is already an open proposal for this branch');
     const row = this.rows<{ id: number }>(
       `INSERT INTO proposal (title, body, branch, author_id, author_name, state, created, updated) VALUES (?, ?, ?, ?, ?, 'open', ?, ?) RETURNING id`,
       title,
@@ -121,9 +121,9 @@ export class ProposalStore {
   }
 
   addReview(pid: number, who: { id: string; name: string }, state: unknown, head: string, body: unknown, now: number): Review | PErr {
-    if (state !== 'approved' && state !== 'changes_requested') return fail(400, 'bad_state', 'karar approved ya da changes_requested olmalı');
+    if (state !== 'approved' && state !== 'changes_requested') return fail(400, 'bad_state', 'decision must be approved or changes_requested');
     const text = clip(body, COMMENT_MAX);
-    if (state === 'changes_requested' && !text) return fail(400, 'bad_body', 'değişiklik isterken kısa bir açıklama yaz');
+    if (state === 'changes_requested' && !text) return fail(400, 'bad_body', 'add a short note when requesting changes');
     const row = this.rows<{ id: number }>(`INSERT INTO review (pid, reviewer_id, reviewer_name, state, head, body, at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`, pid, who.id, who.name, state, head, text, now)[0];
     this.touch(pid, now);
     return this.reviews(pid).find((r) => r.id === row.id)!;
@@ -137,10 +137,10 @@ export class ProposalStore {
 
   addComment(pid: number, who: { id: string; name: string }, anchor: unknown, body: unknown, head: string, now: number): Comment | PErr {
     const text = clip(body, COMMENT_MAX);
-    if (!text) return fail(400, 'bad_body', 'yorum boş olamaz');
+    if (!text) return fail(400, 'bad_body', 'comment cannot be empty');
     const a = parseAnchor(anchor);
-    if (a === 'bad') return fail(400, 'bad_anchor', 'geçersiz çapa');
-    if ((this.rows<{ n: number }>(`SELECT COUNT(*) AS n FROM comment WHERE pid = ?`, pid)[0]?.n ?? 0) >= MAX_COMMENTS) return fail(409, 'too_many', `bir öneride en çok ${MAX_COMMENTS} yorum olur`);
+    if (a === 'bad') return fail(400, 'bad_anchor', 'invalid anchor');
+    if ((this.rows<{ n: number }>(`SELECT COUNT(*) AS n FROM comment WHERE pid = ?`, pid)[0]?.n ?? 0) >= MAX_COMMENTS) return fail(409, 'too_many', `a proposal can have at most ${MAX_COMMENTS} comments`);
     const row = this.rows<{ id: number }>(`INSERT INTO comment (pid, author_id, author_name, anchor, body, head, at) VALUES (?, ?, ?, ?, ?, ?, ?) RETURNING id`, pid, who.id, who.name, a ? JSON.stringify(a) : null, text, head, now)[0];
     this.touch(pid, now);
     return this.comments(pid).find((c) => c.id === row.id)!;

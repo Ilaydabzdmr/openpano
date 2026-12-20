@@ -35,7 +35,7 @@ const call = async <T,>(path: string, method = 'GET', body?: unknown): Promise<R
   const res = await authedFetch(`/api/p/${path}`, { method, headers, body: body === undefined ? undefined : JSON.stringify(body) });
   const data = (await res.json().catch(() => null)) as Record<string, unknown> | null;
   if (res.ok) return { ok: true, data: data as T };
-  return { ok: false, status: res.status, code: String(data?.code ?? ''), error: String(data?.error ?? `Hata ${res.status}`), conflicts: data?.conflicts as Conflict[] | undefined, fileConflicts: data?.fileConflicts as string[] | undefined };
+  return { ok: false, status: res.status, code: String(data?.code ?? ''), error: String(data?.error ?? `Error ${res.status}`), conflicts: data?.conflicts as Conflict[] | undefined, fileConflicts: data?.fileConflicts as string[] | undefined };
 };
 
 const base = (pid: string) => `${encodeURIComponent(pid)}/proposals`;

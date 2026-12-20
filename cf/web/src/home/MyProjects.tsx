@@ -8,9 +8,9 @@ import { ProjectCard } from './ProjectCard';
 
 type Filter = 'all' | 'owner' | 'member';
 const FILTERS: [Filter, string][] = [
-  ['all', 'Hepsi'],
-  ['owner', 'Sahibi olduğum'],
-  ['member', 'Üyesi olduğum'],
+  ['all', 'All'],
+  ['owner', 'Owned by me'],
+  ['member', 'Member'],
 ];
 
 export const MyProjects = () => {
@@ -29,9 +29,9 @@ export const MyProjects = () => {
     <section aria-labelledby="mine-h" className={styles.section}>
       <div className={styles.sectionHead}>
         <h2 id="mine-h" className={styles.h2}>
-          Projelerim
+          My projects
         </h2>
-        <div className={styles.segment} role="group" aria-label="Proje filtresi">
+        <div className={styles.segment} role="group" aria-label="Project filter">
           {FILTERS.map(([key, label]) => (
             <button key={key} type="button" className={styles.segBtn} aria-pressed={filter === key} onClick={() => setFilter(key)}>
               {label}
@@ -40,22 +40,22 @@ export const MyProjects = () => {
         </div>
       </div>
       {failed ? (
-        <Problem text="Projelerin yüklenemedi." action="Tekrar dene" onAction={load} />
+        <Problem text="Your projects could not be loaded." action="Try again" onAction={load} />
       ) : list === null ? (
         <Skeletons n={3} />
       ) : list.length === 0 ? (
         <div className={styles.state}>
-          <p>Henüz projen yok.</p>
+          <p>You have no projects yet.</p>
           <Link to="/yeni" className={styles.primary}>
-            İlk projeni oluştur
+            Create your first project
           </Link>
-          <p className={styles.meta}>Aşağıdan açık projelere de göz atabilirsin.</p>
+          <p className={styles.meta}>You can also browse public projects below.</p>
         </div>
       ) : shown.length === 0 ? (
         <div className={styles.state}>
-          <p>Bu filtrede proje yok.</p>
+          <p>No projects match this filter.</p>
           <button type="button" className={styles.secondary} onClick={() => setFilter('all')}>
-            Hepsini göster
+            Show all
           </button>
         </div>
       ) : (
@@ -64,7 +64,7 @@ export const MyProjects = () => {
             <ProjectCard key={p.id} project={p} variant="mine" />
           ))}
           <Link to="/yeni" className={styles.newCard}>
-            + Yeni proje
+            + New project
           </Link>
         </div>
       )}

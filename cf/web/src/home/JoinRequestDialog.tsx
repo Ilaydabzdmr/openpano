@@ -22,8 +22,8 @@ export const JoinRequestDialog = ({ projectId, onDone, onClose }: { projectId: s
     } catch (e) {
       if (e instanceof ApiError && e.status === 409 && e.code === 'pending') onDone('pending');
       else if (e instanceof ApiError && e.status === 409 && e.code === 'member') window.location.reload();
-      else if (e instanceof ApiError && e.status === 409) setError('Tekrar istek gönderemezsin.');
-      else if (!(e instanceof ApiError && e.status === 429)) setError('İstek gönderilemedi. Tekrar dene.');
+      else if (e instanceof ApiError && e.status === 409) setError('You cannot send another request.');
+      else if (!(e instanceof ApiError && e.status === 429)) setError('The request could not be sent. Try again.');
       setBusy(false);
     }
   };
@@ -32,12 +32,12 @@ export const JoinRequestDialog = ({ projectId, onDone, onClose }: { projectId: s
     <div className={styles.overlay} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div className={styles.dialog} role="dialog" aria-modal="true" aria-labelledby="jr-h">
         <h2 id="jr-h" className={styles.title}>
-          Katılma isteği
+          Request to join
         </h2>
-        <p className={styles.muted}>İstek proje sahibine ve yöneticilerine gider. Onaylanırsa rolünü onlar belirler.</p>
+        <p className={styles.muted}>The request goes to the project owner and maintainers. If approved, they choose your role.</p>
         <label className={styles.field}>
-          Not (isteğe bağlı)
-          <textarea className={styles.input} rows={3} maxLength={200} placeholder="Kendini kısaca tanıt (isteğe bağlı)" value={note} onChange={(e) => setNote(e.target.value)} autoFocus />
+          Note (optional)
+          <textarea className={styles.input} rows={3} maxLength={200} placeholder="Introduce yourself briefly (optional)" value={note} onChange={(e) => setNote(e.target.value)} autoFocus />
           <span className={styles.counter}>{note.length}/200</span>
         </label>
         {error ? (
@@ -47,10 +47,10 @@ export const JoinRequestDialog = ({ projectId, onDone, onClose }: { projectId: s
         ) : null}
         <div className={styles.footerBar}>
           <button type="button" className={styles.secondary} onClick={onClose}>
-            Vazgeç
+            Cancel
           </button>
           <button type="button" className={styles.primary} onClick={() => void send()} disabled={busy}>
-            {busy ? 'Gönderiliyor...' : 'Gönder'}
+            {busy ? 'Sending...' : 'Send request'}
           </button>
         </div>
       </div>

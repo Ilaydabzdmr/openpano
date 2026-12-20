@@ -7,8 +7,8 @@ import { Home } from './Home';
 import styles from './Project.module.css';
 
 const OPTIONS: { value: Visibility; title: string; text: string }[] = [
-  { value: 'private', title: 'Gizli', text: 'Yalnız eklediğin kişiler görür. Keşfette çıkmaz.' },
-  { value: 'public', title: 'Açık', text: 'Herkes görüp gezebilir; düzenleme için senin onayın gerekir.' },
+  { value: 'private', title: 'Private', text: 'Only people you add can see it. Not listed in Explore.' },
+  { value: 'public', title: 'Public', text: 'Anyone can view it; editing needs your approval.' },
 ];
 
 /** `/yeni`: tek form. Masaüstünde ana sayfanın üstünde modal, mobilde tam sayfa (aynı bileşen, CSS ile). */
@@ -24,7 +24,7 @@ export const NewProject = () => {
   const back = () => (here.key !== 'default' ? navigate(-1) : navigate('/'));
 
   useEffect(() => {
-    document.title = 'Yeni proje · openpano';
+    document.title = 'New project · openpano';
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && back();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -36,7 +36,7 @@ export const NewProject = () => {
     setNameError('');
     setFormError('');
     if (!name.trim()) {
-      setNameError('Proje adı boş olamaz.');
+      setNameError('Project name cannot be empty.');
       return;
     }
     setBusy(true);
@@ -44,9 +44,9 @@ export const NewProject = () => {
       const p = await createProject({ name: name.trim(), description: description.trim(), visibility });
       navigate(`/p/${p.id}`, { replace: true });
     } catch (err) {
-      if (err instanceof ApiError && err.status === 409) setNameError('Bu adla bir projen zaten var.');
-      else if (err instanceof ApiError && err.status === 400) setNameError('Proje adı 1-60 karakter olmalı.');
-      else if (!(err instanceof ApiError && err.status === 429)) setFormError('Proje oluşturulamadı. Tekrar dene.');
+      if (err instanceof ApiError && err.status === 409) setNameError('You already have a project with this name.');
+      else if (err instanceof ApiError && err.status === 400) setNameError('Project name must be 1-60 characters.');
+      else if (!(err instanceof ApiError && err.status === 429)) setFormError('Project could not be created. Try again.');
       setBusy(false);
     }
   };
@@ -79,12 +79,12 @@ export const NewProject = () => {
             </p>
           ) : null}
           <label className={styles.field}>
-            Açıklama (isteğe bağlı)
+            Description (optional)
             <textarea className={styles.input} rows={3} value={description} onChange={(e) => setDescription(e.target.value)} maxLength={280} />
             <span className={styles.counter}>{description.length}/280</span>
           </label>
           <fieldset className={styles.choices}>
-            <legend className={styles.legend}>Görünürlük</legend>
+            <legend className={styles.legend}>Visibility</legend>
             {OPTIONS.map((o) => (
               <label key={o.value} className={styles.choice} data-checked={visibility === o.value}>
                 <input type="radio" name="visibility" value={o.value} checked={visibility === o.value} onChange={() => setVisibility(o.value)} />
@@ -95,13 +95,13 @@ export const NewProject = () => {
               </label>
             ))}
           </fieldset>
-          {visibility === 'public' ? <p className={styles.warn}>Açık projedeki panoları giriş yapmayanlar da okuyabilir.</p> : null}
+          {visibility === 'public' ? <p className={styles.warn}>Anyone, including people who are not logged in, can read the boards in a public project.</p> : null}
           <div className={styles.footerBar}>
             <button type="button" className={styles.secondary} onClick={back}>
-              Vazgeç
+              Cancel
             </button>
             <button type="submit" className={styles.primary} disabled={busy}>
-              {busy ? 'Oluşturuluyor...' : 'Projeyi oluştur'}
+              {busy ? 'Creating...' : 'Create project'}
             </button>
           </div>
         </form>

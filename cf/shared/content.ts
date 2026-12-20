@@ -109,7 +109,7 @@ const fieldDiffs = (a: Fields, b: Fields, ay?: YLists, by?: YLists): FieldDiff[]
   for (const name of [...new Set([...Object.keys(ay ?? {}), ...Object.keys(by ?? {})])].sort()) {
     const x = ay?.[name] ?? [];
     const y = by?.[name] ?? [];
-    if (!same(x, y)) out.push({ field: `y.${name}`, from: `${x.length} güncelleme`, to: `${y.length} güncelleme` });
+    if (!same(x, y)) out.push({ field: `y.${name}`, from: `${x.length} updates`, to: `${y.length} updates` });
   }
   return out;
 };
@@ -240,7 +240,7 @@ export const merge3 = (base: Content, ours: Content, theirs: Content, strategy?:
         let side = pickFor(kind, id, '');
         if (!side && strategy) side = strategy === 'lww' ? (deleteStamp > maxStampOf(keep) ? (!oo ? 'ours' : 'theirs') : !oo ? 'theirs' : 'ours') : strategy;
         if (!side) {
-          conflicts.push({ kind, id, cardKind, field: '', ours: oo ? 'değişti' : 'silindi', theirs: tt ? 'değişti' : 'silindi' });
+          conflicts.push({ kind, id, cardKind, field: '', ours: oo ? 'changed' : 'deleted', theirs: tt ? 'changed' : 'deleted' });
           continue;
         }
         if ((side === 'ours' ? oo : tt)) put(id, keep);

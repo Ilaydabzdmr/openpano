@@ -29,7 +29,7 @@ const short = (v: unknown) => {
   return s.length > 120 ? `${s.slice(0, 120)}…` : s;
 };
 
-/** Bir çapaya bağlı yorumlar + "yorum ekle" kutusu. Çapa gövdede; yeniden basılınca eşleşenler burada görünür. */
+/** Comments tied to an anchor plus the "add comment" box. */
 const Thread = ({ anchor, comments, head, canComment, onAdd }: { anchor: Anchor; comments: Comment[]; head: string | null; canComment: boolean; onAdd: (a: Anchor, text: string) => Promise<string> }) => {
   const [open, setOpen] = useState(false);
   const [text, setText] = useState('');
@@ -49,18 +49,18 @@ const Thread = ({ anchor, comments, head, canComment, onAdd }: { anchor: Anchor;
               void onAdd(anchor, text).then((m) => (m ? setErr(m) : (setText(''), setOpen(false), setErr(''))));
             }}
           >
-            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={2000} aria-label="Yorum" required />
+            <textarea value={text} onChange={(e) => setText(e.target.value)} rows={2} maxLength={2000} aria-label="Comment" required />
             <button type="submit" className={styles.btnPrimary}>
-              Yorum yaz
+              Post comment
             </button>
             <button type="button" className={styles.btn} onClick={() => setOpen(false)}>
-              Vazgeç
+              Cancel
             </button>
             {err ? <span className={styles.err}>{err}</span> : null}
           </form>
         ) : (
           <button type="button" className={styles.linkBtn} onClick={() => setOpen(true)} data-testid="anchor-comment">
-            yorum ekle
+            add comment
           </button>
         )
       ) : null}
@@ -72,8 +72,8 @@ const CommentView = ({ c, head }: { c: Comment; head: string | null }) => (
   <div className={styles.comment} data-testid="comment">
     <strong>{c.authorName}</strong> <span className={styles.muted}>{ago(c.at)}</span>
     {head && c.head !== head ? (
-      <span className={styles.outdated} title="Yorum yapıldığında öneri başka bir sürümdeydi">
-        eski sürümde
+      <span className={styles.outdated} title="The proposal was at a different version when this comment was made">
+        older version
       </span>
     ) : null}
     <p>{c.body}</p>
@@ -108,20 +108,20 @@ const TextDiff = ({ f, view, onAdd }: { f: DiffFile; view: ProposalView; onAdd: 
           })}
         </div>
       ))}
-      {r.truncated ? <p className={styles.muted}>Fark uzun olduğu için kısaltıldı.</p> : null}
+      {r.truncated ? <p className={styles.muted}>The diff was shortened because it is long.</p> : null}
     </div>
   );
 };
 
 const BoardDiff = ({ f, view, onAdd }: { f: DiffFile; view: ProposalView; onAdd: (a: Anchor, t: string) => Promise<string> }) => {
   const r = f.result as Extract<DiffFile['result'], { kind: 'board' }>;
-  const label = { added: 'eklendi', removed: 'silindi', changed: 'değişti' } as const;
+  const label = { added: 'added', removed: 'removed', changed: 'changed' } as const;
   return (
     <ul className={styles.entries} data-testid="board-diff">
       {r.entries.map((e) => (
         <li key={`${e.kind}:${e.id}`} className={styles[e.type]}>
           <strong>
-            {e.kind === 'card' ? `Kart ${e.cardKind ?? ''}` : 'Bağlantı'} {e.id}
+            {e.kind === 'card' ? `Card ${e.cardKind ?? ''}` : 'Connection'} {e.id}
           </strong>{' '}
           <span className={styles.muted}>{label[e.type]}</span>
           {e.fields.map((fd) => (
@@ -132,7 +132,7 @@ const BoardDiff = ({ f, view, onAdd }: { f: DiffFile; view: ProposalView; onAdd:
           {e.kind === 'card' ? <Thread anchor={{ t: 'card', id: e.id }} comments={view.comments} head={view.head} canComment={view.can.comment} onAdd={onAdd} /> : null}
         </li>
       ))}
-      {r.truncated ? <li className={styles.muted}>Liste kısaltıldı.</li> : null}
+      {r.truncated ? <li className={styles.muted}>List shortened.</li> : null}
     </ul>
   );
 };
@@ -140,14 +140,14 @@ const BoardDiff = ({ f, view, onAdd }: { f: DiffFile; view: ProposalView; onAdd:
 const FileDiff = ({ f, view, onAdd }: { f: DiffFile; view: ProposalView; onAdd: (a: Anchor, t: string) => Promise<string> }) => (
   <section className={styles.file} data-testid="diff-file">
     <h3 className={styles.fileName}>
-      {f.path === '@board' ? 'Pano (kartlar)' : f.path} <span className={styles.muted}>{f.status === 'new' ? 'yeni' : f.status === 'deleted' ? 'silindi' : 'değişti'}</span>
+      {f.path === '@board' ? 'Board (cards)' : f.path} <span className={styles.muted}>{f.status === 'new' ? 'new' : f.status === 'deleted' ? 'deleted' : 'changed'}</span>
     </h3>
     {f.result.kind === 'text' ? (
       <TextDiff f={f} view={view} onAdd={onAdd} />
     ) : f.result.kind === 'board' ? (
       <BoardDiff f={f} view={view} onAdd={onAdd} />
     ) : (
-      <p className={styles.muted}>Bu dosya türünün karşılaştırması 8c2&apos;de gelecek (görsel, PDF). İçerik değişti.</p>
+      <p className={styles.muted}>Comparing this file type is not available yet (images, PDF). The content changed.</p>
     )}
     {f.path !== '@board' ? <Thread anchor={{ t: 'file', path: f.path }} comments={view.comments} head={view.head} canComment={view.can.comment} onAdd={onAdd} /> : null}
   </section>
@@ -156,7 +156,7 @@ const FileDiff = ({ f, view, onAdd }: { f: DiffFile; view: ProposalView; onAdd: 
 type Choice = 'ours' | 'theirs';
 const ckey = (c: Conflict) => `${c.kind}:${c.id}:${c.field}`;
 
-/** 8b çakışma listesi: her çakışma için açık seçim; seçmeden birleştirilemez. */
+/** Conflict list: an explicit choice for every conflict; no merge without choosing. */
 const ConflictDialog = ({ conflicts, files, busy, onApply, onCancel }: { conflicts: Conflict[]; files: string[]; busy: boolean; onApply: (c: Record<string, Choice>, f: Record<string, Choice>) => void; onCancel: () => void }) => {
   const [cards, setCards] = useState<Record<string, Choice>>({});
   const [fl, setFl] = useState<Record<string, Choice>>({});
@@ -165,40 +165,40 @@ const ConflictDialog = ({ conflicts, files, busy, onApply, onCancel }: { conflic
     <span className={styles.radios}>
       {(['ours', 'theirs'] as const).map((v) => (
         <label key={v}>
-          <input type="radio" name={name} checked={val === v} onChange={() => set(v)} /> {v === 'ours' ? 'Ana pano kalsın' : 'Önerideki kalsın'}
+          <input type="radio" name={name} checked={val === v} onChange={() => set(v)} /> {v === 'ours' ? 'Keep Main' : 'Keep the proposal'}
         </label>
       ))}
     </span>
   );
   return (
-    <div className={styles.dialog} role="dialog" aria-label="Çakışmalar" data-testid="conflict-dialog">
-      <h3>Çakışmalar var</h3>
-      <p className={styles.muted}>Her çakışma için hangi tarafın kalacağını sen seç. Hiçbiri kendiliğinden seçilmez.</p>
+    <div className={styles.dialog} role="dialog" aria-label="Conflicts" data-testid="conflict-dialog">
+      <h3>There are conflicts</h3>
+      <p className={styles.muted}>Choose which side to keep for each conflict. Nothing is chosen for you.</p>
       {conflicts.map((c) => (
         <div key={ckey(c)} className={styles.conflict} data-testid="conflict-row">
           <strong>
-            {c.kind === 'card' ? 'Kart' : 'Bağlantı'} {c.id}
-            {c.field ? ` / ${c.field}` : ' (biri sildi, öteki değiştirdi)'}
+            {c.kind === 'card' ? 'Card' : 'Connection'} {c.id}
+            {c.field ? ` / ${c.field}` : ' (one side deleted it, the other changed it)'}
           </strong>
           <div className={styles.sides}>
-            <span>Ana pano: {short(c.ours)}</span>
-            <span>Öneri: {short(c.theirs)}</span>
+            <span>Main: {short(c.ours)}</span>
+            <span>Proposal: {short(c.theirs)}</span>
           </div>
           {radio(ckey(c), cards[ckey(c)], (v) => setCards({ ...cards, [ckey(c)]: v }))}
         </div>
       ))}
       {files.map((p) => (
         <div key={p} className={styles.conflict} data-testid="conflict-row">
-          <strong>Dosya {p}</strong>
+          <strong>File {p}</strong>
           {radio(`f:${p}`, fl[p], (v) => setFl({ ...fl, [p]: v }))}
         </div>
       ))}
       <div className={styles.actions}>
         <button type="button" className={styles.btnPrimary} disabled={!ready || busy} onClick={() => onApply(cards, fl)} data-testid="conflict-apply">
-          Seçimlerle birleştir
+          Merge with these choices
         </button>
         <button type="button" className={styles.btn} onClick={onCancel}>
-          Vazgeç
+          Cancel
         </button>
       </div>
     </div>
@@ -235,7 +235,7 @@ export const ProposalPage = () => {
     setBusy(true);
     const r = await p;
     setBusy(false);
-    setMsg(r.ok ? ok : r.code === 'head_moved' ? 'Öneri sen bakarken ilerledi; sayfa yenilendi, yeniden incele.' : r.error);
+    setMsg(r.ok ? ok : r.code === 'head_moved' ? 'The proposal moved on while you were looking; the page was refreshed, review it again.' : r.error);
     await load();
     return r.ok;
   };
@@ -246,15 +246,15 @@ export const ProposalPage = () => {
     return '';
   };
 
-  if (state === 'loading') return <div className={homeStyles.page}><TopBar /><main className={homeStyles.content}><p className={styles.muted}>Yükleniyor</p></main></div>;
+  if (state === 'loading') return <div className={homeStyles.page}><TopBar /><main className={homeStyles.content}><p className={styles.muted}>Loading</p></main></div>;
   if (state !== 'ok' || !view) {
     return (
       <div className={homeStyles.page}>
         <TopBar />
         <main className={homeStyles.content}>
-          <p role="alert">{state === 'missing' ? 'Öneri bulunamadı.' : 'Öneriyi görmek için projeye üye olmalısın.'}</p>
+          <p role="alert">{state === 'missing' ? 'Proposal not found.' : 'You need to be a project member to see this proposal.'}</p>
           <Link to={`/p/${id}`} className={homeStyles.secondary}>
-            Projeye dön
+            Back to project
           </Link>
         </main>
       </div>
@@ -271,11 +271,11 @@ export const ProposalPage = () => {
     setBusy(false);
     if (r.ok) {
       setConf(null);
-      setMsg('Birleştirildi.');
+      setMsg('Merged.');
     } else if (r.code === 'conflicts') {
       setConf({ conflicts: r.conflicts ?? [], files: r.fileConflicts ?? [] });
       setMsg('');
-    } else setMsg(r.code === 'head_moved' ? 'Öneri sen bakarken ilerledi; yeniden incele.' : r.code === 'ref_moved' ? 'Ana pano ilerledi; tekrar dene.' : r.error);
+    } else setMsg(r.code === 'head_moved' ? 'The proposal moved on while you were looking; review it again.' : r.code === 'ref_moved' ? 'Main moved on; try again.' : r.error);
     await load();
   };
 
@@ -284,7 +284,7 @@ export const ProposalPage = () => {
       <TopBar />
       <main className={homeStyles.content}>
         <p className={styles.crumb}>
-          <Link to={`/p/${id}`}>Proje</Link> / Öneriler
+          <Link to={`/p/${id}`}>Project</Link> / Proposals
         </p>
         <header className={styles.head}>
           <h1 className={homeStyles.h1}>
@@ -292,88 +292,88 @@ export const ProposalPage = () => {
           </h1>
           <p className={styles.muted}>
             <span className={`${styles.tag} ${styles[p.state]}`} data-testid="prop-state">
-              {p.state === 'open' ? 'açık' : p.state === 'merged' ? 'birleşti' : 'kapandı'}
+              {p.state}
             </span>{' '}
-            {p.authorName} · dal <code>{p.branch}</code> · {ago(p.created)}
+            {p.authorName} · branch <code>{p.branch}</code> · {ago(p.created)}
           </p>
           {p.body ? <p className={styles.body}>{p.body}</p> : null}
           {p.state !== 'merged' ? (
             <p>
               <Link to={`/pano/${id}?dal=${encodeURIComponent(p.branch)}&oneri=${p.id}`} className={homeStyles.secondary} data-testid="open-on-canvas">
-                Panoda göster
+                Show on canvas
               </Link>
             </p>
           ) : null}
         </header>
 
-        <section className={styles.panel} aria-label="Karar">
-          <h2 className={styles.h2}>İnceleme</h2>
+        <section className={styles.panel} aria-label="Decision">
+          <h2 className={styles.h2}>Review</h2>
           <ul className={styles.reviewers} data-testid="reviewers">
-            {view.latest.length === 0 ? <li className={styles.muted}>Henüz inceleme yok.</li> : null}
+            {view.latest.length === 0 ? <li className={styles.muted}>No reviews yet.</li> : null}
             {view.latest.map((r) => (
               <li key={r.reviewerId}>
-                {r.reviewerName}: {r.state === 'approved' ? 'onayladı' : 'değişiklik istedi'}
-                {!r.current ? <span className={styles.outdated}>eski sürümde</span> : null}
+                {r.reviewerName}: {r.state === 'approved' ? 'approved' : 'requested changes'}
+                {!r.current ? <span className={styles.outdated}>older version</span> : null}
               </li>
             ))}
           </ul>
           {view.can.review ? (
             <div className={styles.actions}>
-              <input value={reviewText} onChange={(e) => setReviewText(e.target.value)} placeholder="Not (isteğe bağlı)" aria-label="İnceleme notu" maxLength={2000} className={styles.input} />
-              <button type="button" className={styles.btnPrimary} disabled={busy || !view.head} onClick={() => view.head && void run(reviewOn(id, num, 'approved', view.head, reviewText), 'Onay kaydedildi.').then((ok) => ok && setReviewText(''))} data-testid="approve">
-                Onayla
+              <input value={reviewText} onChange={(e) => setReviewText(e.target.value)} placeholder="Note (optional)" aria-label="Review note" maxLength={2000} className={styles.input} />
+              <button type="button" className={styles.btnPrimary} disabled={busy || !view.head} onClick={() => view.head && void run(reviewOn(id, num, 'approved', view.head, reviewText), 'Approval recorded.').then((ok) => ok && setReviewText(''))} data-testid="approve">
+                Approve
               </button>
-              <button type="button" className={styles.btn} disabled={busy || !view.head} onClick={() => view.head && void run(reviewOn(id, num, 'changes_requested', view.head, reviewText), 'Değişiklik isteği kaydedildi.').then((ok) => ok && setReviewText(''))} data-testid="request-changes">
-                Değişiklik iste
+              <button type="button" className={styles.btn} disabled={busy || !view.head} onClick={() => view.head && void run(reviewOn(id, num, 'changes_requested', view.head, reviewText), 'Change request recorded.').then((ok) => ok && setReviewText(''))} data-testid="request-changes">
+                Request changes
               </button>
             </div>
           ) : null}
           <div className={styles.actions}>
             {p.state === 'open' ? (
               <button type="button" className={styles.btnPrimary} disabled={busy || !mergeOk} title={mergeOk ? '' : view.can.merge.ok ? '' : view.can.merge.error} onClick={() => void doMerge()} data-testid="merge">
-                Birleştir
+                Merge
               </button>
             ) : null}
             {p.state === 'open' && !mergeOk ? <span className={styles.muted} data-testid="merge-why">{view.can.merge.ok ? '' : view.can.merge.error}</span> : null}
             {view.can.close ? (
-              <button type="button" className={styles.btn} disabled={busy} onClick={() => void run(setProposalState(id, num, 'close'), 'Kapatıldı.')} data-testid="close">
-                Kapat
+              <button type="button" className={styles.btn} disabled={busy} onClick={() => void run(setProposalState(id, num, 'close'), 'Closed.')} data-testid="close">
+                Close
               </button>
             ) : null}
             {view.can.reopen ? (
-              <button type="button" className={styles.btn} disabled={busy} onClick={() => void run(setProposalState(id, num, 'reopen'), 'Yeniden açıldı.')} data-testid="reopen">
-                Yeniden aç
+              <button type="button" className={styles.btn} disabled={busy} onClick={() => void run(setProposalState(id, num, 'reopen'), 'Reopened.')} data-testid="reopen">
+                Reopen
               </button>
             ) : null}
           </div>
-          {view.policy.protectMain ? <p className={styles.muted}>Ana pano korumalı: birleştirmek için önerinin son sürümünün onaylanması gerekir.</p> : null}
+          {view.policy.protectMain ? <p className={styles.muted}>Main is protected: the latest version of the proposal must be approved before merging.</p> : null}
           <p role="status" className={styles.status}>
             {msg}
           </p>
           {conf ? <ConflictDialog conflicts={conf.conflicts} files={conf.files} busy={busy} onCancel={() => setConf(null)} onApply={(c, f) => void doMerge({ picks: Object.entries(c).map(([k, side]) => { const [kind, cid, ...rest] = k.split(':'); const field = rest.join(':'); return { kind: kind as 'card' | 'edge', id: cid, ...(field ? { field } : {}), side }; }), filePicks: f })} /> : null}
         </section>
 
-        <section aria-label="Değişiklikler">
-          <h2 className={styles.h2}>Değişiklikler</h2>
-          {!diff ? <p className={styles.muted}>Yükleniyor</p> : diff.branchGone ? <p className={styles.muted}>Bu önerinin dalı silinmiş.</p> : diff.files.length === 0 ? <p className={styles.muted}>Ana panodan fark yok.</p> : diff.files.map((f) => <FileDiff key={f.path} f={f} view={view} onAdd={addComment} />)}
-          {diff?.truncated ? <p className={styles.muted}>Çok dosya var; ilk 100 gösteriliyor.</p> : null}
+        <section aria-label="Changes">
+          <h2 className={styles.h2}>Changes</h2>
+          {!diff ? <p className={styles.muted}>Loading</p> : diff.branchGone ? <p className={styles.muted}>This proposal's branch was deleted.</p> : diff.files.length === 0 ? <p className={styles.muted}>No difference from Main.</p> : diff.files.map((f) => <FileDiff key={f.path} f={f} view={view} onAdd={addComment} />)}
+          {diff?.truncated ? <p className={styles.muted}>Too many files; showing the first 100.</p> : null}
         </section>
 
-        <section aria-label="Yorumlar" className={styles.panel}>
-          <h2 className={styles.h2}>Yorumlar</h2>
+        <section aria-label="Comments" className={styles.panel}>
+          <h2 className={styles.h2}>Comments</h2>
           {gen.map((c) => <CommentView key={c.id} c={c} head={view.head} />)}
           {unmatched.map((c) => (
             <div key={c.id}>
-              <span className={styles.muted}>çapası artık fark içinde yok</span>
+              <span className={styles.muted}>its anchor is no longer in the diff</span>
               <CommentView c={c} head={view.head} />
             </div>
           ))}
-          {gen.length + unmatched.length === 0 ? <p className={styles.muted}>Genel yorum yok.</p> : null}
+          {gen.length + unmatched.length === 0 ? <p className={styles.muted}>No general comments.</p> : null}
           {view.can.comment ? (
             <form className={styles.reply} onSubmit={(e) => { e.preventDefault(); void addComment(null, general).then((m) => (m ? setMsg(m) : setGeneral(''))); }}>
-              <textarea value={general} onChange={(e) => setGeneral(e.target.value)} rows={3} maxLength={2000} aria-label="Genel yorum" required data-testid="general-comment" />
+              <textarea value={general} onChange={(e) => setGeneral(e.target.value)} rows={3} maxLength={2000} aria-label="General comment" required data-testid="general-comment" />
               <button type="submit" className={styles.btnPrimary}>
-                Yorum yaz
+                Post comment
               </button>
             </form>
           ) : null}

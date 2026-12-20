@@ -5,9 +5,9 @@ import { ago } from './api';
 import { branchesOf, listProposals, openProposal, type PState, type ProposalRow } from './proposalsApi';
 import styles from './Proposal.module.css';
 
-const LABEL: Record<PState, string> = { open: 'açık', merged: 'birleşti', closed: 'kapandı' };
+const LABEL: Record<PState, string> = { open: 'open', merged: 'merged', closed: 'closed' };
 
-/** Proje sayfasındaki öneri listesi ve "öneri aç" formu. Yalnız üyeler görür (sunucu da böyle). */
+/** Proposal list on the project page and the "Open a proposal" form. Members only (the server agrees). */
 export const ProposalsSection = ({ projectId, canOpen }: { projectId: string; canOpen: boolean }) => {
   const [rows, setRows] = useState<ProposalRow[] | null>(null);
   const [filter, setFilter] = useState<PState | ''>('open');
@@ -31,7 +31,7 @@ export const ProposalsSection = ({ projectId, canOpen }: { projectId: string; ca
     e.preventDefault();
     setErr('');
     const r = await openProposal(projectId, { title, body, branch });
-    if (!r.ok) return setErr(r.code === 'exists' ? 'Bu dal için zaten açık bir öneri var.' : r.error);
+    if (!r.ok) return setErr(r.code === 'exists' ? 'There is already an open proposal for this branch.' : r.error);
     setForming(false);
     setTitle('');
     setBody('');
@@ -42,26 +42,26 @@ export const ProposalsSection = ({ projectId, canOpen }: { projectId: string; ca
     <section aria-labelledby="props-h" className={styles.section} data-testid="proposals">
       <div className={styles.sectionBar}>
         <h2 id="props-h" className={styles.h2}>
-          Öneriler
+          Proposals
         </h2>
-        <select value={filter} onChange={(e) => setFilter(e.target.value as PState | '')} aria-label="Duruma göre süz" className={styles.select}>
-          <option value="open">Açık</option>
-          <option value="merged">Birleşen</option>
-          <option value="closed">Kapanan</option>
-          <option value="">Hepsi</option>
+        <select value={filter} onChange={(e) => setFilter(e.target.value as PState | '')} aria-label="Filter by status" className={styles.select}>
+          <option value="open">Open</option>
+          <option value="merged">Merged</option>
+          <option value="closed">Closed</option>
+          <option value="">All</option>
         </select>
         {canOpen ? (
           <button type="button" className={styles.btnPrimary} onClick={toggle} data-testid="prop-new">
-            {forming ? 'Vazgeç' : 'Öneri aç'}
+            {forming ? 'Cancel' : 'Open a proposal'}
           </button>
         ) : null}
       </div>
       {forming ? (
         <form className={styles.form} onSubmit={(e) => void submit(e)} data-testid="prop-form">
           <label>
-            Dal
+            Branch
             <select value={branch} onChange={(e) => setBranch(e.target.value)} required>
-              {branches.length === 0 ? <option value="">Önce bir dal oluştur (pano, Geçmiş)</option> : null}
+              {branches.length === 0 ? <option value="">Create a branch first (board, History)</option> : null}
               {branches.map((b) => (
                 <option key={b} value={b}>
                   {b}
@@ -70,25 +70,25 @@ export const ProposalsSection = ({ projectId, canOpen }: { projectId: string; ca
             </select>
           </label>
           <label>
-            Başlık
+            Title
             <input value={title} onChange={(e) => setTitle(e.target.value)} maxLength={120} required />
           </label>
           <label>
-            Açıklama
+            Description
             <textarea value={body} onChange={(e) => setBody(e.target.value)} rows={3} maxLength={5000} />
           </label>
           <p role="alert" className={styles.err}>
             {err}
           </p>
           <button type="submit" className={styles.btnPrimary} disabled={!branch || !title.trim()}>
-            Öneriyi aç
+            Open proposal
           </button>
         </form>
       ) : null}
       {rows === null ? (
-        <p className={styles.muted}>Yükleniyor</p>
+        <p className={styles.muted}>Loading</p>
       ) : rows.length === 0 ? (
-        <p className={styles.muted}>Bu görünümde öneri yok.</p>
+        <p className={styles.muted}>No proposals in this view.</p>
       ) : (
         <ul className={styles.list}>
           {rows.map((r) => (
@@ -99,7 +99,7 @@ export const ProposalsSection = ({ projectId, canOpen }: { projectId: string; ca
                   #{r.id} {r.title}
                 </strong>
                 <span className={styles.muted}>
-                  {r.authorName} · dal {r.branch} · {r.comments} yorum · {ago(r.updated)}
+                  {r.authorName} · branch {r.branch} · {r.comments} {r.comments === 1 ? 'comment' : 'comments'} · {ago(r.updated)}
                 </span>
               </Link>
             </li>

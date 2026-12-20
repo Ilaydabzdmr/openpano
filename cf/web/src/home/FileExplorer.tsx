@@ -10,17 +10,17 @@ import styles from './FileExplorer.module.css';
 
 const SHOW_LINES = 3000;
 const kb = (n: number) => (n < 1024 ? `${n} B` : n < 1024 * 1024 ? `${(n / 1024).toFixed(1)} KB` : `${(n / 1024 / 1024).toFixed(1)} MB`);
-const STATUS = { new: 'yeni', modified: 'değişti', deleted: 'silindi' } as const;
+const STATUS = { new: 'new', modified: 'changed', deleted: 'deleted' } as const;
 
 const uploadMessage = (e: unknown): string => {
-  if (!(e instanceof ApiError)) return 'Yükleme başarısız.';
+  if (!(e instanceof ApiError)) return 'Upload failed.';
   const d = (e as ApiError & { detail?: string }).detail;
-  if (e.code === 'binary_disabled') return d ?? 'İkili dosya yükleme bu kurulumda kapalı.';
-  if (e.code === 'too_large') return `Metin/kod dosyası en çok ${kb(MAX_INLINE)} olabilir.`;
-  if (e.code === 'quota') return 'Proje dosya kotası doldu.';
-  if (e.code === 'type_mismatch') return 'Dosya içeriği uzantısıyla uyuşmuyor.';
-  if (e.code === 'unsupported_type') return 'Bu dosya türü desteklenmiyor.';
-  return d ?? `Yükleme başarısız (${e.status}).`;
+  if (e.code === 'binary_disabled') return d ?? 'Binary file upload is turned off in this setup.';
+  if (e.code === 'too_large') return `Text and code files can be at most ${kb(MAX_INLINE)}.`;
+  if (e.code === 'quota') return 'The project file quota is full.';
+  if (e.code === 'type_mismatch') return 'The file content does not match its extension.';
+  if (e.code === 'unsupported_type') return 'This file type is not supported.';
+  return d ?? `Upload failed (${e.status}).`;
 };
 
 export const FileExplorer = ({ projectId, canWrite }: { projectId: string; canWrite: boolean }) => {
@@ -45,7 +45,7 @@ export const FileExplorer = ({ projectId, canWrite }: { projectId: string; canWr
         setTree(t);
         setErr('');
       },
-      (e) => (e instanceof ApiError && e.status === 404 && dir ? setDir('') : setErr('Dosyalar yüklenemedi.')),
+      (e) => (e instanceof ApiError && e.status === 404 && dir ? setDir('') : setErr('Files could not be loaded.')),
     );
   }, [projectId, dir]);
   useEffect(load, [load]);
@@ -54,7 +54,7 @@ export const FileExplorer = ({ projectId, canWrite }: { projectId: string; canWr
     setText(null);
     setAll(false);
     setPreview(false);
-    if (open?.hash) fileText(projectId, open.hash).then(setText, () => setText('(gövde okunamadı)'));
+    if (open?.hash) fileText(projectId, open.hash).then(setText, () => setText('(content could not be read)'));
   }, [open, projectId]);
 
   const crumbs = dir ? dir.split('/') : [];
@@ -67,7 +67,7 @@ export const FileExplorer = ({ projectId, canWrite }: { projectId: string; canWr
     setMsg('');
     try {
       const r = await fileUpload(projectId, path, body);
-      setMsg(r.deduped ? `${path} yüklendi (aynı içerik zaten kayıtlıydı).` : `${path} yüklendi.`);
+      setMsg(r.deduped ? `${path} uploaded (the same content was already stored).` : `${path} uploaded.`);
       load();
     } catch (e) {
       setMsg(uploadMessage(e));
@@ -81,18 +81,18 @@ export const FileExplorer = ({ projectId, canWrite }: { projectId: string; canWr
   const commit = async () => {
     setBusy(true);
     try {
-      await saveFiles(projectId, `Dosyalar: ${tree?.changes.length ?? 0} değişiklik`);
-      setMsg('Pano ve dosyalar birlikte kaydedildi.');
+      await saveFiles(projectId, `Files: ${tree?.changes.length ?? 0} changes`);
+      setMsg('Board and files saved together.');
       load();
     } catch {
-      setMsg('Kaydedilemedi.');
+      setMsg('Could not save.');
     } finally {
       setBusy(false);
     }
   };
   const remove = async (e: FileEntry) => {
     setConfirming(null);
-    await fileRemove(projectId, e.path).catch(() => setMsg('Silinemedi.'));
+    await fileRemove(projectId, e.path).catch(() => setMsg('Could not delete.'));
     if (open?.path === e.path) setOpen(null);
     load();
   };
@@ -105,11 +105,11 @@ export const FileExplorer = ({ projectId, canWrite }: { projectId: string; canWr
     <section aria-labelledby="files-h" className={styles.root} data-testid="file-explorer">
       <div className={styles.bar}>
         <h2 id="files-h" className={styles.title}>
-          Dosyalar
+          Files
         </h2>
-        <nav aria-label="Klasör yolu" className={styles.crumbs}>
+        <nav aria-label="Folder path" className={styles.crumbs}>
           <button type="button" onClick={() => setDir('')} className={styles.crumb}>
-            kök
+            root
           </button>
           {crumbs.map((c, i) => (
             <span key={i}>
@@ -120,11 +120,11 @@ export const FileExplorer = ({ projectId, canWrite }: { projectId: string; canWr
             </span>
           ))}
         </nav>
-        <span className={`${styles.quota} ${pct >= 95 ? styles.qFull : pct >= 80 ? styles.qHigh : ''}`} title="Geçmiş sürümler dahil toplam dosya boyutu" data-testid="quota">
+        <span className={`${styles.quota} ${pct >= 95 ? styles.qFull : pct >= 80 ? styles.qHigh : ''}`} title="Total file size, including past versions" data-testid="quota">
           <span className={styles.qText}>
-            <strong>{kb(tree?.usage ?? 0)}</strong> / {kb(PROJECT_QUOTA)} kullanıldı
+            <strong>{kb(tree?.usage ?? 0)}</strong> / {kb(PROJECT_QUOTA)} used
           </span>
-          <span className={styles.meter} role="progressbar" aria-label="Dosya kotası" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
+          <span className={styles.meter} role="progressbar" aria-label="File quota" aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.round(pct)}>
             <span style={{ width: `${Math.max(pct, tree?.usage ? 2 : 0)}%` }} />
           </span>
         </span>
@@ -132,13 +132,13 @@ export const FileExplorer = ({ projectId, canWrite }: { projectId: string; canWr
           <div className={styles.actions}>
             <input ref={pick} type="file" multiple hidden data-testid="file-input" onChange={(e) => void onFiles(e.target.files).then(() => (e.target.value = ''))} />
             <button type="button" className={styles.btn} disabled={busy} onClick={() => pick.current?.click()}>
-              Yükle
+              Upload
             </button>
             <button type="button" className={styles.btn} disabled={busy} onClick={() => setComposing(!composing)}>
-              Yeni dosya
+              New file
             </button>
             <button type="button" className={styles.btnPrimary} disabled={busy || !dirty} onClick={() => void commit()} data-testid="files-commit">
-              Kaydet{dirty ? ` (${tree?.changes.length})` : ''}
+              Save version{dirty ? ` (${tree?.changes.length})` : ''}
             </button>
           </div>
         ) : null}
@@ -161,15 +161,15 @@ export const FileExplorer = ({ projectId, canWrite }: { projectId: string; canWr
           }}
         >
           <label>
-            Dosya yolu
-            <input value={newPath} onChange={(e) => setNewPath(e.target.value)} placeholder="notlar/plan.md" required />
+            File path
+            <input value={newPath} onChange={(e) => setNewPath(e.target.value)} placeholder="notes/plan.md" required />
           </label>
           <label>
-            İçerik
+            Content
             <textarea value={newBody} onChange={(e) => setNewBody(e.target.value)} rows={6} spellCheck={false} />
           </label>
           <button type="submit" className={styles.btnPrimary} disabled={busy || !newPath}>
-            Ekle
+            Add
           </button>
         </form>
       ) : null}
@@ -179,12 +179,12 @@ export const FileExplorer = ({ projectId, canWrite }: { projectId: string; canWr
           {err}
         </p>
       ) : !tree ? (
-        <p className={styles.empty}>Yükleniyor</p>
+        <p className={styles.empty}>Loading</p>
       ) : (
         <div className={styles.panes}>
-          <ul className={styles.list} aria-label="Dosya listesi">
+          <ul className={styles.list} aria-label="File list">
             {tree.entries.length === 0 && deleted.length === 0 ? (
-              <li className={styles.empty}>{tree.count === 0 ? 'Bu projede henüz dosya yok.' : 'Klasör boş.'}</li>
+              <li className={styles.empty}>{tree.count === 0 ? 'This project has no files yet.' : 'This folder is empty.'}</li>
             ) : null}
             {tree.entries.map((e) => {
               const st = e.kind === 'blob' ? statusOf(e.path) : undefined;
@@ -195,20 +195,20 @@ export const FileExplorer = ({ projectId, canWrite }: { projectId: string; canWr
                     {e.kind === 'tree' ? <FolderIcon /> : <FileIcon name={e.name} />}
                     <span className={styles.name}>{e.name}{e.kind === 'tree' ? '/' : ''}</span>
                     {st ? <span className={`${styles.tag} ${styles[st]}`}>{STATUS[st]}</span> : null}
-                    <span className={styles.size}>{e.kind === 'tree' ? `${e.count} dosya` : kb(e.size ?? 0)}</span>
+                    <span className={styles.size}>{e.kind === 'tree' ? `${e.count} ${e.count === 1 ? 'file' : 'files'}` : kb(e.size ?? 0)}</span>
                   </button>
                   {canWrite && e.kind === 'blob' ? (
                     asking ? (
-                      <span className={styles.confirm} role="group" aria-label={`${e.name} silinsin mi`}>
+                      <span className={styles.confirm} role="group" aria-label={`Delete ${e.name}?`}>
                         <button type="button" className={styles.confirmYes} onClick={() => void remove(e)} autoFocus>
-                          Sil
+                          Delete
                         </button>
                         <button type="button" className={styles.confirmNo} onClick={() => setConfirming(null)}>
-                          Vazgeç
+                          Cancel
                         </button>
                       </span>
                     ) : (
-                      <button type="button" className={styles.del} aria-label={`${e.name} dosyasını sil`} onClick={() => setConfirming(e.path)}>
+                      <button type="button" className={styles.del} aria-label={`Delete file ${e.name}`} onClick={() => setConfirming(e.path)}>
                         <TrashIcon />
                       </button>
                     )
@@ -221,7 +221,7 @@ export const FileExplorer = ({ projectId, canWrite }: { projectId: string; canWr
                 <span className={styles.rowMain}>
                   <FileIcon name={c.path.split('/').pop() ?? ''} />
                   <span className={`${styles.name} ${styles.gone}`}>{c.path.split('/').pop()}</span>
-                  <span className={`${styles.tag} ${styles.deleted}`}>silindi</span>
+                  <span className={`${styles.tag} ${styles.deleted}`}>deleted</span>
                 </span>
               </li>
             ))}
@@ -229,7 +229,7 @@ export const FileExplorer = ({ projectId, canWrite }: { projectId: string; canWr
 
           <div className={styles.viewer} data-testid="file-viewer">
             {!open ? (
-              <p className={styles.empty}>Bir dosya seç.</p>
+              <p className={styles.empty}>Select a file.</p>
             ) : (
               <>
                 <div className={styles.vbar}>
@@ -239,17 +239,17 @@ export const FileExplorer = ({ projectId, canWrite }: { projectId: string; canWr
                   </span>
                   {isMarkdown(open.path) ? (
                     <button type="button" className={styles.btn} onClick={() => setPreview(!preview)} aria-pressed={preview}>
-                      {preview ? 'Kaynak' : 'Önizleme'}
+                      {preview ? 'Source' : 'Preview'}
                     </button>
                   ) : null}
                   {open.hash ? (
                     <a className={styles.btn} href={rawUrl(projectId, open.hash, open.name)} download={open.name}>
-                      İndir
+                      Download
                     </a>
                   ) : null}
                 </div>
                 {text === null ? (
-                  <p className={styles.empty}>Yükleniyor</p>
+                  <p className={styles.empty}>Loading</p>
                 ) : preview ? (
                   <div className={styles.md} data-testid="md-preview">
                     <Markdown text={text} />
@@ -266,7 +266,7 @@ export const FileExplorer = ({ projectId, canWrite }: { projectId: string; canWr
                     ))}
                     {!all && lines.length > SHOW_LINES ? (
                       <button type="button" className={styles.btn} onClick={() => setAll(true)}>
-                        Kalan {lines.length - SHOW_LINES} satırı göster
+                        Show remaining {lines.length - SHOW_LINES} lines
                       </button>
                     ) : null}
                   </pre>

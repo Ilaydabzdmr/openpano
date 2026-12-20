@@ -133,7 +133,7 @@ export class ProjectStore {
   create(p: { id: string; name: string; ownerId: string; ownerName: string; migratedFrom?: string; visibility?: 'private' | 'public'; description?: string }): void {
     if (this.ready()) return;
     const t = this.now();
-    const name = p.name.trim().slice(0, MAX_NAME) || 'Adsız proje';
+    const name = p.name.trim().slice(0, MAX_NAME) || 'Untitled project';
     this.sql.exec(
       `INSERT INTO project (id, name, slug, visibility, description, owner_id, migrated_from, created_at, updated_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
       p.id, name, slugify(name), p.visibility === 'public' ? 'public' : 'private', (p.description ?? '').trim().slice(0, MAX_DESCRIPTION), p.ownerId, p.migratedFrom ?? null, t, t,

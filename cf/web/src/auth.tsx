@@ -47,7 +47,7 @@ export const signOut = () => {
 
 export const devSignIn = async (name: string) => {
   const res = await fetch('/api/dev/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name }) });
-  if (!res.ok) throw new Error('Giriş yapılamadı');
+  if (!res.ok) throw new Error('Could not sign in');
   const { token } = (await res.json()) as { token: string };
   localStorage.setItem(KEY, token);
   window.dispatchEvent(new Event('pano-auth'));

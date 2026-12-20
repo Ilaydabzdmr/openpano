@@ -63,7 +63,7 @@ export const verifyJwt = async (token: string, cfg: AuthConfig): Promise<User | 
     const meta = (c.user_metadata ?? {}) as Record<string, unknown>;
     const email = typeof c.email === 'string' ? c.email : null;
     const name = [c.name, meta.full_name, email].find((v) => typeof v === 'string' && v) as string | undefined;
-    return { id: c.sub, name: (name ?? 'Üye').slice(0, 80), email, avatarUrl: typeof meta.avatar_url === 'string' ? meta.avatar_url : undefined };
+    return { id: c.sub, name: (name ?? 'Member').slice(0, 80), email, avatarUrl: typeof meta.avatar_url === 'string' ? meta.avatar_url : undefined };
   } catch {
     return null;
   }

@@ -3,9 +3,9 @@ import { BrowserRouter, Link, Navigate, Route, Routes, useLocation, useNavigate,
 
 import { AuthProvider, authedFetch, useAuth } from './auth';
 import { BoardWorkspace } from './board/components/BoardWorkspace';
-import { Gelen } from './Gelen';
-import { Gizlilik } from './Gizlilik';
-import { Iletisim } from './Iletisim';
+import { Inbox } from './Inbox';
+import { Privacy } from './Privacy';
+import { Contact } from './Contact';
 import { loginUrl } from './home/api';
 import { Home } from './home/Home';
 import { Login } from './home/Login';
@@ -27,12 +27,12 @@ const Join = () => {
         if (res.ok) {
           const r = (await res.json()) as { projectId: string };
           navigate(`/pano/${r.projectId}`, { replace: true });
-        } else if (res.status === 410) setError('Bu davet bağlantısının süresi dolmuş, iptal edilmiş ya da hakkı bitmiş.');
-        else if (res.status === 404) setError('Bu davet bağlantısı geçersiz.');
-        else if (res.status === 429) setError('Çok hızlı gidiyorsun. Birkaç saniye bekleyip tekrar dene.');
-        else setError('Davet kabul edilemedi.');
+        } else if (res.status === 410) setError('This invite link has expired, was revoked, or has no uses left.');
+        else if (res.status === 404) setError('This invite link is not valid.');
+        else if (res.status === 429) setError('You are going too fast. Wait a few seconds and try again.');
+        else setError('The invite could not be accepted.');
       })
-      .catch(() => live && setError('Davet kabul edilemedi.'));
+      .catch(() => live && setError('The invite could not be accepted.'));
     return () => {
       live = false;
     };
@@ -42,10 +42,10 @@ const Join = () => {
       {error ? (
         <div role="alert">
           <p>{error}</p>
-          <Link to="/">Ana sayfaya git</Link>
+          <Link to="/">Go to the home page</Link>
         </div>
       ) : (
-        <p>Davet kabul ediliyor...</p>
+        <p>Accepting invite...</p>
       )}
     </main>
   );
@@ -71,11 +71,12 @@ const Gate = () => {
   return (
     <Routes>
       <Route path="/" element={<Home />} />
+      <Route path="/profil" element={<Navigate to="/profile" replace />} />
       <Route path="/giris" element={<Login />} />
       <Route path="/p/:id" element={<ProjectPage />} />
       <Route path="/p/:id/oneri/:n" element={<ProposalPage />} />
       <Route
-        path="/profil"
+        path="/profile"
         element={
           <NeedLogin>
             <Profile />
@@ -112,6 +113,12 @@ const Gate = () => {
   );
 };
 
+/** Old Turkish paths keep working: redirect and keep the query string. */
+const RedirectKeepQuery = ({ to }: { to: string }) => {
+  const here = useLocation();
+  return <Navigate to={to + here.search} replace />;
+};
+
 /** Sunucu 429 (istek sınırı) verince kısa süre görünen uyarı. */
 const LimitNotice = () => {
   const [shown, setShown] = useState(false);
@@ -134,7 +141,7 @@ const LimitNotice = () => {
       role="status"
       style={{ position: 'fixed', bottom: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 1000, padding: '10px 16px', borderRadius: 12, background: 'var(--text)', color: 'var(--on-accent)', fontFamily: 'var(--font-sans)', fontSize: 14 }}
     >
-      Çok hızlı gidiyorsun. Birkaç saniye bekleyip tekrar dene.
+      You are going too fast. Wait a few seconds and try again.
     </div>
   );
 };
@@ -143,9 +150,12 @@ export const App = () => (
   <BrowserRouter>
     <LimitNotice />
     <Routes>
-      <Route path="/gizlilik" element={<Gizlilik />} />
-      <Route path="/iletisim" element={<Iletisim />} />
-      <Route path="/gelen" element={<Gelen />} />
+      <Route path="/gizlilik" element={<Navigate to="/privacy" replace />} />
+      <Route path="/privacy" element={<Privacy />} />
+      <Route path="/iletisim" element={<RedirectKeepQuery to="/contact" />} />
+      <Route path="/contact" element={<Contact />} />
+      <Route path="/gelen" element={<Navigate to="/inbox" replace />} />
+      <Route path="/inbox" element={<Inbox />} />
       <Route
         path="*"
         element={

@@ -2,20 +2,20 @@ import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
 import { authedFetch, getToken } from './auth';
-import styles from './Gizlilik.module.css';
-import form from './Iletisim.module.css';
+import styles from './Privacy.module.css';
+import form from './Contact.module.css';
 
 const MAX = 2000;
 const SUBJECTS = [
-  ['genel', 'Genel'],
-  ['silme', 'Hesap ve veri silme'],
-  ['hata', 'Hata bildirimi'],
+  ['genel', 'General'],
+  ['silme', 'Account and data deletion'],
+  ['hata', 'Bug report'],
 ] as const;
 
-/** Herkese açık iletişim sayfası (/iletisim): girişsiz görünür; giriş varsa e-posta önceden dolar. */
-export const Iletisim = () => {
+/** Public contact page (/contact): visible without logging in; the email is prefilled when signed in. */
+export const Contact = () => {
   const [query] = useSearchParams();
-  const first = query.get('konu');
+  const first = query.get('subject') ?? query.get('konu');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [subject, setSubject] = useState<string>(SUBJECTS.some(([k]) => k === first) ? (first as string) : 'genel');
@@ -43,30 +43,30 @@ export const Iletisim = () => {
     }).catch(() => null);
     if (res?.ok) return setState('done');
     setState('idle');
-    setError(res?.status === 429 ? 'Çok hızlı gönderdin. Bir dakika bekleyip tekrar dene.' : 'Mesaj gönderilemedi. Alanları kontrol edip tekrar dene.');
+    setError(res?.status === 429 ? 'You are sending too fast. Wait a minute and try again.' : 'Message could not be sent. Check the fields and try again.');
   };
 
   return (
     <main className={styles.page}>
       <article className={styles.card}>
-        <Link className={styles.back} to="/pano">
-          ← Pano
+        <Link className={styles.back} to="/">
+          ← Home
         </Link>
-        <h1>İletişim</h1>
+        <h1>Contact</h1>
         {state === 'done' ? (
-          <p role="status">Mesajın iletildi. Verdiğin e-posta adresine yanıt vereceğim.</p>
+          <p role="status">Thanks, your message is on its way. We reply by email.</p>
         ) : (
           <form className={form.form} onSubmit={submit}>
             <label>
-              Adın (isteğe bağlı)
+              Name (optional)
               <input value={name} onChange={(e) => setName(e.target.value)} maxLength={80} autoComplete="name" />
             </label>
             <label>
-              Yanıt için e-posta
+              Email
               <input type="email" value={email} onChange={(e) => setEmail(e.target.value)} maxLength={200} required autoComplete="email" />
             </label>
             <label>
-              Konu
+              Subject
               <select value={subject} onChange={(e) => setSubject(e.target.value)}>
                 {SUBJECTS.map(([k, v]) => (
                   <option key={k} value={k}>
@@ -76,7 +76,7 @@ export const Iletisim = () => {
               </select>
             </label>
             <label>
-              Mesaj
+              Message
               <textarea value={message} onChange={(e) => setMessage(e.target.value)} maxLength={MAX} required />
               <span className={form.count}>
                 {message.length} / {MAX}
@@ -84,7 +84,7 @@ export const Iletisim = () => {
             </label>
             <div className={form.trap} aria-hidden="true">
               <label>
-                Web sitesi
+                Website
                 <input value={trap} onChange={(e) => setTrap(e.target.value)} tabIndex={-1} autoComplete="off" />
               </label>
             </div>
@@ -94,7 +94,7 @@ export const Iletisim = () => {
               </p>
             )}
             <button className={form.send} type="submit" disabled={state === 'sending'}>
-              {state === 'sending' ? 'Gönderiliyor…' : 'Gönder'}
+              {state === 'sending' ? 'Sending…' : 'Send'}
             </button>
           </form>
         )}

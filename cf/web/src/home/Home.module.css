@@ -107,10 +107,10 @@
 .select:focus-visible,
 .logo svg {
   color: var(--accent);
-  transition: transform var(--duration-slow) var(--ease-spring);
+  transition: transform var(--duration-base) var(--ease-spring);
 }
 .logo:hover svg {
-  transform: rotate(-8deg) scale(1.08);
+  transform: scale(1.06);
 }
 .userName:hover {
   color: var(--text);
@@ -145,7 +145,7 @@
   text-decoration: underline;
 }
 
-.welcome {
+.welcome-unused {
   padding: var(--space-8) 0 var(--space-10);
 }
 .h1 {
@@ -450,7 +450,7 @@
     font-size: var(--text-caption);
     white-space: nowrap;
   }
-  .topActions a[aria-label='Yeni proje'] {
+  .topActions a[aria-label='New project'] {
     width: var(--tap-min);
     padding: 0;
   }
@@ -465,4 +465,22 @@
     flex-direction: column;
     align-items: stretch;
   }
+}
+
+/* Signed-out home: sections manage their own width */
+.main {
+  flex: 1;
+  width: 100%;
+}
+.exLabel {
+  font: 500 12px var(--font-code);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  margin-bottom: var(--space-2);
+}
+.exText {
+  margin: calc(var(--space-2) * -1) 0 var(--space-4);
+  color: var(--muted);
+  max-width: 56ch;
 }

@@ -33,11 +33,11 @@ export type MergeCtx = {
 };
 
 export const mergeVerdict = (c: MergeCtx): Verdict => {
-  if (!canEdit(c.role)) return { ok: false, status: 403, code: 'read_only', error: 'birleştirmek için düzenleyici yetkisi gerekir' };
-  if (c.role === 'editor' && c.isAuthor && !c.editorSelfMerge) return { ok: false, status: 403, code: 'self_merge', error: 'kendi önerini birleştiremezsin; proje ayarı kapalı' };
+  if (!canEdit(c.role)) return { ok: false, status: 403, code: 'read_only', error: 'merging needs editor access' };
+  if (c.role === 'editor' && c.isAuthor && !c.editorSelfMerge) return { ok: false, status: 403, code: 'self_merge', error: 'you cannot merge your own proposal; the project setting is off' };
   const latest = latestByReviewer(c.reviews);
-  if (latest.some((r) => r.state === 'changes_requested')) return { ok: false, status: 409, code: 'changes_requested', error: 'açık bir değişiklik isteği var' };
-  if (c.protectMain && !latest.some((r) => r.state === 'approved' && r.head === c.head)) return { ok: false, status: 409, code: 'needs_approval', error: 'ana pano korumalı: güncel sürüme onay gerekir' };
+  if (latest.some((r) => r.state === 'changes_requested')) return { ok: false, status: 409, code: 'changes_requested', error: 'there is an open request for changes' };
+  if (c.protectMain && !latest.some((r) => r.state === 'approved' && r.head === c.head)) return { ok: false, status: 409, code: 'needs_approval', error: 'Main is protected: the latest version needs an approval' };
   return { ok: true };
 };
 
@@ -49,5 +49,5 @@ export const mergeVerdict = (c: MergeCtx): Verdict => {
 export const VC_GUARDED_OPS = ['commit', 'revert', 'merge'] as const;
 export const vcMainVerdict = (op: string, target: string, p: { protectMain: boolean; defaultBranch: string }): Verdict =>
   p.protectMain && (VC_GUARDED_OPS as readonly string[]).includes(op) && target === p.defaultBranch
-    ? { ok: false, status: 409, code: 'use_proposal', error: 'ana pano korumalı: değişiklik için öneri aç' }
+    ? { ok: false, status: 409, code: 'use_proposal', error: 'Main is protected. Open a proposal instead.' }
     : { ok: true };

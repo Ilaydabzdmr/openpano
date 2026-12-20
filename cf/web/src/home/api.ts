@@ -23,7 +23,7 @@ export class ApiError extends Error {
     public status: number,
     public code?: string,
   ) {
-    super(`Hata ${status}`);
+    super(`Error ${status}`);
   }
 }
 
@@ -56,18 +56,20 @@ export const projectDetail = (id: string) => json<ProjectDetail>(`/api/p/${encod
 export const requestJoin = (id: string, note: string) => send(`/api/p/${encodeURIComponent(id)}/join-requests`, { method: 'POST', body: JSON.stringify({ note }) });
 export const withdrawJoin = (id: string) => send(`/api/p/${encodeURIComponent(id)}/join-requests/mine`, { method: 'DELETE' });
 
+const RTF = new Intl.RelativeTimeFormat('en-US', { numeric: 'always' });
+/** "just now", "5 minutes ago", "3 days ago" (Intl, en-US). */
 export const ago = (t: number) => {
   const s = Math.max(0, (Date.now() - t) / 1000);
-  if (s < 60) return 'az önce';
-  if (s < 3600) return `${Math.floor(s / 60)} dk önce`;
-  if (s < 86400) return `${Math.floor(s / 3600)} saat önce`;
-  return `${Math.floor(s / 86400)} gün önce`;
+  if (s < 60) return 'just now';
+  if (s < 3600) return RTF.format(-Math.floor(s / 60), 'minute');
+  if (s < 86400) return RTF.format(-Math.floor(s / 3600), 'hour');
+  return RTF.format(-Math.floor(s / 86400), 'day');
 };
 
 /** Giriş sonrası dönülecek yol: yalnız site içi (açık yönlendirme olmasın). */
 export const safeNext = (v: string | null) => (v && v.startsWith('/') && !v.startsWith('//') ? v : '/');
 export const loginUrl = (next: string) => `/giris?sonra=${encodeURIComponent(next)}`;
-export const ROLE_LABEL: Record<string, string> = { owner: 'Sahip', maintainer: 'Yönetici', editor: 'Düzenleyen', commenter: 'Yorumcu', viewer: 'İzleyen' };
+export const ROLE_LABEL: Record<string, string> = { owner: 'Owner', maintainer: 'Maintainer', editor: 'Editor', commenter: 'Commenter', viewer: 'Viewer' };
 
 // ---- Proje dosyaları (yalnız metin/kod) ----
 export type FileEntry = { name: string; path: string; kind: 'blob' | 'tree'; hash?: string; size?: number; count?: number };

@@ -7,9 +7,9 @@ import styles from './Home.module.css';
 import { ProjectCard } from './ProjectCard';
 
 const SORTS: [Sort, string][] = [
-  ['updated', 'Son güncellenen'],
-  ['boards', 'En çok pano'],
-  ['name', 'Ada göre'],
+  ['updated', 'Recently updated'],
+  ['boards', 'Most boards'],
+  ['name', 'Name'],
 ];
 
 export const Explore = ({ loggedIn }: { loggedIn: boolean }) => {
@@ -60,14 +60,16 @@ export const Explore = ({ loggedIn }: { loggedIn: boolean }) => {
   };
 
   return (
-    <section id="kesfet" aria-labelledby="explore-h" className={styles.section}>
+    <section id="explore" aria-labelledby="explore-h" className={styles.section}>
+      <div className={styles.exLabel}>Explore</div>
       <h2 id="explore-h" className={styles.h2}>
-        Keşfet
+        Browse public projects
       </h2>
+      <p className={styles.exText}>Projects anyone can see. Open one you like and ask to join.</p>
       <div className={styles.searchRow}>
-        <input type="search" className={styles.search} aria-label="Açık projelerde ara" placeholder="Açık projelerde ara..." value={input} onChange={(e) => setInput(e.target.value)} />
+        <input type="search" className={styles.search} aria-label="Search public projects" placeholder="Search public projects..." value={input} onChange={(e) => setInput(e.target.value)} />
         <label className={styles.sortLabel}>
-          Sırala:
+          Sort by:
           <select className={styles.select} value={sort} onChange={(e) => setSort(e.target.value as Sort)}>
             {SORTS.map(([k, l]) => (
               <option key={k} value={k}>
@@ -78,25 +80,25 @@ export const Explore = ({ loggedIn }: { loggedIn: boolean }) => {
         </label>
       </div>
       <p className={styles.srOnly} aria-live="polite">
-        {list ? `${list.length} açık proje listelendi` : ''}
+        {list ? `${list.length} public projects listed` : ''}
       </p>
       {failed ? (
-        <Problem text="Açık projeler yüklenemedi." action="Tekrar dene" onAction={load} />
+        <Problem text="Public projects could not be loaded." action="Try again" onAction={load} />
       ) : list === null ? (
         <Skeletons n={6} />
       ) : list.length === 0 ? (
         q.trim() ? (
           <div className={styles.state}>
-            <p>'{q.trim()}' için açık proje bulunamadı.</p>
+            <p>No public project matches '{q.trim()}'.</p>
             <button type="button" className={styles.secondary} onClick={() => setInput('')}>
-              Aramayı temizle
+              Clear search
             </button>
           </div>
         ) : (
           <div className={styles.state}>
-            <p>Henüz açık proje yok. İlkini sen aç.</p>
+            <p>No public projects yet. Create the first one.</p>
             <Link to={loggedIn ? '/yeni' : loginUrl('/yeni')} className={styles.primary}>
-              {loggedIn ? 'Açık proje oluştur' : 'Kayıt ol'}
+              {loggedIn ? 'Create a public project' : 'Sign up'}
             </Link>
           </div>
         )
@@ -107,11 +109,11 @@ export const Explore = ({ loggedIn }: { loggedIn: boolean }) => {
               <ProjectCard key={p.id} project={p} variant="explore" />
             ))}
           </div>
-          {moreFailed ? <Problem text="Daha fazlası yüklenemedi." action="Tekrar dene" onAction={more} /> : null}
+          {moreFailed ? <Problem text="Could not load more." action="Try again" onAction={more} /> : null}
           {cursor && !moreFailed ? (
             <div className={styles.center}>
               <button type="button" className={styles.secondary} onClick={more} disabled={busy}>
-                {busy ? 'Yükleniyor...' : 'Daha fazla göster'}
+                {busy ? 'Loading...' : 'Show more'}
               </button>
             </div>
           ) : null}

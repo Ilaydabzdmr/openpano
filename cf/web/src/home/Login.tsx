@@ -7,7 +7,7 @@ import styles from './Login.module.css';
 
 type Config = { devAuth: boolean; supabaseUrl: string | null; supabaseKey: string | null };
 
-/** `/giris`: giriş yapınca `?sonra=` yoluna döner (yoksa ana sayfa). */
+/** `/giris`: after login returns to the `?sonra=` path (home if missing). `?kayit` opens sign-up. */
 export const Login = () => {
   const { user } = useAuth();
   const [query] = useSearchParams();
@@ -16,11 +16,11 @@ export const Login = () => {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
-  const [mode, setMode] = useState<'in' | 'up'>('in');
+  const [mode, setMode] = useState<'in' | 'up'>(query.has('kayit') ? 'up' : 'in');
   const [error, setError] = useState('');
   const [info, setInfo] = useState('');
   useEffect(() => {
-    document.title = 'Giriş · openpano';
+    document.title = 'Log in · openpano';
     fetch('/api/config')
       .then((r) => r.json())
       .then((c: Config) => {
@@ -45,7 +45,7 @@ export const Login = () => {
     if (mode === 'up') {
       const { data, error: err } = await auth.signUp({ email, password });
       if (err) setError(err.message);
-      else if (!data.session) setInfo('Kayıt alındı. E-postana gelen bağlantıyla onayla, sonra giriş yap.');
+      else if (!data.session) setInfo('Sign-up received. Confirm with the link sent to your email, then log in.');
     } else {
       const { error: err } = await auth.signInWithPassword({ email, password });
       if (err) setError(err.message);
@@ -63,27 +63,27 @@ export const Login = () => {
         <h1 className={styles.brand}>openpano</h1>
         {supa ? (
           <>
-            <input className={styles.field} aria-label="E-posta" type="email" placeholder="E-posta" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
-            <input className={styles.field} aria-label="Şifre" type="password" placeholder="Şifre" value={password} onChange={(e) => setPassword(e.target.value)} minLength={6} required />
+            <input className={styles.field} aria-label="Email" type="email" placeholder="Email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
+            <input className={styles.field} aria-label="Password" type="password" placeholder="Password" value={password} onChange={(e) => setPassword(e.target.value)} minLength={6} required />
             <button type="submit" className={styles.button}>
-              {mode === 'in' ? 'Giriş yap' : 'Kayıt ol'}
+              {mode === 'in' ? 'Log in' : 'Sign up'}
             </button>
             <button type="button" className={styles.button} onClick={google}>
-              Google ile devam et
+              Continue with Google
             </button>
             <button type="button" className={styles.text} onClick={() => setMode(mode === 'in' ? 'up' : 'in')}>
-              {mode === 'in' ? 'Hesabın yok mu? Kayıt ol' : 'Hesabın var mı? Giriş yap'}
+              {mode === 'in' ? 'No account yet? Sign up' : 'Already have an account? Log in'}
             </button>
           </>
         ) : config && config.devAuth ? (
           <>
-            <input className={styles.field} aria-label="Adın" placeholder="Adın" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
+            <input className={styles.field} aria-label="Your name" placeholder="Your name" value={name} onChange={(e) => setName(e.target.value)} autoFocus />
             <button type="submit" className={styles.button}>
-              Gir (yerel deneme)
+              Enter (local dev)
             </button>
           </>
         ) : (
-          <p>{config === null ? 'Yükleniyor...' : 'Giriş henüz yapılandırılmadı.'}</p>
+          <p>{config === null ? 'Loading...' : 'Login is not configured yet.'}</p>
         )}
         {info && <p role="status">{info}</p>}
         {error && (
@@ -92,9 +92,9 @@ export const Login = () => {
           </p>
         )}
         <div className={styles.links}>
-          <Link to="/">Ana sayfa</Link>
-          <Link to="/gizlilik">Gizlilik</Link>
-          <Link to="/iletisim">İletişim</Link>
+          <Link to="/">Home</Link>
+          <Link to="/privacy">Privacy</Link>
+          <Link to="/contact">Contact</Link>
         </div>
       </form>
     </main>

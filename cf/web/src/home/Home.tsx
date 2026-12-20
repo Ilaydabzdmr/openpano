@@ -2,6 +2,7 @@ import { useEffect } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useAuth } from '../auth';
+import { ContactSection } from './ContactSection';
 import { Explore } from './Explore';
 import styles from './Home.module.css';
 import { MyProjects } from './MyProjects';
@@ -11,17 +12,27 @@ import { Welcome } from './Welcome';
 export const Home = () => {
   const { user } = useAuth();
   useEffect(() => {
-    document.title = 'openpano';
-  }, []);
+    document.title = user ? 'openpano' : 'openpano - Work together. Lose nothing.';
+  }, [user]);
   return (
     <div className={styles.page}>
       <TopBar />
-      <main className={styles.content}>
-        {user ? <MyProjects /> : <Welcome />}
-        <Explore loggedIn={!!user} />
-      </main>
+      {user ? (
+        <main className={styles.content}>
+          <MyProjects />
+          <Explore loggedIn />
+        </main>
+      ) : (
+        <main className={styles.main}>
+          <Welcome />
+          <div className={styles.content}>
+            <Explore loggedIn={false} />
+          </div>
+          <ContactSection />
+        </main>
+      )}
       <footer className={styles.footer}>
-        <Link to="/gizlilik">Gizlilik</Link> · <Link to="/iletisim">İletişim</Link>
+        <Link to="/privacy">Privacy</Link> · {user ? <Link to="/contact">Contact</Link> : <a href="#contact">Contact</a>}
       </footer>
     </div>
   );

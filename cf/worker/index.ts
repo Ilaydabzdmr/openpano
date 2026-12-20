@@ -175,7 +175,7 @@ export default {
     if (req.method === 'PATCH') {
       if (!canEdit(role)) return fail(403, 'read only');
       const body = await readJson(req);
-      const meta = await stub.rename(title(body?.title, 'Adsız pano'));
+      const meta = await stub.rename(title(body?.title, 'Untitled board'));
       return meta ? json(meta) : fail(404, 'no such board');
     }
     if (req.method === 'DELETE') {
@@ -215,7 +215,7 @@ const createBoard = async (req: Request, env: Env, user: User) => {
   if (access instanceof Response) return access.status === 404 ? fail(404, 'no such parent') : access;
   if (!canEdit(access.role)) return fail(403, 'read only');
   const parent = access.meta;
-  const meta = await board(env, id).init(id, { title: title(body?.title, 'Yeni pano'), parentId, rootId: parent.rootId, ownerId: user.id, ownerName: user.name });
+  const meta = await board(env, id).init(id, { title: title(body?.title, 'New board'), parentId, rootId: parent.rootId, ownerId: user.id, ownerName: user.name });
   // Var olan başka bir projenin panosunun kimliği verildiyse onun bilgisini sızdırma.
   if (meta.rootId !== parent.rootId) return fail(409, 'board id taken');
   await project(env, parent.rootId).addBoard(id, parentId, meta.title);
@@ -240,7 +240,7 @@ const summaries = async (req: Request, env: Env, user: User) => {
 
 const uploadFile = async (req: Request, env: Env, user: User, url: URL) => {
   const files = env.FILES;
-  if (!files) return fail(503, 'Dosya yükleme bu kurulumda kapalı (R2 etkin değil).');
+  if (!files) return fail(503, 'File upload is disabled on this deployment (R2 is off).');
   const size = Number(req.headers.get('Content-Length'));
   if (!Number.isFinite(size) || size <= 0) return fail(411, 'content-length required');
   if (size > MAX_FILE) return fail(413, 'file too large');

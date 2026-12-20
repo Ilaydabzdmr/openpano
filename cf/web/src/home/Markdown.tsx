@@ -15,7 +15,7 @@ const inline = (s: string): ReactNode[] => {
     if (m[1] !== undefined) out.push(<code key={k++}>{m[1]}</code>);
     else if (m[2] !== undefined) out.push(<strong key={k++}>{m[2]}</strong>);
     else if (m[3] !== undefined) out.push(<em key={k++}>{m[3]}</em>);
-    else if (m[0].startsWith('!')) out.push(`[görsel: ${m[4] || m[5]}]`);
+    else if (m[0].startsWith('!')) out.push(`[image: ${m[4] || m[5]}]`);
     else {
       const href = safeHref(m[5] ?? '');
       out.push(

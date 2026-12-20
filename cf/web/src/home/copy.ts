@@ -1,0 +1,43 @@
+// Home page copy (signed out), English. Changing the headline is a one-line edit here.
+export const copy = {
+  kicker: 'Live boards + version history',
+  headline: ['Work together. Lose ', 'nothing.'] as const,
+  subhead: 'A live board with the full history behind it. Images, PDFs, text, plans: every change is saved, and you can go back to any moment.',
+  primaryCta: 'Get started',
+  secondaryCta: 'Browse public projects',
+  micro: 'Keep a project private or make it public, your call.',
+  gitLine: "Git's idea, for every kind of work.",
+  board: { title: 'Thesis board', version: 'Version 12 · saved' },
+  stepsLabel: 'How it works',
+  stepsTitle: 'Three things, one place',
+  steps: [
+    { title: 'Same canvas, same moment.', text: "Drop in notes, images, PDFs and task cards. See your team's cursors and edits as they happen." },
+    {
+      title: 'Going back is one click.',
+      text: 'Save the board whenever you like. Look at an older version, see what changed, restore it if you want. Try ideas on a branch without touching the main work.',
+    },
+    {
+      title: 'Suggest a change. Decide together.',
+      text: 'Want to change an image, a text or a plan? Open a proposal. The owner sees exactly what changed, leaves comments, and approves it into the main work. Same flow for code and for homework.',
+    },
+  ],
+  useCasesLabel: 'For any kind of work',
+  useCases: ['Design', 'Homework', 'Documents', 'Plans', 'Code', 'Idea boards'],
+  explore: { label: 'Explore', title: 'Browse public projects', text: 'Projects anyone can see. Open one you like and ask to join.' },
+  contact: {
+    label: 'Contact',
+    title: 'Say hello',
+    text: 'Questions, ideas or something broken? Write to us. We read everything.',
+    email: 'Email',
+    emailPlaceholder: 'you@example.com',
+    message: 'Message',
+    messagePlaceholder: "What's on your mind?",
+    send: 'Send message',
+    sending: 'Sending...',
+    done: 'Thanks, your message is on its way. We reply by email.',
+    note: 'We use your email only to reply.',
+    badEmail: 'Enter a valid email address.',
+    noMessage: 'Write a message first.',
+    failed: 'Message could not be sent. Try again.',
+  },
+} as const;

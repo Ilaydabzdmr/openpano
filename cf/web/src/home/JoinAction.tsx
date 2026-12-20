@@ -7,7 +7,7 @@ import styles from './Project.module.css';
 
 type Props = { projectId: string; loggedIn: boolean; myRole: string | null; joinStatus: JoinStatus; onChanged: (s: JoinStatus) => void; onNotice: (t: string) => void };
 
-/** Durum tablosu (tasarım §4): girişsiz, üye değil, beklemede, reddedildi, üye. Fork 8d'de bu satıra eklenecek. */
+/** Status table: signed out, not a member, pending, declined, member. Fork will be added here later. */
 export const JoinAction = ({ projectId, loggedIn, myRole, joinStatus, onChanged, onNotice }: Props) => {
   const [open, setOpen] = useState(false);
   const [error, setError] = useState('');
@@ -16,13 +16,13 @@ export const JoinAction = ({ projectId, loggedIn, myRole, joinStatus, onChanged,
   if (!loggedIn)
     return (
       <Link to={loginUrl(`/p/${projectId}`)} className={styles.primary}>
-        Katılmak için giriş yap
+        Log in to request to join
       </Link>
     );
   const withdraw = () =>
     withdrawJoin(projectId).then(
       () => onChanged('none'),
-      () => setError('İstek geri çekilemedi. Tekrar dene.'),
+      () => setError('The request could not be withdrawn. Try again.'),
     );
   const ask = (label: string) => (
     <button type="button" className={styles.primary} onClick={() => setOpen(true)}>
@@ -33,20 +33,20 @@ export const JoinAction = ({ projectId, loggedIn, myRole, joinStatus, onChanged,
     <>
       {joinStatus === 'pending' ? (
         <>
-          <span className={styles.statusTag}>İstek beklemede</span>
+          <span className={styles.statusTag}>Request pending</span>
           <button type="button" className={styles.secondary} onClick={() => void withdraw()}>
-            İsteği geri çek
+            Withdraw request
           </button>
         </>
       ) : joinStatus === 'rejected' ? (
         <>
-          <span className={styles.statusTag}>İsteğin reddedildi</span>
-          {ask('Yeniden iste')}
+          <span className={styles.statusTag}>Request declined</span>
+          {ask('Ask again')}
         </>
       ) : joinStatus === 'blocked' ? (
-        <span className={styles.statusTag}>Tekrar istek gönderemezsin</span>
+        <span className={styles.statusTag}>You cannot send another request</span>
       ) : (
-        ask('Katılma isteği gönder')
+        ask('Request to join')
       )}
       {error ? (
         <p className={styles.error} role="alert">
@@ -60,7 +60,7 @@ export const JoinAction = ({ projectId, loggedIn, myRole, joinStatus, onChanged,
           onDone={(s) => {
             setOpen(false);
             onChanged(s);
-            onNotice('İsteğin gönderildi.');
+            onNotice('Your request was sent.');
           }}
         />
       ) : null}

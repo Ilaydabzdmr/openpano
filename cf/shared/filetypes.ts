@@ -89,14 +89,14 @@ const bad = (status: number, code: string, error: string): Checked => ({ ok: fal
 /** Yüklenen baytları yol/uzantıya karşı denetler. Metin dosyası için çözülmüş metni de döndürür. */
 export const checkUpload = (path: string, bytes: Uint8Array): Checked => {
   const kind = kindByPath(path);
-  if (!kind) return bad(415, 'unsupported_type', 'bu dosya türü desteklenmiyor');
+  if (!kind) return bad(415, 'unsupported_type', 'this file type is not supported');
   const magic = sniff(bytes);
   if (kind === 'binary') {
     const { ext } = extOf(path);
-    return magic === BINARY_EXT[ext] ? { ok: true, kind: 'binary', magic } : bad(415, 'type_mismatch', 'dosya içeriği uzantısıyla uyuşmuyor');
+    return magic === BINARY_EXT[ext] ? { ok: true, kind: 'binary', magic } : bad(415, 'type_mismatch', 'file content does not match its extension');
   }
-  if (magic !== 'text') return bad(415, 'type_mismatch', 'dosya içeriği uzantısıyla uyuşmuyor (metin değil)');
-  if (bytes.length > MAX_INLINE) return bad(413, 'too_large', `metin/kod dosyası en çok ${MAX_INLINE / 1024 / 1024} MB olabilir`);
+  if (magic !== 'text') return bad(415, 'type_mismatch', 'file content does not match its extension (not text)');
+  if (bytes.length > MAX_INLINE) return bad(413, 'too_large', `text/code files can be at most ${MAX_INLINE / 1024 / 1024} MB`);
   return { ok: true, kind: 'text', text: decodeText(bytes) ?? '' };
 };
 

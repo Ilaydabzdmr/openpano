@@ -70,17 +70,17 @@ export class FileStore {
     if (pe) return fail(400, 'bad_path', pe);
     const c = checkUpload(path, bytes);
     if (!c.ok) return c;
-    if (c.kind === 'binary') return fail(503, 'binary_disabled', 'ikili dosya bu kurulumda kapalı');
+    if (c.kind === 'binary') return fail(503, 'binary_disabled', 'binary files are disabled on this deployment');
     const cur = this.list(br);
     // Bir yol hem dosya hem klasör olamaz.
     for (const p of Object.keys(cur)) {
-      if (p !== path && (p.startsWith(`${path}/`) || path.startsWith(`${p}/`))) return fail(409, 'path_conflict', `"${p}" ile çakışıyor`);
+      if (p !== path && (p.startsWith(`${path}/`) || path.startsWith(`${p}/`))) return fail(409, 'path_conflict', `conflicts with "${p}"`);
     }
-    if (!(path in cur) && Object.keys(cur).length >= MAX_FILES) return fail(409, 'too_many_files', `bir commit en çok ${MAX_FILES} dosya kapsar`);
+    if (!(path in cur) && Object.keys(cur).length >= MAX_FILES) return fail(409, 'too_many_files', `a version holds at most ${MAX_FILES} files`);
     const hash = hashObject('fblob', c.text);
     const deduped = this.repo.has(hash);
     if (!deduped) {
-      if (this.usage() + bytes.length > quota) return fail(413, 'quota', 'proje dosya kotası doldu');
+      if (this.usage() + bytes.length > quota) return fail(413, 'quota', 'project file quota is full');
       this.repo.put('fblob', c.text, hash);
       this.sql.exec(`INSERT OR IGNORE INTO fmeta (hash, size) VALUES (?, ?)`, hash, bytes.length);
     }

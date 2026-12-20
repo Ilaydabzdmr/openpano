@@ -6,7 +6,7 @@ import { ACCENTS, THEMES, type Accent, type Theme } from '../../../shared/prefs'
 import { TopBar } from './TopBar';
 import styles from './Profile.module.css';
 
-const THEME_NOTE: Record<Theme, string> = { dark: 'Gece masası, varsayılan', light: 'Gündüz için aynı düzen', system: 'Cihaz ayarını izler' };
+const THEME_NOTE: Record<Theme, string> = { dark: 'Night desk, the default', light: 'Same layout for daytime', system: 'Follows your device setting' };
 const ACCENT_HEX: Record<Accent, [string, string]> = {
   lime: ['#C5F04A', '#4D6A00'],
   cyan: ['#22D3EE', '#00708A'],
@@ -24,28 +24,28 @@ const Layer = ({ kind, half }: { kind: 'dk' | 'lt'; half?: boolean }) => (
   </span>
 );
 
-/** `/profil`: hesap sayfası. Şimdilik tek bölüm: Görünüm (tema ve vurgu rengi). */
+/** `/profile`: account page. One section for now: Appearance (theme and accent color). */
 export const Profile = () => {
   const { user } = useAuth();
   const { prefs, update, saved } = usePrefs();
   useEffect(() => {
-    document.title = 'Profil · openpano';
+    document.title = 'Profile · openpano';
   }, []);
   return (
     <div className={styles.page}>
       <TopBar />
       <main className={styles.content}>
         <div className={styles.head}>
-          <p className={styles.kick}>Hesap</p>
-          <h1 className={styles.title}>Profil</h1>
+          <p className={styles.kick}>Account</p>
+          <h1 className={styles.title}>Profile</h1>
           <p className={styles.who}>{user?.name}{user?.email ? ` · ${user.email}` : ''}</p>
         </div>
-        <section className={styles.panel} aria-labelledby="gorunum" data-testid="gorunum">
-          <h2 id="gorunum">Görünüm</h2>
-          <p className={styles.sub}>Seçimin anında uygulanır ve hesabına kaydedilir; her cihazda seninle gelir.</p>
+        <section className={styles.panel} aria-labelledby="appearance" data-testid="gorunum">
+          <h2 id="appearance">Appearance</h2>
+          <p className={styles.sub}>Your choice applies instantly and is saved to your account, so it follows you on every device.</p>
 
-          <h3 className={styles.group}>Tema</h3>
-          <div className={styles.themes} role="radiogroup" aria-label="Tema">
+          <h3 className={styles.group}>Theme</h3>
+          <div className={styles.themes} role="radiogroup" aria-label="Theme">
             {THEMES.map((t) => (
               <button key={t} type="button" role="radio" aria-checked={prefs.theme === t} data-testid={`tema-${t}`} className={styles.opt} onClick={() => void update({ theme: t })}>
                 <span className={styles.thumb}>
@@ -64,8 +64,8 @@ export const Profile = () => {
             ))}
           </div>
 
-          <h3 className={styles.group}>Vurgu rengi</h3>
-          <div className={styles.swgrid} role="radiogroup" aria-label="Vurgu rengi">
+          <h3 className={styles.group}>Accent color</h3>
+          <div className={styles.swgrid} role="radiogroup" aria-label="Accent color">
             {ACCENTS.map((a) => (
               <button
                 key={a}
@@ -84,7 +84,7 @@ export const Profile = () => {
             ))}
           </div>
           <p className={`${styles.hint} ${styles.status}`} role="status" data-state={saved}>
-            {saved === 'saving' ? <><i />Kaydediliyor</> : saved === 'saved' ? <><i />Hesabına kaydedildi</> : saved === 'error' ? 'Kaydedilemedi; seçim bu cihazda geçerli.' : null}
+            {saved === 'saving' ? <><i />Saving</> : saved === 'saved' ? <><i />Saved to your account</> : saved === 'error' ? 'Could not save; your choice applies on this device only.' : null}
           </p>
         </section>
       </main>

@@ -12,14 +12,14 @@ export type { Accent, Prefs, Theme };
 /** index.html'deki betik de bu anahtarı okur; değiştirirsen ikisini birlikte değiştir. */
 export const PREFS_KEY = 'pano.prefs';
 
-export const THEME_LABELS: Record<Theme, string> = { dark: 'Koyu', light: 'Açık', system: 'Sistem' };
+export const THEME_LABELS: Record<Theme, string> = { dark: 'Dark', light: 'Light', system: 'System' };
 export const ACCENT_LABELS: Record<Accent, { name: string; swatch: string }> = {
-  lime: { name: 'Asit yeşil', swatch: '#C5F04A' },
-  cyan: { name: 'Camgöbeği', swatch: '#22D3EE' },
-  violet: { name: 'Elektrik mor', swatch: '#B18CFF' },
-  pink: { name: 'Sıcak pembe', swatch: '#FF5DA8' },
-  orange: { name: 'Turuncu', swatch: '#FF9A3C' },
-  ice: { name: 'Buz mavisi', swatch: '#8FC8FF' },
+  lime: { name: 'Acid green', swatch: '#C5F04A' },
+  cyan: { name: 'Cyan', swatch: '#22D3EE' },
+  violet: { name: 'Electric violet', swatch: '#B18CFF' },
+  pink: { name: 'Hot pink', swatch: '#FF5DA8' },
+  orange: { name: 'Orange', swatch: '#FF9A3C' },
+  ice: { name: 'Ice blue', swatch: '#8FC8FF' },
 };
 
 const dark = () => window.matchMedia('(prefers-color-scheme: dark)');

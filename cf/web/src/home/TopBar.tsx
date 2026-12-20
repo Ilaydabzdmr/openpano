@@ -19,26 +19,26 @@ export const TopBar = () => {
         <div className={styles.topActions}>
           {user ? (
             <>
-              <Link to="/yeni" className={styles.primary} aria-label="Yeni proje">
+              <Link to="/yeni" className={styles.primary} aria-label="New project">
                 <span className={styles.plusOnly} aria-hidden="true">
                   +
                 </span>
-                <span className={styles.wide}>+ Yeni proje</span>
+                <span className={styles.wide}>+ New project</span>
               </Link>
-              <Link to="/profil" className={styles.userName} title="Profil ve görünüm">
+              <Link to="/profile" className={styles.userName} title="Profile and appearance">
                 {user.name}
               </Link>
               <button type="button" className={styles.secondary} onClick={signOut}>
-                Çıkış
+                Log out
               </button>
             </>
           ) : (
             <>
               <Link to={loginUrl(next)} className={`${styles.secondary} ${styles.signin}`}>
-                Giriş yap
+                Log in
               </Link>
               <Link to={loginUrl(next)} className={`${styles.primary} ${styles.signup}`}>
-                Kayıt ol
+                Sign up
               </Link>
             </>
           )}

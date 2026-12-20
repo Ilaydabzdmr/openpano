@@ -174,13 +174,13 @@ export const handleProjectRoute = async (req: Request, env: Env, user: User | nu
     }
     // İkili (görsel/PDF) dosya R2 ister; 8b yalnız metin/kod. Gövdeyi okumadan reddedilir.
     if (kindByPath(path) === 'binary') {
-      return json({ error: env.FILES ? 'İkili dosya (görsel/PDF) yükleme sonraki sürümde açılacak.' : 'İkili dosya (görsel/PDF) yükleme bu kurulumda kapalı (R2 etkin değil).', code: 'binary_disabled' }, 503);
+      return json({ error: env.FILES ? 'Binary file (image/PDF) upload is not available yet.' : 'Binary file (image/PDF) upload is disabled on this deployment (R2 is off).', code: 'binary_disabled' }, 503);
     }
     const len = Number(req.headers.get('Content-Length'));
     if (!Number.isFinite(len) || req.headers.get('Content-Length') === null) return json({ error: 'content-length required', code: 'length_required' }, 411);
-    if (len > MAX_INLINE) return json({ error: `metin/kod dosyası en çok ${MAX_INLINE / 1024 / 1024} MB olabilir`, code: 'too_large' }, 413);
+    if (len > MAX_INLINE) return json({ error: `text/code files can be at most ${MAX_INLINE / 1024 / 1024} MB`, code: 'too_large' }, 413);
     const bytes = new Uint8Array(await req.arrayBuffer());
-    if (bytes.length > MAX_INLINE) return json({ error: `metin/kod dosyası en çok ${MAX_INLINE / 1024 / 1024} MB olabilir`, code: 'too_large' }, 413);
+    if (bytes.length > MAX_INLINE) return json({ error: `text/code files can be at most ${MAX_INLINE / 1024 / 1024} MB`, code: 'too_large' }, 413);
     const r = await root.filePut(br, path, bytes);
     return 'error' in r ? json({ error: r.error, ...('code' in r ? { code: r.code } : {}) }, r.status) : json(r);
   }
@@ -199,7 +199,7 @@ export const handleProjectRoute = async (req: Request, env: Env, user: User | nu
     return fail(405, 'method not allowed');
   }
 
-  if (sub === 'invite-emails') return fail(501, 'e-posta daveti henüz açık değil (mail servisi kurulunca çalışır)');
+  if (sub === 'invite-emails') return fail(501, 'email invites are not available yet');
 
   // invites
   if (!arg && method === 'GET') {
