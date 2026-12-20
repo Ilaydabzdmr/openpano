@@ -60,7 +60,7 @@ export const SharePanel = ({ projectId, role, onClose }: { projectId: string; ro
       <header className={styles.historyHead}>
         <h2>Share</h2>
         <button type="button" className={styles.textButton} onClick={onClose}>
-          Kapat
+          Close
         </button>
       </header>
       {note ? (
@@ -86,7 +86,7 @@ export const SharePanel = ({ projectId, role, onClose }: { projectId: string; ro
                       </option>
                     ))}
                   </select>
-                  <button type="button" className={styles.linkButton} onClick={() => void run(() => api(`${base}/members/${encodeURIComponent(m.userId)}`, 'DELETE'))} aria-label={`${m.name} üyeyi çıkar`}>
+                  <button type="button" className={styles.linkButton} onClick={() => void run(() => api(`${base}/members/${encodeURIComponent(m.userId)}`, 'DELETE'))} aria-label={`Remove ${m.name}`}>
                     Remove
                   </button>
                 </span>

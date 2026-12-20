@@ -138,7 +138,7 @@ export default {
     const { meta: boardMeta, role } = acc;
     const writing = req.method !== 'GET';
     // Girişsiz yalnız açık projeyi okur (yukarıdaki süzgeç yazmayı zaten 401'ler); kimlik gerektiren yerlerde misafir.
-    const actor: User = user ?? { id: `anon-${crypto.randomUUID().slice(0, 8)}`, name: 'Misafir', email: null };
+    const actor: User = user ?? { id: `anon-${crypto.randomUUID().slice(0, 8)}`, name: 'Guest', email: null };
     if (!user && writing) return fail(401, 'sign in required');
 
     if (sub === 'ws') {
@@ -201,7 +201,7 @@ const prefsRoute = async (req: Request, env: Env, user: User) => {
 /** Kullanıcının ana panosu: ilk girişte kurulur. */
 const home = async (env: Env, user: User) => {
   const id = `h-${user.id}`.slice(0, 64);
-  const meta = await board(env, id).init(id, { title: 'Panom', parentId: null, rootId: id, ownerId: user.id, ownerName: user.name });
+  const meta = await board(env, id).init(id, { title: 'My board', parentId: null, rootId: id, ownerId: user.id, ownerName: user.name });
   const acc = await projectAccess(env, id, user, meta); // kullanıcının ilk projesi
   return acc instanceof Response ? acc : json(meta);
 };

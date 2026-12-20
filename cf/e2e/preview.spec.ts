@@ -8,7 +8,7 @@ const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="640" height="320"><d
 test('bağlantı kartı önizleme: görsel, site adı, altı çizili başlık', async ({ browser }) => {
   const page = await open(browser, 'Onizleme');
   await page.route('**/api/preview*', (route) =>
-    route.fulfill({ json: { preview: { title: 'Pano nasıl çalışır', site: 'openpano', description: 'Ortak pano', image: 'https://cdn.example.com/kapak.svg' } } }),
+    route.fulfill({ json: { preview: { title: 'How the board works', site: 'openpano', description: 'Ortak pano', image: 'https://cdn.example.com/kapak.svg' } } }),
   );
   await page.route('https://cdn.example.com/**', (route) => route.fulfill({ contentType: 'image/svg+xml', body: svg }));
   const id = await homeId(page);
@@ -16,7 +16,7 @@ test('bağlantı kartı önizleme: görsel, site adı, altı çizili başlık', 
     { type: 'card.create', id: 'lnk1', kind: 'link', fields: { pos: { x: 260, y: 200 }, size: { w: 320 }, 'd.url': 'https://example.com/yazi', 'd.title': '' }, stamp: stamp(0) },
   ]);
   await page.reload();
-  const card = page.locator('a', { hasText: 'Pano nasıl çalışır' });
+  const card = page.locator('a', { hasText: 'How the board works' });
   await expect(card).toBeVisible({ timeout: 10_000 });
   await expect(card).toHaveCSS('text-decoration-line', 'underline');
   const img = page.locator('img[referrerpolicy="no-referrer"]').first();
@@ -37,9 +37,9 @@ test('mobil girişsiz başlık: Giriş yap ve Kayıt ol 360px içine sığar', a
   const ctx = await browser.newContext({ viewport: { width: 360, height: 700 } });
   const page = await ctx.newPage();
   await page.goto('/');
-  const signup = page.getByRole('link', { name: 'Kayıt ol' }).first();
+  const signup = page.getByRole('link', { name: 'Sign up' }).first();
   await expect(signup).toBeVisible();
-  await expect(page.getByRole('link', { name: 'Giriş yap' }).first()).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Log in' }).first()).toBeVisible();
   const box = (await signup.boundingBox())!;
   expect(box.x + box.width).toBeLessThanOrEqual(360);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);

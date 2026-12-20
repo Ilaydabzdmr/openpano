@@ -19,7 +19,7 @@ test('iki sekme ayni notu ayni anda yazar (Yjs birlesir), yenileyince kalir', as
   const a = await open(browser, `Ayse${uid()}`);
   const id = await homeId(a);
   const b = await joinAs(browser, `Burak${uid()}`, a, id);
-  await expect(b.getByText('Kaydedildi')).toBeVisible();
+  await expect(b.getByText('Saved', { exact: true })).toBeVisible();
 
   await a.getByRole('button', { name: 'Note' }).click();
   await a.locator('.tiptap').first().click();
@@ -45,19 +45,19 @@ test('geri donunce Yjs sifirlanir; acik sekmeler eski metni gorur ve yazmaya dev
   const id = await homeId(a);
   const b = await joinAs(browser, `Burak${uid()}`, a, id);
   await api(a, 'PATCH', `/api/p/${id}`, { protectMain: false }); // katilim korumayi acar; bu test ana dala dogrudan yazar
-  await expect(b.getByText('Kaydedildi')).toBeVisible();
+  await expect(b.getByText('Saved', { exact: true })).toBeVisible();
 
   await a.getByRole('button', { name: 'Note' }).click();
   await a.locator('.tiptap').first().click();
   await a.keyboard.type('birinci');
   await expect(body(b)).toContainText('birinci', { timeout: 10_000 });
-  await expect(a.getByText('Kaydedildi')).toBeVisible();
+  await expect(a.getByText('Saved', { exact: true })).toBeVisible();
   const c1 = await api(a, 'POST', `/api/boards/${id}/vc/commit`, { message: 'birinci' });
   expect(c1.status).toBe(200);
 
   await edit(a, ' ikinci');
   await expect(body(b)).toContainText('ikinci', { timeout: 10_000 });
-  await expect(a.getByText('Kaydedildi')).toBeVisible();
+  await expect(a.getByText('Saved', { exact: true })).toBeVisible();
 
   const rv = await api(a, 'POST', `/api/boards/${id}/vc/revert`, { to: c1.body.hash });
   expect(rv.status).toBe(200);
@@ -78,40 +78,40 @@ test('Gecmis paneli: kaydet, yenileyince kalir, dal ac, geri don', async ({ brow
   const id = await homeId(a);
   const b = await joinAs(browser, `Burak${uid()}`, a, id);
   await api(a, 'PATCH', `/api/p/${id}`, { protectMain: false }); // katilim korumayi acar; bu test ana dala dogrudan yazar
-  await expect(b.getByText('Kaydedildi')).toBeVisible();
+  await expect(b.getByText('Saved', { exact: true })).toBeVisible();
 
   await a.getByRole('button', { name: 'Note' }).click();
   await a.locator('.tiptap').first().click();
   await a.keyboard.type('ilk not');
   await expect.poll(async () => (await serverCards(a, id)).length, { timeout: 10_000 }).toBe(1);
-  await a.getByRole('button', { name: /^Geçmiş/ }).click();
-  await a.getByLabel('Kayıt mesajı').fill('ilk kayit');
-  await a.getByRole('button', { name: 'Kaydet', exact: true }).click();
-  await expect(a.getByText('Kaydedildi.')).toBeVisible();
+  await a.getByRole('button', { name: /^History/ }).click();
+  await a.getByLabel('Version message').fill('ilk kayit');
+  await a.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(a.getByText('Version saved.')).toBeVisible();
   await expect(a.locator('ol li', { hasText: 'ilk kayit' })).toBeVisible();
 
   // Diğer sekmede panel açıksa yeni commit canlı düşer.
-  await b.getByRole('button', { name: /^Geçmiş/ }).click();
+  await b.getByRole('button', { name: /^History/ }).click();
   await expect(b.locator('ol li', { hasText: 'ilk kayit' })).toBeVisible({ timeout: 10_000 });
 
   // Sayfa yenilenince geçmiş duruyor.
   await a.reload();
-  await a.getByRole('button', { name: /^Geçmiş/ }).click();
+  await a.getByRole('button', { name: /^History/ }).click();
   await expect(a.locator('ol li', { hasText: 'ilk kayit' })).toBeVisible();
 
   // Dal aç: dalda ikinci bir kart; ana pano etkilenmez.
-  await a.getByLabel('Yeni dal adı').fill('deneme');
-  await a.getByRole('button', { name: 'Dal aç' }).click();
+  await a.getByLabel('New branch name').fill('deneme');
+  await a.getByRole('button', { name: 'Create branch' }).click();
   await expect(a).toHaveURL(/dal=deneme/);
-  await expect(a.getByText('dalındasın')).toBeVisible();
+  await expect(a.getByText('You are on branch')).toBeVisible();
   await a.getByRole('button', { name: 'To-do' }).first().click();
   await expect.poll(() => a.locator('.react-flow__node').count()).toBe(2);
   await expect(b.locator('.react-flow__node')).toHaveCount(1);
 
   // Geri dön: ana panoda panel > "Bu hâle dön".
-  await a.getByRole('button', { name: 'Ana panoya dön' }).click();
-  await a.getByRole('button', { name: /^Geçmiş/ }).click();
-  await a.locator('ol li', { hasText: 'ilk kayit' }).getByRole('button', { name: 'Bu hâle dön' }).click();
-  await expect(a.getByText('Geri dönüldü.')).toBeVisible();
-  await expect(a.locator('ol li', { hasText: 'Geri dön: ilk kayit' })).toBeVisible();
+  await a.getByRole('button', { name: 'Back to Main' }).click();
+  await a.getByRole('button', { name: /^History/ }).click();
+  await a.locator('ol li', { hasText: 'ilk kayit' }).getByRole('button', { name: 'Restore this version' }).click();
+  await expect(a.getByText('Restored.')).toBeVisible();
+  await expect(a.locator('ol li', { hasText: 'Restored: ilk kayit' })).toBeVisible();
 });

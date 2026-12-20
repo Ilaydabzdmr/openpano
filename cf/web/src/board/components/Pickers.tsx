@@ -24,7 +24,7 @@ export const EmojiPicker = ({ onPick }: { onPick: (emoji: string) => void }) => 
             {g.name}
           </button>
         ))}
-        <input value={query} placeholder="Emoji ara…" autoFocus onChange={(e) => setQuery(e.target.value)} />
+        <input value={query} placeholder="Search emoji…" autoFocus onChange={(e) => setQuery(e.target.value)} />
       </nav>
       <div className={styles.emojiGrid}>
         {query ? (
@@ -117,7 +117,7 @@ export const ColorPicker = ({ value, onPick, strip, allowTransparent = true }: C
         {LIGHT_COLORS.map((c) => (
           <Swatch key={c.hex} color={c.hex} title={c.name} on={current.toUpperCase() === c.hex} onClick={() => pick(c.hex)} />
         ))}
-        {allowTransparent && tab === 'bg' ? <Swatch color={TRANSPARENT} title="Saydam" on={current === TRANSPARENT} onClick={() => pick(TRANSPARENT)} /> : null}
+        {allowTransparent && tab === 'bg' ? <Swatch color={TRANSPARENT} title="Transparent" on={current === TRANSPARENT} onClick={() => pick(TRANSPARENT)} /> : null}
       </div>
       <div className={styles.colorSep} />
       <div className={styles.colorGrid}>
@@ -165,7 +165,7 @@ export const DuePicker = ({
           ‹
         </button>
         <strong>{month.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' })}</strong>
-        <button type="button" aria-label="Sonraki ay" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>
+        <button type="button" aria-label="Next month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() + 1, 1))}>
           ›
         </button>
       </header>

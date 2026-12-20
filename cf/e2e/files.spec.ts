@@ -98,7 +98,7 @@ test('markdown onizleme: HTML kapali, javascript baglantisi yok', async ({ brows
   await put(a, id, 'oku.md', '# Baslik\n\n<script>window.__xss=1</script>\n\n[kotu](javascript:alert(1)) ve [iyi](https://example.com)\n');
   await a.goto(`/p/${id}`);
   await a.getByTestId('file-row').filter({ hasText: 'oku.md' }).click();
-  await a.getByRole('button', { name: 'Önizleme' }).click();
+  await a.getByRole('button', { name: 'Preview' }).click();
   const md = a.getByTestId('md-preview');
   await expect(md.locator('h2')).toHaveText('Baslik');
   await expect(md).toContainText('<script>window.__xss=1</script>');
@@ -133,7 +133,7 @@ test('dosya gezgini arayuzu: yukleme, kaydet, gorunum', async ({ browser }, info
   await ex.getByTestId('file-row').filter({ hasText: 'main.ts' }).click();
   await expect(a.getByTestId('file-text')).toContainText('export const v23 = 23;');
   await ex.getByTestId('files-commit').click();
-  await expect(ex.getByRole('status')).toContainText('birlikte kaydedildi');
+  await expect(ex.getByRole('status')).toContainText('saved together');
   await ex.scrollIntoViewIfNeeded();
   await ex.screenshot({ path: process.env.SHOT ?? info.outputPath('dosyalar.png') });
 });

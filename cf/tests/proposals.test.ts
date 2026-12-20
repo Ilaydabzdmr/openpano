@@ -128,7 +128,7 @@ describe('vcMainVerdict: korumalı projede ana dala doğrudan yazma', () => {
   const open = { protectMain: false, defaultBranch: 'main' };
   it('korumalı + ana dal: commit, revert, merge 409 use_proposal', () => {
     for (const op of ['commit', 'revert', 'merge']) {
-      expect(vcMainVerdict(op, 'main', prot)).toMatchObject({ ok: false, status: 409, code: 'use_proposal', error: 'ana pano korumalı: değişiklik için öneri aç' });
+      expect(vcMainVerdict(op, 'main', prot)).toMatchObject({ ok: false, status: 409, code: 'use_proposal', error: 'Main is protected. Open a proposal instead.' });
     }
   });
   it('korumalı + başka dal: serbest', () => {

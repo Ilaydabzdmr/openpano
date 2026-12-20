@@ -302,7 +302,7 @@ const LinkBody = ({ data, onChange }: BodyProps<LinkData>) => {
           className={`${styles.urlInput} nodrag`}
           value={draft}
           placeholder="Enter a link URL"
-          aria-label="Adres"
+          aria-label="Address"
           inputMode="url"
           ref={inputRef}
           onChange={(e) => setDraft(e.target.value)}
@@ -478,7 +478,7 @@ export const CommentThread = ({
             <div className={styles.threadHead}>
               <strong>{entry.authorName}</strong> <span>{timeAgo(entry.at)}</span>
               {entry.authorKey === me.key ? (
-                <button type="button" className="nodrag" aria-label="Yorumu sil" onClick={() => onChange(thread.filter((t) => t.id !== entry.id))}>
+                <button type="button" className="nodrag" aria-label="Delete comment" onClick={() => onChange(thread.filter((t) => t.id !== entry.id))}>
                   ×
                 </button>
               ) : null}
@@ -849,7 +849,7 @@ const VideoUrlInput = ({ onChange }: { onChange: (patch: Partial<VideoData>) => 
     <input
       ref={ref}
       className={`${styles.urlInput} ${styles.center} nodrag`}
-      placeholder="YouTube, Vimeo ya da Loom adresi"
+      placeholder="YouTube, Vimeo or Loom URL"
       onKeyDown={(e) => e.key === 'Enter' && onChange({ url: normalizeUrl(e.currentTarget.value) })}
       onBlur={(e) => e.target.value.trim() && onChange({ url: normalizeUrl(e.target.value) })}
     />
@@ -940,7 +940,7 @@ export const MapSearch = ({ data, onChange, autoFocus }: { data: MapData; onChan
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && void run()}
       />
-      {state === 'busy' ? <span className={styles.muted}>…</span> : state === 'none' ? <span className={styles.muted}>Bulunamadı</span> : null}
+      {state === 'busy' ? <span className={styles.muted}>…</span> : state === 'none' ? <span className={styles.muted}>Nothing found</span> : null}
     </div>
   );
 };

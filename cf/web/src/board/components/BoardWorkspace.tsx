@@ -1088,7 +1088,7 @@ export const BoardWorkspace = ({ boardId, branch = 'main' }: { boardId?: string;
     document.title = `${title} · openpano`;
   }, [title]);
 
-  const me = useMemo<BoardPeer>(() => (user ? { key: user.id, name: user.name, avatarUrl: user.avatarUrl } : { key: GUEST_KEY, name: 'Misafir', avatarUrl: undefined }), [user]);
+  const me = useMemo<BoardPeer>(() => (user ? { key: user.id, name: user.name, avatarUrl: user.avatarUrl } : { key: GUEST_KEY, name: 'Guest', avatarUrl: undefined }), [user]);
 
   if (loading) return <Message>Checking your session…</Message>;
   if (state.status === 'loading') return <Message>Loading board…</Message>;

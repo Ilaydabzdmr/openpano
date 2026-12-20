@@ -8,7 +8,7 @@ test('silme ile duzenleme yarisinda kart geri gelmez (mezar tasi)', async ({ bro
   const a = await open(browser, 'Ela');
   const id = await homeId(a);
   const b = await joinAs(browser, 'Fatih', a, id);
-  await expect(b.getByText('Kaydedildi')).toBeVisible();
+  await expect(b.getByText('Saved', { exact: true })).toBeVisible();
 
   const t0 = stamp(-3000);
   await rawSend(a, id, [{ type: 'card.create', id: 'yaris1', kind: 'note', fields: { pos: { x: 100, y: 100 }, size: { w: 240 }, 'd.text': 'ilk metin' }, stamp: t0 }]);
@@ -28,7 +28,7 @@ test('silme ile duzenleme yarisinda kart geri gelmez (mezar tasi)', async ({ bro
 
   // Yeniden yüklemede de mezar taşı durur (DO SQLite'ta).
   await a.reload();
-  await expect(a.getByLabel('Kart ekle')).toBeVisible();
+  await expect(a.getByLabel('Add card')).toBeVisible();
   expect(await a.locator('.react-flow__node').count()).toBe(0);
 });
 
@@ -50,7 +50,7 @@ test('gorsel ve dosya R2ye yuklenir, geri okunur, baska sekmede gorunur', async 
   const a = await open(browser, 'Ipek');
   const id = await homeId(a);
   const b = await joinAs(browser, 'Jale', a, id);
-  await expect(b.getByText('Kaydedildi')).toBeVisible();
+  await expect(b.getByText('Saved', { exact: true })).toBeVisible();
 
   await a.locator('input[type=file][accept^="image"]').setInputFiles({ name: 'nokta.png', mimeType: 'image/png', buffer: PNG });
   await expect.poll(async () => String((await serverCards(a, id)).find((c) => c.kind === 'image')?.fields.url), { timeout: 15_000 }).toMatch(/^\/api\/files\//);

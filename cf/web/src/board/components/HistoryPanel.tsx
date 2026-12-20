@@ -181,7 +181,7 @@ export const HistoryPanel = ({ boardId, projectId, isRoot, branch, vcEvent, onCl
       <header className={styles.historyHead}>
         <h2>History</h2>
         <button type="button" className={styles.textButton} onClick={onClose} aria-label="Close history">
-          Kapat
+          Close
         </button>
       </header>
       {note ? (
@@ -195,7 +195,7 @@ export const HistoryPanel = ({ boardId, projectId, isRoot, branch, vcEvent, onCl
         <div className={styles.historyRow}>
           <input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="What changed" aria-label="Version message" onKeyDown={(e) => e.key === 'Enter' && void save()} />
           <button type="button" className={styles.historyPrimary} disabled={busy} onClick={() => void save()}>
-            Kaydet
+            Save
           </button>
         </div>
       </section>
@@ -210,7 +210,7 @@ export const HistoryPanel = ({ boardId, projectId, isRoot, branch, vcEvent, onCl
               </button>
               {b.name !== 'main' ? (
                 <button type="button" className={styles.linkButton} disabled={busy} onClick={() => void removeBranch(b.name)} aria-label={`Delete branch ${b.name}`}>
-                  Sil
+                  Delete
                 </button>
               ) : null}
             </li>

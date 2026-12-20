@@ -3,32 +3,32 @@
 export const TRANSPARENT = 'transparent';
 
 export const LIGHT_COLORS = [
-  { hex: '#E9E9E9', name: 'Gri' },
-  { hex: '#C9F1EA', name: 'Turkuaz' },
+  { hex: '#E9E9E9', name: 'Gray' },
+  { hex: '#C9F1EA', name: 'Turquoise' },
   { hex: '#D4F5CC', name: 'Green' },
-  { hex: '#F3DCCB', name: 'Kahve' },
+  { hex: '#F3DCCB', name: 'Brown' },
   { hex: '#FFF1B8', name: 'Yellow' },
-  { hex: '#FFE0C2', name: 'Turuncu' },
+  { hex: '#FFE0C2', name: 'Orange' },
   { hex: '#FFD6D6', name: 'Red' },
-  { hex: '#FFD6EE', name: 'Pembe' },
-  { hex: '#E7D9FF', name: 'Mor' },
+  { hex: '#FFD6EE', name: 'Pink' },
+  { hex: '#E7D9FF', name: 'Purple' },
   { hex: '#CDEEFF', name: 'Light blue' },
-  { hex: '#D6E2FF', name: 'Mavi' },
+  { hex: '#D6E2FF', name: 'Blue' },
 ];
 
 export const STRONG_COLORS = [
-  { hex: '#8A8A8A', name: 'Koyu gri' },
-  { hex: '#3CC7B4', name: 'Koyu turkuaz' },
+  { hex: '#8A8A8A', name: 'Dark gray' },
+  { hex: '#3CC7B4', name: 'Dark turquoise' },
   { hex: '#5CC94B', name: 'Dark green' },
-  { hex: '#C9784E', name: 'Koyu kahve' },
+  { hex: '#C9784E', name: 'Dark brown' },
   { hex: '#FFC93C', name: 'Dark yellow' },
-  { hex: '#FF8A3D', name: 'Koyu turuncu' },
+  { hex: '#FF8A3D', name: 'Dark orange' },
   { hex: '#F0504F', name: 'Dark red' },
-  { hex: '#F25CB8', name: 'Koyu pembe' },
-  { hex: '#A06CF5', name: 'Koyu mor' },
+  { hex: '#F25CB8', name: 'Dark pink' },
+  { hex: '#A06CF5', name: 'Dark purple' },
   { hex: '#3FB3F0', name: 'Dark light blue' },
-  { hex: '#4C7CF5', name: 'Koyu mavi' },
-  { hex: '#2B2B2B', name: 'Siyah' },
+  { hex: '#4C7CF5', name: 'Dark blue' },
+  { hex: '#2B2B2B', name: 'Black' },
 ];
 
 /** Yazı rengi paleti (not içinde). */
@@ -76,7 +76,7 @@ const NAMED: [string, string][] = [
   ...LIGHT_COLORS.map((c) => [c.hex, c.name] as [string, string]),
   ...STRONG_COLORS.map((c) => [c.hex, c.name] as [string, string]),
   ['#FFFFFF', 'Beyaz'],
-  ['#000000', 'Siyah'],
+  ['#000000', 'Black'],
   ['#4285F4', 'Google mavisi'],
   ['#EA4335', 'Google red'],
   ['#FBBC04', 'Google yellow'],

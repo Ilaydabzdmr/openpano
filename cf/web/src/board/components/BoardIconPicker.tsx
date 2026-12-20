@@ -122,7 +122,7 @@ export const BoardIconPicker = ({ icon, cover, onIcon, onCover }: Props) => {
             {label}
           </button>
         ))}
-        <input className={styles.iconSearch} type="search" placeholder="Simge ara…" aria-label="Simge ara" value={search} onChange={(e) => setSearch(e.target.value)} />
+        <input className={styles.iconSearch} type="search" placeholder="Search icons…" aria-label="Search icons" value={search} onChange={(e) => setSearch(e.target.value)} />
         {icon || cover ? (
           <button
             type="button"

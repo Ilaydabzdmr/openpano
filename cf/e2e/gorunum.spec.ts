@@ -9,8 +9,8 @@ test('profil > görünüm: seçim anında uygulanır, hesapta kalır, başka otu
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
   const page = await ctx.newPage();
   await page.goto('/giris?sonra=%2Fprofil');
-  await page.getByLabel('Adın').fill(name);
-  await page.getByRole('button', { name: /Gir/ }).click();
+  await page.getByLabel('Your name').fill(name);
+  await page.getByRole('button', { name: /Enter/ }).click();
   const html = page.locator('html');
   await expect(page.getByTestId('gorunum')).toBeVisible();
   await expect(html).toHaveAttribute('data-theme', 'dark');
@@ -20,7 +20,7 @@ test('profil > görünüm: seçim anında uygulanır, hesapta kalır, başka otu
   await page.getByTestId('vurgu-pink').click();
   await expect(html).toHaveAttribute('data-theme', 'light');
   await expect(html).toHaveAttribute('data-accent', 'pink');
-  await expect(page.getByText('Hesabına kaydedildi')).toBeVisible();
+  await expect(page.getByText('Saved to your account')).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('pano.prefs'))).toContain('pink');
 
   // Sunucu tercihi tutuyor; kötü değer reddedilir

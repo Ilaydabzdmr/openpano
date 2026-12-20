@@ -29,7 +29,7 @@ test('commit, diff, revert (kendisi de commit), degisiklik yoksa commit olmaz', 
   expect(rv.status).toBe(200);
   expect(await texts(a, id)).toEqual({ k1: 'bir' });
   const log = await api(a, 'GET', `${base}/log`);
-  expect(log.body.map((e: any) => e.message)).toEqual(['Geri dön: ilk', 'ikinci', 'ilk']);
+  expect(log.body.map((e: any) => e.message)).toEqual(['Restored: ilk', 'ikinci', 'ilk']);
   // revert geri alınabilir: ikinci commit'e dön.
   await api(a, 'POST', `${base}/revert`, { to: c2.body.hash });
   expect(await texts(a, id)).toEqual({ k1: 'iki', k2: 'yeni' });

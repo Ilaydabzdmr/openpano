@@ -350,7 +350,7 @@ const LinkMenu = ({ editor, close }: { editor: Editor; close: () => void }) => {
     <div className={styles.inlineForm}>
       <input value={url} autoFocus placeholder="https://…" onChange={(e) => setUrl(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && apply()} />
       <button type="button" onClick={apply}>
-        Uygula
+        Apply
       </button>
     </div>
   );
@@ -519,7 +519,7 @@ const RenameMenu = ({ value, onSave, close }: { value: string; onSave: (v: strin
           close();
         }}
       >
-        Kaydet
+        Save
       </button>
     </div>
   );

@@ -16,7 +16,7 @@ test('duzenleyen davetle girer, canli yazar; izleyenin yazisi reddedilir', async
 
   const path = await invitePath(a, id, 'viewer');
   const v = await open(browser, `Izleyen${uid()}`, path);
-  await expect(v.getByText('yalnız okuyabilirsin')).toBeVisible({ timeout: 10_000 });
+  await expect(v.getByText('You can only read this board')).toBeVisible({ timeout: 10_000 });
   expect(await rawSendTo(v, id, 'main', [card('iz1', 'yetkisiz')])).toMatch(/^reject: read only/);
   await expect(a.locator('.react-flow__node')).toHaveCount(1);
 });
@@ -41,7 +41,7 @@ test('uye olmayan 404 alir; iptal ve kullanim sinirli davet 410 verir', async ({
   expect((await api(y, 'POST', `/api/invites/yok.yok/accept`)).status).toBe(404);
   // Sayfa da hatayi gosterir
   await y.goto(revoked);
-  await expect(y.getByRole('alert')).toContainText('davet');
+  await expect(y.getByRole('alert')).toContainText('invite link');
 });
 
 test('rol degisikligi ve cikarma aninda isler; yonetici sahibi cikaramaz', async ({ browser }) => {
@@ -53,24 +53,24 @@ test('rol degisikligi ve cikarma aninda isler; yonetici sahibi cikaramaz', async
   const member = me.body.members.find((m) => m.role === 'editor')!.userId;
 
   expect((await api(a, 'PATCH', `/api/p/${id}/members/${member}`, { role: 'viewer' })).status).toBe(200);
-  await expect(b.getByText('yalnız okuyabilirsin')).toBeVisible({ timeout: 10_000 });
+  await expect(b.getByText('You can only read this board')).toBeVisible({ timeout: 10_000 });
   expect(await rawSendTo(b, id, 'main', [card('rd1', 'artik yok')])).toMatch(/^reject: read only/);
 
   expect((await api(a, 'PATCH', `/api/p/${id}/members/${member}`, { role: 'maintainer' })).status).toBe(200);
   expect((await api(b, 'DELETE', `/api/p/${id}/members/${owner}`)).status).toBe(403);
 
   expect((await api(a, 'DELETE', `/api/p/${id}/members/${member}`)).status).toBe(200);
-  await expect(b.getByRole('alertdialog')).toContainText('çıkarıldın', { timeout: 10_000 });
+  await expect(b.getByRole('alertdialog')).toContainText('removed from this project', { timeout: 10_000 });
   expect((await api(b, 'GET', `/api/boards/${id}`)).status).toBe(404);
 });
 
 test('paylas paneli: baglanti olusur, uye listelenir, e-posta kutusu kapali', async ({ browser }) => {
   const a = await open(browser, `Sahip${uid()}`);
-  await a.getByRole('button', { name: 'Paylaş' }).click();
-  const panel = a.getByLabel('Paylaş', { exact: true }).last();
+  await a.getByRole('button', { name: 'Share' }).click();
+  const panel = a.getByLabel('Share', { exact: true }).last();
   await expect(a.getByTestId('member')).toHaveCount(1);
-  await expect(a.getByLabel('E-posta daveti')).toBeDisabled();
-  await a.getByRole('button', { name: 'Oluştur' }).click();
-  await expect(a.getByLabel('Davet bağlantısı')).toHaveValue(/\/join\//);
+  await expect(a.getByLabel('Email invite')).toBeDisabled();
+  await a.getByRole('button', { name: 'Create' }).click();
+  await expect(a.getByLabel('Invite link')).toHaveValue(/\/join\//);
   void panel;
 });

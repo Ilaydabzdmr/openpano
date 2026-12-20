@@ -6,7 +6,7 @@ test('iki sekme: kart olustur, yaz, tasi, sil, imlec, kalicilik', async ({ brows
   const a = await open(browser, 'Ayse');
   const id = await homeId(a);
   const b = await joinAs(browser, 'Burak', a, id);
-  await expect(b.getByText('Kaydedildi')).toBeVisible();
+  await expect(b.getByText('Saved', { exact: true })).toBeVisible();
 
   // Ayse not ekler ve yazar; Burak canlı görür.
   await a.getByRole('button', { name: 'Note' }).click();

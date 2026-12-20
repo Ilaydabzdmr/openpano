@@ -5,9 +5,9 @@ export const open = async (browser: Browser, name: string, path = '/pano'): Prom
   const ctx = await browser.newContext({ viewport: { width: 1400, height: 900 } });
   const page = await ctx.newPage();
   await page.goto(path);
-  await page.getByLabel('Adın').fill(name);
-  await page.getByRole('button', { name: /Gir/ }).click();
-  await expect(page.getByLabel('Kart ekle')).toBeVisible();
+  await page.getByLabel('Your name').fill(name);
+  await page.getByRole('button', { name: /Enter/ }).click();
+  await expect(page.getByLabel('Add card')).toBeVisible();
   return page;
 };
 
