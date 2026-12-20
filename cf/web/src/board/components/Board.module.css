@@ -1033,6 +1033,11 @@ button.menuDanger:not(.menuItem) {
 }
 
 .controls {
+  --xy-controls-button-background-color-default: var(--card);
+  --xy-controls-button-background-color-hover-default: var(--accent-soft);
+  --xy-controls-button-color-default: var(--text);
+  --xy-controls-button-color-hover-default: var(--text);
+  --xy-controls-button-border-color-default: var(--line);
   box-shadow: 0 1px 4px rgb(0 0 0 / 0.12) !important;
   border-radius: 6px;
   overflow: hidden;
