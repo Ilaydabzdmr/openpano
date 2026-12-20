@@ -310,7 +310,7 @@ const InsertMenu = ({ editor, close }: { editor: Editor; close: () => void }) =>
   if (sub === 'board') {
     return (
       <div className={styles.menuList}>
-        {childBoards.length === 0 ? <p className={styles.muted}>Bu panoda alt pano yok.</p> : null}
+        {childBoards.length === 0 ? <p className={styles.muted}>This board has no sub-boards.</p> : null}
         {childBoards.map((b) => (
           <MenuItem key={b.id} onClick={() => insert({ type: 'text', text: b.title, marks: [{ type: 'link', attrs: { href: `/pano/${b.id}` } }] })}>
             ▦ {b.title}
@@ -389,7 +389,7 @@ const TextPanel = ({ editor, menu, setMenu, target }: { editor: Editor; menu: st
       <SideButton icon={<Icon d={P.more} size={20} />} label="" menuName="textmore" {...b}>
         <div className={styles.menuList}>
           <MenuItem onClick={() => editor.chain().focus().toggleCode().run()}>{'</>'} Inline code</MenuItem>
-          <MenuItem onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}>Biçimi temizle</MenuItem>
+          <MenuItem onClick={() => editor.chain().focus().unsetAllMarks().clearNodes().run()}>Clear formatting</MenuItem>
         </div>
       </SideButton>
     </>
@@ -434,7 +434,7 @@ const LabelsButton = ({ target, data, menu, setMenu }: { target: Target; data: C
         <input
           value={name}
           autoFocus
-          placeholder="Etiket adı yaz…"
+          placeholder="Type a label name…"
           onChange={(e) => setName(e.target.value)}
           onKeyDown={(e) => {
             const v = name.trim();
@@ -445,7 +445,7 @@ const LabelsButton = ({ target, data, menu, setMenu }: { target: Target; data: C
             setName('');
           }}
         />
-        {boardLabels.length ? <div className={styles.menuSection}>Panodaki etiketler</div> : null}
+        {boardLabels.length ? <div className={styles.menuSection}>Labels on this board</div> : null}
         {boardLabels
           .filter((l) => l.name.toLocaleLowerCase('tr').includes(name.trim().toLocaleLowerCase('tr')))
           .map((l) => (
@@ -456,7 +456,7 @@ const LabelsButton = ({ target, data, menu, setMenu }: { target: Target; data: C
               </span>
             </label>
           ))}
-        {name.trim() && !boardLabels.some((l) => l.name === name.trim()) ? <p className={styles.muted}>Enter: “{name.trim()}” etiketini oluştur</p> : null}
+        {name.trim() && !boardLabels.some((l) => l.name === name.trim()) ? <p className={styles.muted}>Enter: create label “{name.trim()}”</p> : null}
       </div>
     </SideButton>
   );
@@ -538,7 +538,7 @@ const MoreButton = ({ selection, ops, menu, setMenu, extra }: { selection: Extra
         {extra}
         {data.kind === 'note' ? <MenuItem onClick={run(() => ops.convertToDocument(target))}>Convert to Document</MenuItem> : null}
         {data.kind === 'column' ? <MenuItem onClick={run(() => ops.convertToBoard(node.id))}>Convert to Board</MenuItem> : null}
-        {inColumn ? <MenuItem onClick={run(() => ops.popOut(target))}>Tuvale çıkar</MenuItem> : null}
+        {inColumn ? <MenuItem onClick={run(() => ops.popOut(target))}>Move out to canvas</MenuItem> : null}
         <MenuItem hint="Ctrl D" onClick={run(() => ops.duplicate(target))}>
           Duplicate
         </MenuItem>
@@ -557,7 +557,7 @@ const MoreButton = ({ selection, ops, menu, setMenu, extra }: { selection: Extra
         </MenuItem>
         {data.createdBy ? (
           <div className={styles.createdBy}>
-            Oluşturan: {data.createdBy}
+            Created by: {data.createdBy}
             {data.createdAt ? ` · ${timeAgo(data.createdAt)}` : ''}
           </div>
         ) : null}
@@ -577,12 +577,12 @@ const CELL_TYPES: { type: CellType; label: string; glyph: string }[] = [
 ];
 
 const FORMULAS = [
-  ['SUM', 'Toplam', '=SUM(A1:A3)'],
-  ['AVERAGE', 'Ortalama', '=AVERAGE(A1:A3)'],
-  ['MIN', 'En küçük', '=MIN(A1:A3)'],
-  ['MAX', 'En büyük', '=MAX(A1:A3)'],
-  ['COUNT', 'Sayı adedi', '=COUNT(A1:A3)'],
-  ['ROUND', 'Yuvarla', '=ROUND(A1, 2)'],
+  ['SUM', 'Sum', '=SUM(A1:A3)'],
+  ['AVERAGE', 'Average', '=AVERAGE(A1:A3)'],
+  ['MIN', 'Smallest', '=MIN(A1:A3)'],
+  ['MAX', 'Largest', '=MAX(A1:A3)'],
+  ['COUNT', 'Count', '=COUNT(A1:A3)'],
+  ['ROUND', 'Round', '=ROUND(A1, 2)'],
 ];
 
 const TablePanel = ({ selection, ops, menu, setMenu }: { selection: Extract<Selection, { type: 'card' }>; ops: SidebarOps; menu: string | null; setMenu: (m: string | null) => void }) => {
@@ -646,7 +646,7 @@ const TablePanel = ({ selection, ops, menu, setMenu }: { selection: Extract<Sele
               {fn} · {label}
             </MenuItem>
           ))}
-          <p className={styles.muted}>Hücreye “=” ile başlayan bir formül de yazabilirsin: =A1*B1</p>
+          <p className={styles.muted}>You can also type a formula starting with “=” in a cell: =A1*B1</p>
         </div>
       </SideButton>
       <SideButton
@@ -668,7 +668,7 @@ const TablePanel = ({ selection, ops, menu, setMenu }: { selection: Extract<Sele
               setMenu(null);
             }}
           >
-            Hücreyi temizle
+            Clear cell
           </MenuItem>
           <MenuItem
             danger
@@ -678,7 +678,7 @@ const TablePanel = ({ selection, ops, menu, setMenu }: { selection: Extract<Sele
               setMenu(null);
             }}
           >
-            Satırı sil ({cell.r + 1})
+            Delete row ({cell.r + 1})
           </MenuItem>
           <MenuItem
             danger
@@ -688,11 +688,11 @@ const TablePanel = ({ selection, ops, menu, setMenu }: { selection: Extract<Sele
               setMenu(null);
             }}
           >
-            Sütunu sil
+            Delete column
           </MenuItem>
           <div className={styles.menuDivider} />
-          <MenuItem onClick={() => { setCellFocus(null); setMenu(null); }}>Tablo ayarları</MenuItem>
-          <MenuItem danger onClick={() => ops.remove(target)}>Tabloyu sil</MenuItem>
+          <MenuItem onClick={() => { setCellFocus(null); setMenu(null); }}>Table settings</MenuItem>
+          <MenuItem danger onClick={() => ops.remove(target)}>Delete table</MenuItem>
         </div>
       </SideButton>
     </>
@@ -745,7 +745,7 @@ const TodoPanel = ({ selection, ops, menu, setMenu }: { selection: Extract<Selec
         ops={ops}
         {...b}
         extra={
-          <MenuItem onClick={() => { patch(target, { items: data.items.filter((i) => !i.done) }); setMenu(null); }}>Tamamlananları sil</MenuItem>
+          <MenuItem onClick={() => { patch(target, { items: data.items.filter((i) => !i.done) }); setMenu(null); }}>Delete completed</MenuItem>
         }
       />
     </>
@@ -769,10 +769,10 @@ const LinePanel = ({ style, label, onStyle, onLabel, onRemove, menu, setMenu }: 
       <SideButton icon={<Icon d={P.weight} />} label="Weight" menuName="weight" {...b}>
         <div className={styles.menuList}>
           {[
-            [1, 'İnce'],
+            [1, 'Thin'],
             [2, 'Normal'],
-            [4, 'Kalın'],
-            [7, 'Çok kalın'],
+            [4, 'Thick'],
+            [7, 'Extra thick'],
           ].map(([w, name]) => (
             <MenuItem key={w} onClick={() => { onStyle({ ...style, weight: Number(w) }); setMenu(null); }}>
               <span className={styles.weightSample} style={{ height: Number(w) }} /> {name} {weight === w ? '✓' : ''}
@@ -808,12 +808,12 @@ const PenPanel = ({ onUndo, onDone, doneLabel = 'Done' }: { onUndo: () => void; 
         ))}
         <label
           className={`${styles.penCustom} ${!PEN_COLORS.includes(pen.color) && !pen.eraser ? styles.penOn : ''}`}
-          title="Özel renk"
+          title="Custom color"
         >
           {!PEN_COLORS.includes(pen.color) ? <span style={{ background: pen.color }} /> : null}
           <input
             type="color"
-            aria-label="Özel kalem rengi"
+            aria-label="Custom pen color"
             value={/^#[0-9a-f]{6}$/i.test(pen.color) ? pen.color : '#4C7CF5'}
             onChange={(e) => setPen({ color: e.target.value.toUpperCase(), eraser: false })}
           />
@@ -821,7 +821,7 @@ const PenPanel = ({ onUndo, onDone, doneLabel = 'Done' }: { onUndo: () => void; 
       </div>
       <div className={styles.penSizes}>
         {PEN_SIZES.map((s) => (
-          <button key={s} type="button" aria-label={`Kalınlık ${s}`} className={pen.size === s && !pen.eraser ? styles.penOn : ''} onClick={() => setPen({ size: s, eraser: false })}>
+          <button key={s} type="button" aria-label={`Size ${s}`} className={pen.size === s && !pen.eraser ? styles.penOn : ''} onClick={() => setPen({ size: s, eraser: false })}>
             <span style={{ width: s + 2, height: s + 2 }} />
           </button>
         ))}
@@ -877,7 +877,7 @@ const CardPanel = ({ selection, ops, menu, setMenu }: { selection: Extract<Selec
             selection={selection}
             ops={ops}
             {...b}
-            extra={<MenuItem onClick={() => { patch(target, { preview: undefined }); setMenu(null); }}>Önizlemeyi yenile</MenuItem>}
+            extra={<MenuItem onClick={() => { patch(target, { preview: undefined }); setMenu(null); }}>Refresh preview</MenuItem>}
           />
         </>
       );
@@ -974,9 +974,9 @@ const CardPanel = ({ selection, ops, menu, setMenu }: { selection: Extract<Selec
             />
           </SideButton>
           {canManageBoard(data.boardId) ? (
-            <SideButton icon={<Icon d={P.lock} />} label="Sahibi" menuName="board-owner" active={Boolean(boardOwners[data.boardId])} {...b}>
+            <SideButton icon={<Icon d={P.lock} />} label="Owner" menuName="board-owner" active={Boolean(boardOwners[data.boardId])} {...b}>
               <div className={styles.ownerPanel}>
-                <p>Sahip atanınca panoya yalnız sahibi doğrudan girer; diğerleri kapıyı çalar.</p>
+                <p>When an owner is set, only they can open the board directly. Everyone else has to ask.</p>
                 <PeoplePicker
                   people={members.length ? members : [me]}
                   current={boardOwners[data.boardId] ?? undefined}
@@ -1032,20 +1032,20 @@ export const Sidebar = ({ selection, menu, setMenu, drawMode, setDrawMode, drawU
   const showTools = !drawMode && (selection.type === 'none' || selection.type === 'multi');
 
   return (
-    <aside className={styles.sidebar} ref={rootRef} aria-label={showTools ? 'Kart ekle' : 'Kart ayarları'}>
+    <aside className={styles.sidebar} ref={rootRef} aria-label={showTools ? 'Add card' : 'Card settings'}>
       {showTools ? (
         <>
           {selection.type === 'multi' ? (
             <div className={styles.multiInfo}>
-              {selection.count} kart
+              {selection.count} cards
               <button type="button" onClick={ops.removeSelected}>
-                Sil
+                Delete
               </button>
             </div>
           ) : null}
           {TOOLS.map((tool) =>
             tool.kind === 'more' ? (
-              <SideButton key="more" icon={tool.icon} label="" ariaLabel="Diğer kartlar" menuName="tools-more" menu={menu} setMenu={setMenu} wide>
+              <SideButton key="more" icon={tool.icon} label="" ariaLabel="More cards" menuName="tools-more" menu={menu} setMenu={setMenu} wide>
                 <div className={styles.moreGrid}>
                   {MORE_TOOLS.map((t) => (
                     <button
@@ -1074,7 +1074,7 @@ export const Sidebar = ({ selection, menu, setMenu, drawMode, setDrawMode, drawU
                 type="button"
                 className={`${styles.tool} ${tool.className ?? ''}`}
                 draggable
-                title="Tıkla ya da tuvale sürükle"
+                title="Click or drag onto the canvas"
                 onDragStart={(e) => {
                   e.dataTransfer.setData(DRAG_MIME, tool.kind);
                   e.dataTransfer.effectAllowed = 'copy';
@@ -1110,7 +1110,7 @@ export const Sidebar = ({ selection, menu, setMenu, drawMode, setDrawMode, drawU
         </>
       ) : (
         <>
-          <button type="button" className={styles.backButton} aria-label="Geri" title="Geri" onClick={() => (drawMode ? setDrawMode(false) : ops.deselect())}>
+          <button type="button" className={styles.backButton} aria-label="Back" title="Back" onClick={() => (drawMode ? setDrawMode(false) : ops.deselect())}>
             <Icon d={P.back} size={16} />
           </button>
           {drawMode ? (
@@ -1130,7 +1130,7 @@ export const Sidebar = ({ selection, menu, setMenu, drawMode, setDrawMode, drawU
           ) : null}
         </>
       )}
-      <button ref={trashRef} type="button" className={`${styles.trash} ${trashHot ? styles.trashHot : ''}`} title="Silmek için kartı buraya sürükle" aria-label="Çöp kutusu">
+      <button ref={trashRef} type="button" className={`${styles.trash} ${trashHot ? styles.trashHot : ''}`} title="Drag a card here to delete it" aria-label="Trash">
         <span className={styles.toolTile}>
           <Icon d={P.trash} />
         </span>

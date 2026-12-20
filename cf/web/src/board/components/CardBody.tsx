@@ -114,7 +114,7 @@ const NoteBody = ({ data, target, onChange }: BodyProps<NoteData | HeadingData>)
         doc={data.doc}
         text={data.text}
         editable={isEditing}
-        placeholder={data.kind === 'heading' ? 'Başlık' : 'Bir şey yaz…'}
+        placeholder={data.kind === 'heading' ? 'Heading' : 'Write something…'}
         className={data.kind === 'heading' ? styles.headingText : undefined}
         onChange={(doc, text) => onChange({ doc, text })}
       />
@@ -129,7 +129,7 @@ const dueLabel = (due: string, time?: string) => {
   const today = new Date();
   today.setHours(0, 0, 0, 0);
   const diff = Math.round((date.getTime() - today.getTime()) / 86400000);
-  const day = diff === 0 ? 'Bugün' : diff === 1 ? 'Yarın' : diff === -1 ? 'Dün' : date.toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+  const day = diff === 0 ? 'Today' : diff === 1 ? 'Tomorrow' : diff === -1 ? 'Yesterday' : date.toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
   return { text: time ? `${day} ${time}` : day, overdue: diff < 0 };
 };
 
@@ -147,8 +147,8 @@ const TodoBody = ({ data, target, onChange }: BodyProps<TodoData>) => {
         <input
           className={`${styles.cardTitle} nodrag`}
           value={data.title}
-          placeholder="Başlık"
-          aria-label="Liste başlığı"
+          placeholder="Title"
+          aria-label="List title"
           onChange={(e) => onChange({ title: e.target.value })}
         />
       ) : null}
@@ -162,15 +162,15 @@ const TodoBody = ({ data, target, onChange }: BodyProps<TodoData>) => {
                 type="checkbox"
                 className={`${styles.check} nodrag`}
                 checked={item.done}
-                aria-label={item.done ? 'Yapılmadı olarak işaretle' : 'Yapıldı olarak işaretle'}
+                aria-label={item.done ? 'Mark as not done' : 'Mark as done'}
                 onChange={(e) => setItems(data.items.map((i) => (i.id === item.id ? { ...i, done: e.target.checked } : i)))}
               />
               <div className={styles.todoMain}>
                 <input
                   className={`${styles.todoText} nodrag`}
                   value={item.text}
-                  placeholder="Görev"
-                  aria-label={`Görev ${index + 1}`}
+                  placeholder="Task"
+                  aria-label={`Task ${index + 1}`}
                   onFocus={() => setTodoFocus({ key, itemId: item.id })}
                   onChange={(e) => setItems(data.items.map((i) => (i.id === item.id ? { ...i, text: e.target.value } : i)))}
                   onKeyDown={(e) => {
@@ -222,7 +222,7 @@ const TodoBody = ({ data, target, onChange }: BodyProps<TodoData>) => {
           focusRow(data.items.length);
         }}
       >
-        + Görev ekle
+        + Add task
       </button>
     </div>
   );
@@ -339,19 +339,19 @@ const LinkBody = ({ data, onChange }: BodyProps<LinkData>) => {
 const ImageBody = ({ data, target, onChange }: BodyProps<ImageData>) => (
   <div className={styles.image}>
     {data.url ? (
-      <img src={data.url} alt={data.caption || 'Görsel'} draggable={false} />
+      <img src={data.url} alt={data.caption || 'Image'} draggable={false} />
     ) : (
       <div className={styles.imageEmpty}>
         {data.uploading ? (
-          <span className={styles.muted}>Yükleniyor…</span>
+          <span className={styles.muted}>Loading…</span>
         ) : (
           <>
-            <UploadButton target={target} accept="image/png,image/jpeg,image/webp,image/gif" label="Görsel seç" />
-            <span className={styles.muted}>ya da buraya bir görsel bırak</span>
+            <UploadButton target={target} accept="image/png,image/jpeg,image/webp,image/gif" label="Choose an image" />
+            <span className={styles.muted}>or drop an image here</span>
             <input
               className={`${styles.urlInput} ${styles.center} nodrag`}
-              placeholder="veya adres yapıştır"
-              aria-label="Görsel adresi"
+              placeholder="or paste a URL"
+              aria-label="Image URL"
               onKeyDown={(e) => e.key === 'Enter' && onChange({ url: normalizeUrl(e.currentTarget.value) })}
               onBlur={(e) => e.target.value.trim() && onChange({ url: normalizeUrl(e.target.value) })}
             />
@@ -367,16 +367,16 @@ const ImageBody = ({ data, target, onChange }: BodyProps<ImageData>) => (
 
 export const timeAgo = (iso: string) => {
   const s = (Date.now() - new Date(iso).getTime()) / 1000;
-  if (s < 60) return 'şimdi';
-  if (s < 3600) return `${Math.floor(s / 60)} dk önce`;
-  if (s < 86400) return `${Math.floor(s / 3600)} sa önce`;
-  return new Date(iso).toLocaleDateString('tr-TR', { day: 'numeric', month: 'short' });
+  if (s < 60) return 'just now';
+  if (s < 3600) return `${Math.floor(s / 60)} m ago`;
+  if (s < 86400) return `${Math.floor(s / 3600)} h ago`;
+  return new Date(iso).toLocaleDateString('en-US', { day: 'numeric', month: 'short' });
 };
 
 type Mention = { key: string; name: string };
 
 const escapeRe = (v: string) => v.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const lowerTr = (v: string) => v.toLocaleLowerCase('tr-TR');
+const lowerTr = (v: string) => v.toLocaleLowerCase('en-US');
 
 /** Yorum metnini, içindeki @etiketleri vurgulayarak basar. */
 const MentionText = ({ text, mentions, meKey }: { text: string; mentions?: Mention[]; meKey: string }) => {
@@ -496,7 +496,7 @@ export const CommentThread = ({
             className="nodrag nowheel"
             value={draft}
             rows={1}
-            placeholder={thread.length ? 'Yanıt yaz… (@ ile etiketle)' : 'Write a comment… (@ ile etiketle)'}
+            placeholder={thread.length ? 'Write a reply… (@ to mention)' : 'Write a comment… (@ to mention)'}
             ref={inputRef}
             role="combobox"
             aria-expanded={candidates.length > 0}
@@ -539,7 +539,7 @@ export const CommentThread = ({
             <ul
               className={styles.mentionMenu}
               role="listbox"
-              aria-label="Etiketlenecek kişi"
+              aria-label="Person to mention"
               style={{ left: anchor.left, top: anchor.top, minWidth: Math.max(200, anchor.width) }}
             >
               {candidates.map((p, i) => (
@@ -577,7 +577,7 @@ const CommentBody = ({ data, target, onChange }: BodyProps<CommentData>) => {
   const mentionedMe = data.thread.some((t) => t.authorKey !== me.key && t.mentions?.some((m) => m.key === me.key));
   return (
     <div className={`${styles.commentCard} ${mentionedMe ? styles.mentionedMe : ''}`}>
-      {mentionedMe ? <div className={styles.mentionBadge}>Senden bahsedildi</div> : null}
+      {mentionedMe ? <div className={styles.mentionBadge}>You were mentioned</div> : null}
       <CommentThread thread={data.thread} onChange={(thread) => onChange({ thread })} autoFocus={isNew} />
     </div>
   );
@@ -592,17 +592,17 @@ const formatCell = (value: number | string, format: CellFormat | undefined) => {
   const isNum = value !== '' && Number.isFinite(num);
   switch (type) {
     case 'number':
-      return isNum ? num.toLocaleString('tr-TR', { maximumFractionDigits: 2 }) : String(value);
+      return isNum ? num.toLocaleString('en-US', { maximumFractionDigits: 2 }) : String(value);
     case 'currency':
-      return isNum ? num.toLocaleString('tr-TR', { style: 'currency', currency: 'TRY' }) : String(value);
+      return isNum ? num.toLocaleString('en-US', { style: 'currency', currency: 'USD' }) : String(value);
     case 'percent':
-      return isNum ? `%${(num * 100).toLocaleString('tr-TR', { maximumFractionDigits: 1 })}` : String(value);
+      return isNum ? `${(num * 100).toLocaleString('en-US', { maximumFractionDigits: 1 })}%` : String(value);
     case 'date': {
       const d = new Date(String(value));
-      return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleDateString('tr-TR');
+      return Number.isNaN(d.getTime()) ? String(value) : d.toLocaleDateString('en-US');
     }
     default:
-      return typeof value === 'number' ? value.toLocaleString('tr-TR', { maximumFractionDigits: 6 }) : value;
+      return typeof value === 'number' ? value.toLocaleString('en-US', { maximumFractionDigits: 6 }) : value;
   }
 };
 
@@ -631,7 +631,7 @@ const TableBody = ({ data, target, onChange, selected }: BodyProps<TableData>) =
   return (
     <div className={styles.table}>
       {data.showTitle ? (
-        <input className={`${styles.tableTitle} nodrag`} value={data.title ?? ''} placeholder="Tablo başlığı" onChange={(e) => onChange({ title: e.target.value })} />
+        <input className={`${styles.tableTitle} nodrag`} value={data.title ?? ''} placeholder="Table title" onChange={(e) => onChange({ title: e.target.value })} />
       ) : null}
       <table>
         <thead>
@@ -749,7 +749,7 @@ const SketchBody = ({ data, target, onChange }: BodyProps<SketchData>) => {
       }}
     >
       <StrokesSvg strokes={live ? [...data.strokes, live] : data.strokes} />
-      {data.strokes.length === 0 && !live ? <span className={styles.sketchHint}>{isEditing ? 'Çiz' : 'Çizmek için çift tıkla'}</span> : null}
+      {data.strokes.length === 0 && !live ? <span className={styles.sketchHint}>{isEditing ? 'Draw' : 'Double-click to draw'}</span> : null}
     </div>
   );
 };
@@ -769,11 +769,11 @@ const SwatchBody = ({ data, onChange }: BodyProps<SwatchData>) => (
       <input
         type="color"
         value={data.hex}
-        aria-label="Rengi değiştir"
+        aria-label="Change color"
         onChange={(e) => onChange({ hex: e.target.value.toUpperCase(), name: nearestColorName(e.target.value) })}
       />
     </label>
-    <input className={`${styles.swatchName} nodrag`} value={data.name} aria-label="Renk adı" onChange={(e) => onChange({ name: e.target.value })} />
+    <input className={`${styles.swatchName} nodrag`} value={data.name} aria-label="Color name" onChange={(e) => onChange({ name: e.target.value })} />
   </div>
 );
 
@@ -787,8 +787,8 @@ const DocumentBody = ({ data, target }: BodyProps<DocumentData>) => {
         <Icon d={ICONS.doc} size={30} />
       </span>
       <div className={styles.documentText}>
-        <strong>{data.title || 'Adsız belge'}</strong>
-        <span>{(data.text ?? '').slice(0, 120) || 'Açmak için çift tıkla'}</span>
+        <strong>{data.title || 'Untitled document'}</strong>
+        <span>{(data.text ?? '').slice(0, 120) || 'Double-click to open'}</span>
       </div>
     </div>
   );
@@ -800,7 +800,7 @@ const MediaEmpty = ({ target, data, accept, label, icon, children }: { target: T
   <div className={styles.mediaEmpty}>
     <Icon d={icon} size={26} />
     {data.uploading ? (
-      <span className={styles.muted}>Yükleniyor…</span>
+      <span className={styles.muted}>Loading…</span>
     ) : (
       <>
         <UploadButton target={target} accept={accept} label={label} />
@@ -818,12 +818,12 @@ const AudioBody = ({ data, target }: BodyProps<AudioData>) =>
         <span className={styles.audioIcon}>
           <Icon d={ICONS.audio} size={18} />
         </span>
-        <strong>{data.name || 'Ses kaydı'}</strong>
+        <strong>{data.name || 'Audio recording'}</strong>
       </div>
       <audio className="nodrag" controls src={data.url} preload="metadata" />
     </div>
   ) : (
-    <MediaEmpty target={target} data={data} accept="audio/*" label="Ses dosyası seç" icon={ICONS.audio}>
+    <MediaEmpty target={target} data={data} accept="audio/*" label="Choose an audio file" icon={ICONS.audio}>
       <span className={styles.muted}>MP3, WAV, OGG, M4A · 25 MB</span>
     </MediaEmpty>
   );
@@ -862,7 +862,7 @@ const VideoBody = ({ data, target, onChange }: BodyProps<VideoData>) => {
   const live = editing === targetKey(target);
   if (!data.url) {
     return (
-      <MediaEmpty target={target} data={data} accept="video/mp4,video/webm" label="Video dosyası seç" icon={ICONS.video}>
+      <MediaEmpty target={target} data={data} accept="video/mp4,video/webm" label="Choose a video file" icon={ICONS.video}>
         <VideoUrlInput onChange={onChange} />
       </MediaEmpty>
     );
@@ -870,7 +870,7 @@ const VideoBody = ({ data, target, onChange }: BodyProps<VideoData>) => {
   const embed = embedUrl(data.url);
   return (
     <div className={`${styles.videoCard} ${live ? styles.mediaLive : styles.mediaIdle}`}>
-      {live ? null : <span className={styles.mapHint}>Oynatmak için çift tıkla</span>}
+      {live ? null : <span className={styles.mapHint}>Double-click to play</span>}
       {embed ? (
         <iframe className={live ? 'nodrag' : undefined} tabIndex={live ? 0 : -1} src={embed} title={data.name || 'Video'} allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowFullScreen sandbox="allow-scripts allow-same-origin allow-presentation allow-popups" />
       ) : (
@@ -885,7 +885,7 @@ const FileBody = ({ data, target }: BodyProps<FileData>) =>
     // Kart tutulup sürüklenebilsin diye bağlantı değil: çift tık açar, indirme soldaki "Download".
     <div
       className={styles.fileCard}
-      title="Açmak için çift tıkla"
+      title="Double-click to open"
       onDoubleClick={() => {
         const href = safeHref(data.url);
         if (href) window.open(href, '_blank', 'noopener,noreferrer');
@@ -901,7 +901,7 @@ const FileBody = ({ data, target }: BodyProps<FileData>) =>
       </span>
     </div>
   ) : (
-    <MediaEmpty target={target} data={data} accept="*/*" label="Dosya seç" icon={ICONS.upload}>
+    <MediaEmpty target={target} data={data} accept="*/*" label="Choose a file" icon={ICONS.upload}>
       <span className={styles.muted}>PDF, Office, ZIP, metin · 25 MB</span>
     </MediaEmpty>
   );
@@ -936,7 +936,7 @@ export const MapSearch = ({ data, onChange, autoFocus }: { data: MapData; onChan
         className="nodrag"
         value={query}
         ref={inputRef}
-        placeholder="Bir yer ara: İKÇÜ Çiğli Kampüsü"
+        placeholder="Search for a place: Eiffel Tower"
         onChange={(e) => setQuery(e.target.value)}
         onKeyDown={(e) => e.key === 'Enter' && void run()}
       />
@@ -961,7 +961,7 @@ const MapBody = ({ data, target, onChange }: BodyProps<MapData>) => {
   const bbox = [data.lon - d, data.lat - d / 2, data.lon + d, data.lat + d / 2].map((n) => n.toFixed(5)).join(',');
   return (
     <div className={`${styles.mapCard} ${live ? styles.mapLive : ''}`}>
-      {live ? null : <span className={styles.mapHint}>Haritada gezinmek için çift tıkla</span>}
+      {live ? null : <span className={styles.mapHint}>Double-click to browse the map</span>}
       <iframe
         className={live ? 'nodrag nowheel' : undefined}
         tabIndex={live ? 0 : -1}

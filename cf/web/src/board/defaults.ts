@@ -10,13 +10,13 @@ export const defaultData = (kind: Exclude<CardKind, 'board'>): CardData => {
     case 'heading':
       return { kind, color: 'transparent', text: '', doc: { type: 'doc', content: [{ type: 'heading', attrs: { level: 1, textAlign: 'center' } }] } };
     case 'todo':
-      return { kind, color, title: 'Yapılacaklar', showTitle: false, items: [{ id: newId(), text: '', done: false }] };
+      return { kind, color, title: 'To-do', showTitle: false, items: [{ id: newId(), text: '', done: false }] };
     case 'link':
       return { kind, color, url: '', title: '', showPreview: true, showInfo: true };
     case 'image':
       return { kind, color, url: '', caption: '' };
     case 'column':
-      return { kind, color, title: 'Yeni sütun', items: [] };
+      return { kind, color, title: 'New column', items: [] };
     case 'comment':
       return { kind, color, thread: [] };
     case 'table':
@@ -29,10 +29,10 @@ export const defaultData = (kind: Exclude<CardKind, 'board'>): CardData => {
       return { kind, color: 'transparent', strokes: [] };
     case 'swatch': {
       const hex = '#F9AB00';
-      return { kind, color, hex, name: 'Turuncu sarı', display: 'hex' };
+      return { kind, color, hex, name: 'Amber', display: 'hex' };
     }
     case 'document':
-      return { kind, color, title: 'Adsız belge', doc: { type: 'doc', content: [{ type: 'paragraph' }] } };
+      return { kind, color, title: 'Untitled document', doc: { type: 'doc', content: [{ type: 'paragraph' }] } };
     case 'audio':
       return { kind, color, url: '', name: '' };
     case 'video':

@@ -17,7 +17,7 @@ export const EmojiPicker = ({ onPick }: { onPick: (emoji: string) => void }) => 
     <div className={styles.emojiPicker}>
       <nav>
         <button type="button" className={group === null ? styles.on : ''} onClick={() => setGroup(null)}>
-          Sık kullanılan
+          Frequently used
         </button>
         {EMOJI_GROUPS.map((g) => (
           <button key={g.name} type="button" className={group === g.name ? styles.on : ''} onClick={() => setGroup(g.name)}>
@@ -29,21 +29,21 @@ export const EmojiPicker = ({ onPick }: { onPick: (emoji: string) => void }) => 
       <div className={styles.emojiGrid}>
         {query ? (
           <section>
-            <h4>Sonuçlar</h4>
+            <h4>Results</h4>
             <div>
               {results.map(([e, name]) => (
                 <button key={e} type="button" title={name} onClick={() => onPick(e)}>
                   {e}
                 </button>
               ))}
-              {results.length === 0 ? <p className={styles.muted}>Bulunamadı</p> : null}
+              {results.length === 0 ? <p className={styles.muted}>Nothing found</p> : null}
             </div>
           </section>
         ) : (
           <>
             {group === null ? (
               <section>
-                <h4>Sık kullanılan</h4>
+                <h4>Frequently used</h4>
                 <div>
                   {FREQUENT.map((e) => (
                     <button key={e} type="button" onClick={() => onPick(e)}>
@@ -113,7 +113,7 @@ export const ColorPicker = ({ value, onPick, strip, allowTransparent = true }: C
         </div>
       ) : null}
       <div className={styles.colorGrid}>
-        <Swatch color="" title={tab === 'bg' ? 'Varsayılan (beyaz)' : 'Şerit yok'} on={!current} onClick={() => pick('')} />
+        <Swatch color="" title={tab === 'bg' ? 'Default (white)' : 'No stripe'} on={!current} onClick={() => pick('')} />
         {LIGHT_COLORS.map((c) => (
           <Swatch key={c.hex} color={c.hex} title={c.name} on={current.toUpperCase() === c.hex} onClick={() => pick(c.hex)} />
         ))}
@@ -127,7 +127,7 @@ export const ColorPicker = ({ value, onPick, strip, allowTransparent = true }: C
       </div>
       <label className={styles.customColor}>
         <span className={styles.rainbow} />
-        Özel renk…
+        Custom color…
         <input type="color" value={/^#[0-9a-f]{6}$/i.test(current) ? current : '#4C7CF5'} onChange={(e) => pick(e.target.value.toUpperCase())} />
       </label>
     </div>
@@ -136,7 +136,7 @@ export const ColorPicker = ({ value, onPick, strip, allowTransparent = true }: C
 
 /* ---------- Tarih ---------- */
 
-const WEEKDAYS = ['P', 'S', 'Ç', 'P', 'C', 'C', 'P'];
+const WEEKDAYS = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
 const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 
 export const DuePicker = ({
@@ -154,14 +154,14 @@ export const DuePicker = ({
     return new Date(base.getFullYear(), base.getMonth(), 1);
   });
   const days = useMemo(() => {
-    const first = (month.getDay() + 6) % 7; // Pazartesi başlangıç
+    const first = (month.getDay() + 6) % 7; // week starts Monday
     const count = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
     return [...Array(first).fill(null), ...Array.from({ length: count }, (_, i) => new Date(month.getFullYear(), month.getMonth(), i + 1))];
   }, [month]);
   return (
     <div className={styles.calendar}>
       <header>
-        <button type="button" aria-label="Önceki ay" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
+        <button type="button" aria-label="Previous month" onClick={() => setMonth(new Date(month.getFullYear(), month.getMonth() - 1, 1))}>
           ‹
         </button>
         <strong>{month.toLocaleDateString('tr-TR', { month: 'long', year: 'numeric' })}</strong>
@@ -196,7 +196,7 @@ export const DuePicker = ({
       </label>
       {due ? (
         <button type="button" className={styles.menuDanger} onClick={() => onChange(undefined, undefined)}>
-          Tarihi kaldır
+          Remove date
         </button>
       ) : null}
     </div>
@@ -210,17 +210,17 @@ export const PeoplePicker = ({ people, current, onPick }: { people: BoardPeer[];
   const list = people.filter((p) => p.name.toLocaleLowerCase('tr').includes(query.toLocaleLowerCase('tr')));
   return (
     <div className={styles.people}>
-      <input value={query} placeholder="Ara" autoFocus onChange={(e) => setQuery(e.target.value)} />
+      <input value={query} placeholder="Search" autoFocus onChange={(e) => setQuery(e.target.value)} />
       {list.map((p) => (
         <button key={p.key} type="button" className={p.key === current ? styles.on : ''} onClick={() => onPick(p)}>
           <Avatar name={p.name} src={p.avatarUrl} size={24} />
           <span>{p.name}</span>
         </button>
       ))}
-      {list.length === 0 ? <p className={styles.muted}>Kimse yok</p> : null}
+      {list.length === 0 ? <p className={styles.muted}>No one</p> : null}
       {current ? (
         <button type="button" className={styles.menuDanger} onClick={() => onPick(null)}>
-          Atamayı kaldır
+          Remove assignee
         </button>
       ) : null}
     </div>

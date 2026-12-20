@@ -9,13 +9,13 @@ import styles from './Board.module.css';
 type Member = { userId: string; name: string; role: string };
 type Invite = { id: string; role: string; expiresAt: number; maxUses: number | null; uses: number; revokedAt: number | null; state: string };
 
-const LABEL: Record<string, string> = { owner: 'Sahip', maintainer: 'Yönetici', editor: 'Düzenleyen', commenter: 'Yorumcu', viewer: 'İzleyen' };
+const LABEL: Record<string, string> = { owner: 'Owner', maintainer: 'Maintainer', editor: 'Editor', commenter: 'Commenter', viewer: 'Viewer' };
 const INVITE_ROLES = ['viewer', 'commenter', 'editor'];
-const STATE: Record<string, string> = { active: 'açık', expired: 'süresi doldu', revoked: 'iptal', used: 'hakkı bitti' };
+const STATE: Record<string, string> = { active: 'active', expired: 'expired', revoked: 'revoked', used: 'used up' };
 
 const api = async <T,>(path: string, method = 'GET', body?: unknown): Promise<T> => {
   const res = await authedFetch(path, { method, headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
-  if (!res.ok) throw new Error(res.status === 403 ? 'Bunun için yetkin yok.' : `Hata ${res.status}`);
+  if (!res.ok) throw new Error(res.status === 403 ? 'You do not have permission for that.' : `Error ${res.status}`);
   return (await res.json()) as T;
 };
 
@@ -56,9 +56,9 @@ export const SharePanel = ({ projectId, role, onClose }: { projectId: string; ro
     });
 
   return (
-    <aside className={styles.historyPanel} aria-label="Paylaş">
+    <aside className={styles.historyPanel} aria-label="Share">
       <header className={styles.historyHead}>
-        <h2>Paylaş</h2>
+        <h2>Share</h2>
         <button type="button" className={styles.textButton} onClick={onClose}>
           Kapat
         </button>
@@ -72,14 +72,14 @@ export const SharePanel = ({ projectId, role, onClose }: { projectId: string; ro
       {manage ? <JoinRequests base={base} onDecided={() => void load()} onNote={setNote} /> : null}
 
       <section className={styles.historySection}>
-        <h3>Üyeler</h3>
+        <h3>Members</h3>
         <ul className={styles.historyList}>
           {members.map((m) => (
             <li key={m.userId} data-testid="member">
               <span>{m.name}</span>
               {manage && m.role !== 'owner' ? (
                 <span>
-                  <select aria-label={`${m.name} rolü`} value={m.role} onChange={(e) => void run(() => api(`${base}/members/${encodeURIComponent(m.userId)}`, 'PATCH', { role: e.target.value }))}>
+                  <select aria-label={`${m.name} role`} value={m.role} onChange={(e) => void run(() => api(`${base}/members/${encodeURIComponent(m.userId)}`, 'PATCH', { role: e.target.value }))}>
                     {(role === 'owner' ? ['maintainer', ...INVITE_ROLES] : INVITE_ROLES).map((r) => (
                       <option key={r} value={r}>
                         {LABEL[r]}
@@ -87,7 +87,7 @@ export const SharePanel = ({ projectId, role, onClose }: { projectId: string; ro
                     ))}
                   </select>
                   <button type="button" className={styles.linkButton} onClick={() => void run(() => api(`${base}/members/${encodeURIComponent(m.userId)}`, 'DELETE'))} aria-label={`${m.name} üyeyi çıkar`}>
-                    Çıkar
+                    Remove
                   </button>
                 </span>
               ) : (
@@ -100,25 +100,25 @@ export const SharePanel = ({ projectId, role, onClose }: { projectId: string; ro
 
       {manage ? (
         <section className={styles.historySection}>
-          <h3>Davet bağlantısı</h3>
+          <h3>Invite link</h3>
           <div className={styles.historyRow}>
-            <select aria-label="Davet rolü" value={inviteRole} onChange={(e) => setInviteRole(e.target.value)}>
+            <select aria-label="Invite role" value={inviteRole} onChange={(e) => setInviteRole(e.target.value)}>
               {INVITE_ROLES.map((r) => (
                 <option key={r} value={r}>
                   {LABEL[r]}
                 </option>
               ))}
             </select>
-            <input type="number" min={1} max={30} value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Geçerlilik (gün)" style={{ width: 56 }} />
-            <input type="number" min={1} value={maxUses} onChange={(e) => setMaxUses(e.target.value)} placeholder="Kullanım" aria-label="Kullanım sınırı" style={{ width: 70 }} />
+            <input type="number" min={1} max={30} value={days} onChange={(e) => setDays(Number(e.target.value))} aria-label="Valid for (days)" style={{ width: 56 }} />
+            <input type="number" min={1} value={maxUses} onChange={(e) => setMaxUses(e.target.value)} placeholder="Uses" aria-label="Use limit" style={{ width: 70 }} />
             <button type="button" className={styles.historyPrimary} onClick={() => void create()}>
-              Oluştur
+              Create
             </button>
           </div>
           {link ? (
             <p className={styles.historyNote}>
-              Bağlantı yalnız şimdi görünür:
-              <input readOnly value={link} aria-label="Davet bağlantısı" onFocus={(e) => e.target.select()} />
+              The link is shown only now:
+              <input readOnly value={link} aria-label="Invite link" onFocus={(e) => e.target.select()} />
             </p>
           ) : null}
           <ul className={styles.historyList}>
@@ -129,16 +129,16 @@ export const SharePanel = ({ projectId, role, onClose }: { projectId: string; ro
                 </span>
                 {i.state === 'active' ? (
                   <button type="button" className={styles.linkButton} onClick={() => void run(() => api(`${base}/invites/${i.id}`, 'DELETE'))}>
-                    İptal
+                    Revoke
                   </button>
                 ) : null}
               </li>
             ))}
           </ul>
           <div className={styles.historyRow}>
-            <input disabled placeholder="E-posta ile davet (yakında)" aria-label="E-posta daveti" />
+            <input disabled placeholder="Invite by email (coming soon)" aria-label="Email invite" />
             <button type="button" className={styles.historyPrimary} disabled>
-              Gönder
+              Send
             </button>
           </div>
         </section>

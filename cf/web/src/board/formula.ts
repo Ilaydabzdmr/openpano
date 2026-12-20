@@ -191,7 +191,7 @@ export const evaluateTable = (cells: string[][]): (number | string)[][] => {
     if (cache.has(key)) return cache.get(key)!;
     const raw = cells[r]?.[c] ?? '';
     if (!raw.startsWith('=')) return raw;
-    if (visiting.has(key)) return '#DÖNGÜ';
+    if (visiting.has(key)) return '#LOOP';
     visiting.add(key);
     let value: number | string;
     try {

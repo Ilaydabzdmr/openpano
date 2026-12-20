@@ -15,7 +15,7 @@ const call = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
   const headers = new Headers(init.headers);
   if (init.body && !headers.has('Content-Type')) headers.set('Content-Type', 'application/json');
   const res = await authedFetch(path, { ...init, headers });
-  if (res.status === 429) throw new Error('Çok hızlı gidiyorsun. Birkaç saniye bekleyip tekrar dene.');
+  if (res.status === 429) throw new Error('You are going too fast. Wait a few seconds and try again.');
   if (!res.ok) throw new Error(`${init.method ?? 'GET'} ${path}: ${res.status}`);
   return (await res.json()) as T;
 };
@@ -60,7 +60,7 @@ export const seedBoardCards = (boardId: string, nodes: BoardNode[]): Promise<voi
   new Promise((resolve, reject) => {
     const doc = new Doc();
     let wrote = false;
-    const timeout = window.setTimeout(() => finish(new Error('Kartlar yazılamadı.')), 15_000);
+    const timeout = window.setTimeout(() => finish(new Error('Cards could not be saved.')), 15_000);
     const finish = (err?: Error) => {
       window.clearTimeout(timeout);
       client.close();
@@ -101,14 +101,14 @@ export type UploadedFile = { url: string; name: string; size: number; contentTyp
 
 /** Dosya yükleme (görsel, ses, video, PDF, Office...). 25 MB. */
 export const uploadBoardFile = async (file: File): Promise<UploadedFile> => {
-  if (file.size > 25 * 1024 * 1024) throw new Error('Dosya 25 MB sınırını aşıyor.');
+  if (file.size > 25 * 1024 * 1024) throw new Error('File is over the 25 MB limit.');
   const res = await authedFetch(`/api/files?name=${encodeURIComponent(file.name)}`, {
     method: 'PUT',
     headers: { 'Content-Type': file.type || 'application/octet-stream' },
     body: file,
   });
   const body = (await res.json().catch(() => null)) as (UploadedFile & { error?: string }) | null;
-  if (!res.ok || !body) throw new Error(body?.error ?? 'Dosya yüklenemedi.');
+  if (!res.ok || !body) throw new Error(body?.error ?? 'File could not be uploaded.');
   return body;
 };
 export const uploadFile = uploadBoardFile;

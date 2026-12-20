@@ -19,7 +19,7 @@ export const cardStyle = (data: CommonData): CSSProperties => {
   return { background: bg, color: isDark(bg) ? '#FFFFFF' : 'var(--pastel-ink)' };
 };
 
-const countLabel = (n: number) => (n === 0 ? 'Boş' : `${n} kart`);
+const countLabel = (n: number) => (n === 0 ? 'Empty' : `${n} cards`);
 
 /** Kartın altındaki açıklama, etiketler, tepkiler ve yorum sayısı. */
 const CardFooter = ({ data, target }: { data: CommonData & { kind: string }; target: Target }) => {
@@ -34,8 +34,8 @@ const CardFooter = ({ data, target }: { data: CommonData & { kind: string }; tar
         <input
           className={`${styles.caption} nodrag`}
           value={data.caption ?? ''}
-          placeholder="Açıklama ekle"
-          aria-label="Açıklama"
+          placeholder="Add a description"
+          aria-label="Description"
           onChange={(e) => patch(target, { caption: e.target.value })}
         />
       ) : null}
@@ -106,16 +106,16 @@ const ColumnBody = ({ id, data }: { id: string; data: ColumnData }) => {
         <input
           className={`${styles.columnTitle} nodrag`}
           value={data.title}
-          placeholder="Başlıksız"
-          aria-label="Sütun başlığı"
+          placeholder="Untitled"
+          aria-label="Column title"
           onChange={(e) => updateNodeData(id, { title: e.target.value })}
         />
         <span className={styles.meta}>{countLabel(data.items.length)}</span>
         <button
           type="button"
           className={`${styles.collapse} nodrag`}
-          title={data.collapsed ? 'Aç' : 'Daralt'}
-          aria-label={data.collapsed ? 'Sütunu aç' : 'Sütunu daralt'}
+          title={data.collapsed ? 'Expand' : 'Collapse'}
+          aria-label={data.collapsed ? 'Expand column' : 'Collapse column'}
           onClick={() => updateNodeData(id, { collapsed: !data.collapsed })}
         >
           {data.collapsed ? '+' : '–'}
@@ -123,7 +123,7 @@ const ColumnBody = ({ id, data }: { id: string; data: ColumnData }) => {
       </div>
       {data.collapsed ? null : (
         <div className={styles.columnItems}>
-          {data.items.length === 0 ? <div className={styles.columnEmpty}>Kartları buraya sürükle</div> : null}
+          {data.items.length === 0 ? <div className={styles.columnEmpty}>Drag cards here</div> : null}
           {data.items.map((item) => {
             const target = { nodeId: id, itemId: item.id };
             const key = targetKey(target);
@@ -141,7 +141,7 @@ const ColumnBody = ({ id, data }: { id: string; data: ColumnData }) => {
                 }}
               >
                 <div className={styles.stackedActions}>
-                  <button type="button" className="nodrag" title="Tuvale çıkar" aria-label="Tuvale çıkar" onClick={() => popOutOfColumn(id, item.id)}>
+                  <button type="button" className="nodrag" title="Move out to canvas" aria-label="Move out to canvas" onClick={() => popOutOfColumn(id, item.id)}>
                     ↗
                   </button>
                 </div>
@@ -184,12 +184,12 @@ const BoardLinkBody = ({ id, data }: { id: string; data: BoardLinkData }) => {
   const { openBoard, boardCounts, boardOwners, members, me } = useBoardActions();
   const count = boardCounts[data.boardId];
   const owner = boardOwners[data.boardId] ?? null;
-  const ownerName = owner ? (owner === me.key ? 'Senin panon' : `${members.find((m) => m.key === owner)?.name ?? 'Bir üye'} panosu`) : null;
+  const ownerName = owner ? (owner === me.key ? 'Your board' : `${members.find((m) => m.key === owner)?.name ?? 'A member'}'s board`) : null;
   const bg = resolveColor(data.color) || 'var(--accent)';
   // Simge tutulup sürüklenebilsin: tık yalnız fare kıpırdamadıysa panoyu açar.
   const down = useRef<{ x: number; y: number } | null>(null);
   return (
-    <div className={styles.boardLink} onDoubleClick={() => openBoard(data.boardId)} title="Açmak için tıkla, taşımak için sürükle">
+    <div className={styles.boardLink} onDoubleClick={() => openBoard(data.boardId)} title="Click to open, drag to move">
       <button
         type="button"
         className={`${styles.boardTile} ${data.cover ? styles.boardTileCover : ''}`}
@@ -203,11 +203,11 @@ const BoardLinkBody = ({ id, data }: { id: string; data: BoardLinkData }) => {
           if (start && Math.hypot(e.clientX - start.x, e.clientY - start.y) > 4) return;
           openBoard(data.boardId);
         }}
-        aria-label={`${data.title} panosunu aç`}
+        aria-label={`Open board ${data.title}`}
       >
         <BoardCover icon={data.icon} cover={data.cover} />
         {ownerName ? (
-          <span className={styles.boardLock} title={`${ownerName}: diğerleri kapıyı çalarak girer`}>
+          <span className={styles.boardLock} title={`${ownerName}: others ask to join`}>
             <svg viewBox="0 0 24 24" width="11" height="11" fill="none" stroke="currentColor" strokeWidth="2.6" aria-hidden="true">
               <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" />
             </svg>
@@ -217,10 +217,10 @@ const BoardLinkBody = ({ id, data }: { id: string; data: BoardLinkData }) => {
       <input
         className={`${styles.boardTitle} nodrag`}
         value={data.title}
-        aria-label="Pano adı"
+        aria-label="Board name"
         onChange={(e) => updateNodeData(id, { title: e.target.value })}
         onBlur={(e) =>
-          void renameBoard(data.boardId, e.target.value.trim() || 'Adsız pano').catch((error: unknown) => console.error('Board rename failed:', error))
+          void renameBoard(data.boardId, e.target.value.trim() || 'Untitled board').catch((error: unknown) => console.error('Board rename failed:', error))
         }
       />
       <span className={styles.meta}>{ownerName ?? (count === undefined ? ' ' : countLabel(count))}</span>

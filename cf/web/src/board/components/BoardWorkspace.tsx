@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { Logo } from '../../ui/Logo';
 import { ProposalHighlight } from './ProposalHighlight';
 import {
   Background,
@@ -78,9 +79,9 @@ const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && Boolean(target.closest('input, textarea, [contenteditable="true"]'));
 
 const saveLabels: Record<SaveState, string> = {
-  saved: 'Kaydedildi',
-  saving: 'Kaydediliyor…',
-  error: 'Kaydedilemedi, tekrar deneniyor',
+  saved: 'Saved',
+  saving: 'Saving…',
+  error: 'Could not save, retrying',
 };
 
 type TopBarProps = {
@@ -94,12 +95,13 @@ type TopBarProps = {
 const TopBar = ({ path, onRename, actions, status }: TopBarProps) => {
   const current = path[path.length - 1];
   const [draft, setDraft] = useState<{ id: string; value: string } | null>(null);
-  const value = draft && current && draft.id === current.id ? draft.value : (current?.title ?? 'Pano');
+  const value = draft && current && draft.id === current.id ? draft.value : (current?.title ?? 'Board');
   return (
     <header className={styles.topbar}>
       <div className={styles.topRow}>
-        <nav aria-label="Pano yolu" className={styles.crumbs}>
-          <Link to="/" className={styles.crumb}>
+        <nav aria-label="Board path" className={styles.crumbs}>
+          <Link to="/" className={`${styles.crumb} ${styles.brand}`}>
+            <Logo size={20} />
             openpano
           </Link>
           {path.map((step, index) => (
@@ -126,7 +128,7 @@ const TopBar = ({ path, onRename, actions, status }: TopBarProps) => {
           <input
             className={styles.boardHeading}
             value={value}
-            aria-label="Pano adı"
+            aria-label="Board name"
             size={Math.max(8, value.length + 1)}
             onChange={(e) => setDraft({ id: current.id, value: e.target.value })}
             onKeyDown={(e) => e.key === 'Enter' && e.currentTarget.blur()}
@@ -137,7 +139,7 @@ const TopBar = ({ path, onRename, actions, status }: TopBarProps) => {
             }}
           />
         ) : (
-          <h1 className={styles.boardHeading}>{current?.title ?? 'Pano'}</h1>
+          <h1 className={styles.boardHeading}>{current?.title ?? 'Board'}</h1>
         )}
         <div className={styles.actions}>{actions}</div>
       </div>
@@ -201,7 +203,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
     onRemoteApplied: history.markRemote,
     onBoardChange: (meta) => {
       if (!meta) {
-        setNotice('Bu pano başka biri tarafından silindi.');
+        setNotice('This board was deleted by someone else.');
         return;
       }
       setPath((current) => current.map((step) => (step.id === meta.id ? meta : step)));
@@ -357,11 +359,11 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
         return;
       }
       try {
-        const child = await createChildBoard(boardId, 'Yeni pano');
+        const child = await createChildBoard(boardId, 'New board');
         placeNode('board', { kind: 'board', color: '', title: child.title, boardId: child.id }, at);
       } catch (error) {
         console.error('Board create failed:', error);
-        setNotice('Yeni pano açılamadı.');
+        setNotice('Could not open a new board.');
       }
     },
     [boardId, placeNode, viewportCenter],
@@ -384,7 +386,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
               : ({ url: up.url, name: up.name, size: up.size, contentType: up.contentType, uploading: false } as Partial<CardData>),
           ),
         )
-        .catch((error: unknown) => patch(target, { uploading: false, error: error instanceof Error ? error.message : 'Yüklenemedi.' } as Partial<CardData>));
+        .catch((error: unknown) => patch(target, { uploading: false, error: error instanceof Error ? error.message : 'Upload failed.' } as Partial<CardData>));
     },
     [getData, patch],
   );
@@ -489,7 +491,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
       if (!data) return;
       const copy = { ...structuredClone(data), createdBy: me.name, createdAt: new Date().toISOString() } as CardData;
       if (copy.kind === 'board') {
-        setNotice('Pano kartı kopyalanamaz; yeni bir pano aç.');
+        setNotice('A board card cannot be copied; create a new board instead.');
         return;
       }
       if (target.itemId) {
@@ -533,7 +535,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
       convertToDocument: (target) =>
         patch(target, (d) => {
           if (d.kind !== 'note') return {};
-          const firstLine = d.text.split('\n')[0]?.trim() || 'Adsız belge';
+          const firstLine = d.text.split('\n')[0]?.trim() || 'Untitled document';
           return { kind: 'document', title: firstLine.slice(0, 80), doc: d.doc ?? textToDoc(d.text), text: d.text } as Partial<CardData>;
         }),
       convertToBoard: (nodeId) => {
@@ -542,7 +544,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
         const column = node.data;
         void (async () => {
           try {
-            const child = await createChildBoard(boardId, column.title || 'Yeni pano');
+            const child = await createChildBoard(boardId, column.title || 'New board');
             const cards: BoardNode[] = column.items.map((item, i) => ({
               id: item.id,
               type: 'card',
@@ -560,7 +562,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
             );
           } catch (error) {
             console.error('Convert to board failed:', error);
-            setNotice('Sütun panoya çevrilemedi.');
+            setNotice('Could not turn the column into a board.');
           }
         })();
       },
@@ -801,26 +803,26 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
           setPath((current) => current.map((step) => (step.id === boardId ? { ...step, title } : step)));
           void renameBoard(boardId, title).catch((error: unknown) => {
             console.error('Board rename failed:', error);
-            setNotice('Pano adı kaydedilemedi.');
+            setNotice('Could not save the board name.');
           });
         }}
         status={
           <>
             <span className={saveState === 'error' || !connected ? styles.saveProblem : undefined} aria-live="polite">
-              {connected ? saveLabels[saveState] : 'Bağlanıyor…'}
+              {connected ? saveLabels[saveState] : 'Connecting…'}
             </span>
             {guest ? (
               <Link className={styles.linkButton} to={`/giris?sonra=${encodeURIComponent(location.pathname + location.search)}`}>
-                Giriş yap
+                Log in
               </Link>
             ) : (
-              <button type="button" className={styles.linkButton} title="Çıkış yap" onClick={signOut}>
-                {me.name} · çıkış
+              <button type="button" className={styles.linkButton} title="Log out" onClick={signOut}>
+                {me.name} · log out
               </button>
             )}
             {isOwner ? (
-              <a className={styles.linkButton} href="/gelen" title="Gelen kutusu">
-                gelen kutusu
+              <a className={styles.linkButton} href="/inbox" title="Inbox">
+                inbox
               </a>
             ) : null}
           </>
@@ -828,32 +830,32 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
         actions={
           <>
             {content.meta.ownerId ? (
-              <span className={styles.ownerBadge} title="Bu panonun sahibi">
+              <span className={styles.ownerBadge} title="Owner of this board">
                 <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true">
                   <path d="M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3" />
                 </svg>
-                {content.meta.ownerId === me.key ? 'Senin panon' : `${members.find((m) => m.key === content.meta.ownerId)?.name ?? 'Bir üye'} panosu`}
+                {content.meta.ownerId === me.key ? 'Your board' : `${members.find((m) => m.key === content.meta.ownerId)?.name ?? 'A member'}'s board`}
               </span>
             ) : null}
             {others.length > 0 ? (
-              <div className={styles.peers} title={`${others.map((p) => p.name).join(', ')} bu panoda`}>
+              <div className={styles.peers} title={`${others.map((p) => p.name).join(', ')} is on this board`}>
                 <AvatarStack people={others.map((p) => ({ name: p.name, src: p.avatarUrl }))} max={4} moreLabel={(n) => `+${n}`} />
               </div>
             ) : null}
-            <button type="button" className={styles.textButton} onClick={() => setHistoryOpen((o) => !o)} aria-pressed={historyOpen} title="Sürüm geçmişi, dallar">
-              Geçmiş{branch !== 'main' ? ` · ${branch}` : ''}
+            <button type="button" className={styles.textButton} onClick={() => setHistoryOpen((o) => !o)} aria-pressed={historyOpen} title="Version history and branches">
+              History{branch !== 'main' ? ` · ${branch}` : ''}
             </button>
             {guest ? null : (
               <>
-                <button type="button" className={styles.textButton} onClick={() => setShareOpen((o) => !o)} aria-pressed={shareOpen} title="Üyeler, davet bağlantıları ve katılma istekleri">
-                  Paylaş
-                  {pendingCount > 0 ? <span className={styles.pendingDot} role="img" aria-label={`${pendingCount} bekleyen istek`} /> : null}
+                <button type="button" className={styles.textButton} onClick={() => setShareOpen((o) => !o)} aria-pressed={shareOpen} title="Members, invite links and join requests">
+                  Share
+                  {pendingCount > 0 ? <span className={styles.pendingDot} role="img" aria-label={`${pendingCount} pending requests`} /> : null}
                 </button>
-                <button type="button" className={styles.textButton} onClick={undo} disabled={!history.canUndo} title="Geri al (Ctrl+Z)">
-                  Geri al
+                <button type="button" className={styles.textButton} onClick={undo} disabled={!history.canUndo} title="Undo (Ctrl+Z)">
+                  Undo
                 </button>
-                <button type="button" className={styles.textButton} onClick={redo} disabled={!history.canRedo} title="Yinele (Ctrl+Shift+Z)">
-                  Yinele
+                <button type="button" className={styles.textButton} onClick={redo} disabled={!history.canRedo} title="Redo (Ctrl+Shift+Z)">
+                  Redo
                 </button>
               </>
             )}
@@ -864,10 +866,10 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
       {branch !== 'main' ? (
         <div className={styles.branchBanner} role="status">
           <span>
-            <strong>{branch}</strong> dalındasın. Buradaki değişiklikler ana panoyu etkilemez.
+            You are on branch <strong>{branch}</strong>. Changes here do not affect Main.
           </span>
           <button type="button" className={styles.textButton} onClick={() => navigate(`/pano/${boardId}`)}>
-            Ana panoya dön
+            Back to Main
           </button>
         </div>
       ) : null}
@@ -994,7 +996,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
           </ReactFlow>
           {drawMode ? <DrawLayer strokes={drawStrokes} setStrokes={setDrawStrokes} /> : null}
           {nodes.length === 0 && !drawMode ? (
-            <p className={styles.emptyHint}>Soldan bir kart sürükle, boş yere çift tıkla, bir şey yapıştır ya da dosya bırak.</p>
+            <p className={styles.emptyHint}>Drag a card from the left, double-click an empty spot, paste something or drop a file.</p>
           ) : null}
           {notice ? (
             <p className={styles.notice} role="status">
@@ -1008,19 +1010,19 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
       ) : null}
       {guest ? (
         <p className={styles.historyNote} role="status" style={{ position: 'fixed', left: 12, bottom: 12, zIndex: 20 }}>
-          Bu projeyi salt okunur görüyorsun.{' '}
-          <Link to={`/p/${path[0]?.id ?? boardId}`}>Proje sayfası</Link>
+          You are viewing this project read-only.{' '}
+          <Link to={`/p/${path[0]?.id ?? boardId}`}>Project page</Link>
         </p>
       ) : role === 'viewer' || role === 'commenter' ? (
         <p className={styles.historyNote} role="status" style={{ position: 'fixed', left: 12, bottom: 12, zIndex: 20 }}>
-          Bu panoyu yalnız okuyabilirsin ({role === 'viewer' ? 'izleyici' : 'yorumcu'}).
+          You can only read this board ({role === 'viewer' ? 'viewer' : 'commenter'}).
         </p>
       ) : null}
       {revoked ? (
-        <div role="alertdialog" aria-label="Erişim kapandı" className={styles.historyPanel}>
-          <p>Bu projeden çıkarıldın.</p>
+        <div role="alertdialog" aria-label="Access ended" className={styles.historyPanel}>
+          <p>You were removed from this project.</p>
           <button type="button" className={styles.historyPrimary} onClick={() => navigate('/')}>
-            Ana sayfaya dön
+            Back to home
           </button>
         </div>
       ) : null}
@@ -1081,21 +1083,21 @@ export const BoardWorkspace = ({ boardId, branch = 'main' }: { boardId?: string;
     };
   }, [boardId, branch, userId, requestKey]);
 
-  const title = state.status === 'ready' ? state.content.meta.title : 'Pano';
+  const title = state.status === 'ready' ? state.content.meta.title : 'Board';
   useEffect(() => {
     document.title = `${title} · openpano`;
   }, [title]);
 
   const me = useMemo<BoardPeer>(() => (user ? { key: user.id, name: user.name, avatarUrl: user.avatarUrl } : { key: GUEST_KEY, name: 'Misafir', avatarUrl: undefined }), [user]);
 
-  if (loading) return <Message>Oturum kontrol ediliyor…</Message>;
-  if (state.status === 'loading') return <Message>Pano yükleniyor…</Message>;
-  if (state.status === 'error') return <Message>Pano yüklenemedi. Sayfayı yenileyip tekrar dene.</Message>;
+  if (loading) return <Message>Checking your session…</Message>;
+  if (state.status === 'loading') return <Message>Loading board…</Message>;
+  if (state.status === 'error') return <Message>The board could not be loaded. Refresh the page and try again.</Message>;
   if (state.status === 'missing') {
     return (
       <Message>
-        <p>Bu pano bulunamadı ya da silinmiş.</p>
-        <Link to="/">Ana sayfaya dön</Link>
+        <p>This board was not found or was deleted.</p>
+        <Link to="/">Back to home</Link>
       </Message>
     );
   }

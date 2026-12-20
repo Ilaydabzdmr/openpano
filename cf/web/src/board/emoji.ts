@@ -4,7 +4,7 @@ export type EmojiGroup = { name: string; items: [string, string][] };
 
 export const EMOJI_GROUPS: EmojiGroup[] = [
   {
-    name: 'Yüzler ve duygular',
+    name: 'Faces and emotions',
     items: [
       ['😀', 'gülen grinning smile'],
       ['😃', 'mutlu happy'],
@@ -55,7 +55,7 @@ export const EMOJI_GROUPS: EmojiGroup[] = [
     ],
   },
   {
-    name: 'İnsanlar ve el',
+    name: 'People and hands',
     items: [
       ['👍', 'beğen thumbs up'],
       ['👎', 'beğenme thumbs down'],
@@ -79,7 +79,7 @@ export const EMOJI_GROUPS: EmojiGroup[] = [
     ],
   },
   {
-    name: 'Kalpler ve semboller',
+    name: 'Hearts and symbols',
     items: [
       ['❤️', 'kırmızı kalp red heart'],
       ['🧡', 'turuncu kalp orange heart'],
@@ -108,7 +108,7 @@ export const EMOJI_GROUPS: EmojiGroup[] = [
     ],
   },
   {
-    name: 'Nesneler',
+    name: 'Objects',
     items: [
       ['📅', 'takvim calendar'],
       ['⏰', 'alarm clock'],
@@ -138,7 +138,7 @@ export const EMOJI_GROUPS: EmojiGroup[] = [
     ],
   },
   {
-    name: 'Doğa ve yemek',
+    name: 'Nature and food',
     items: [
       ['☀️', 'güneş sun'],
       ['🌙', 'ay moon'],
@@ -161,7 +161,7 @@ export const EMOJI_GROUPS: EmojiGroup[] = [
 export const FREQUENT = ['👍', '❤️', '😂', '🎉', '👀', '🔥', '✅', '🙏', '💡', '🚀', '😮', '👏'];
 
 export const searchEmoji = (query: string) => {
-  const q = query.trim().toLocaleLowerCase('tr');
+  const q = query.trim().toLocaleLowerCase('en-US');
   if (!q) return [];
-  return EMOJI_GROUPS.flatMap((g) => g.items).filter(([, name]) => name.toLocaleLowerCase('tr').includes(q));
+  return EMOJI_GROUPS.flatMap((g) => g.items).filter(([, name]) => name.toLocaleLowerCase('en-US').includes(q));
 };

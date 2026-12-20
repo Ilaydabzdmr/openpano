@@ -8,10 +8,10 @@ import styles from './Board.module.css';
 type Tab = 'recommended' | 'letters' | 'emoji' | 'upload';
 
 const TABS: [Tab, string][] = [
-  ['recommended', 'Önerilen'],
+  ['recommended', 'Suggested'],
   ['letters', 'Harfler ve rakamlar'],
   ['emoji', 'Emoji'],
-  ['upload', 'Görsel yükle'],
+  ['upload', 'Upload image'],
 ];
 
 type Props = {
@@ -59,7 +59,7 @@ export const BoardIconPicker = ({ icon, cover, onIcon, onCover }: Props) => {
       const { url } = await uploadImage(file, { kind: 'boards' });
       onCover(url);
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Görsel yüklenemedi.');
+      setError(e instanceof Error ? e.message : 'Image could not be uploaded.');
     } finally {
       setUploading(false);
     }
@@ -76,7 +76,7 @@ export const BoardIconPicker = ({ icon, cover, onIcon, onCover }: Props) => {
           {emojis.map(([e, name]) => textButton(`e:${e}`, name, styles.iconEmoji))}
         </div>
       ) : (
-        <p className={styles.iconEmpty}>Sonuç yok.</p>
+        <p className={styles.iconEmpty}>No results.</p>
       );
   } else if (tab === 'recommended') {
     grid = <div className={styles.iconGrid}>{BOARD_ICONS.map((i) => iconButton(i.id))}</div>;
@@ -91,9 +91,9 @@ export const BoardIconPicker = ({ icon, cover, onIcon, onCover }: Props) => {
   } else {
     grid = (
       <div className={styles.iconUpload}>
-        {cover ? <img src={cover} alt="Şu anki kapak" /> : null}
+        {cover ? <img src={cover} alt="Current cover" /> : null}
         <label className={styles.iconUploadButton}>
-          {uploading ? 'Yükleniyor…' : cover ? 'Başka görsel seç' : 'Görsel seç'}
+          {uploading ? 'Uploading…' : cover ? 'Choose another image' : 'Choose an image'}
           <input type="file" accept="image/png,image/jpeg,image/webp" disabled={uploading} onChange={(e) => void upload(e.target.files?.[0])} />
         </label>
         <span className={styles.iconHint}>PNG, JPG ya da WebP · en fazla 5 MB</span>
@@ -132,7 +132,7 @@ export const BoardIconPicker = ({ icon, cover, onIcon, onCover }: Props) => {
               onCover(undefined);
             }}
           >
-            Varsayılana dön
+            Reset to default
           </button>
         ) : null}
       </div>

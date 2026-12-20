@@ -71,7 +71,7 @@ export const DocumentModal = ({ data, onChange, onClose }: { data: DocumentData;
       <div className={styles.docSheet}>
         <header className={styles.docBar}>
           <button type="button" className={styles.docClose} onClick={onClose}>
-            ← Panoya dön
+            ← Back to board
           </button>
           {editor ? (
             <div className={styles.docTools}>
@@ -94,12 +94,12 @@ export const DocumentModal = ({ data, onChange, onClose }: { data: DocumentData;
             </div>
           ) : null}
         </header>
-        <input className={styles.docTitle} value={data.title} placeholder="Adsız belge" onChange={(e) => onChange({ title: e.target.value })} />
+        <input className={styles.docTitle} value={data.title} placeholder="Untitled document" onChange={(e) => onChange({ title: e.target.value })} />
         <RichText
           doc={data.doc}
           text={data.text}
           editable
-          placeholder="Yazmaya başla…"
+          placeholder="Start writing…"
           className={styles.docBody}
           onReady={setEditor}
           onChange={(doc, text) => onChange({ doc, text })}
@@ -162,7 +162,7 @@ export const DrawLayer = ({ strokes, setStrokes }: { strokes: Stroke[]; setStrok
           ))}
         </g>
       </svg>
-      <p className={styles.drawHint}>Çizim modu: bitirince soldan “Done”</p>
+      <p className={styles.drawHint}>Drawing mode: press “Done” on the left when finished</p>
     </div>
   );
 };

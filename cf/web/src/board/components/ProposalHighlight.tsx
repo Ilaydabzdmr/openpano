@@ -31,12 +31,12 @@ export const ProposalHighlight = ({ projectId }: { projectId: string }) => {
   return (
     <div role="status" data-testid="proposal-highlight" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', padding: '6px 16px', background: 'var(--tint-info)', fontSize: 13 }}>
       <style>{`${added ? `${added}{outline:3px solid var(--mint);outline-offset:3px;border-radius:8px}` : ''}${changed ? `${changed}{outline:3px solid var(--amber);outline-offset:3px;border-radius:8px}` : ''}`}</style>
-      <strong>Öneri #{n}</strong>
+      <strong>Proposal #{n}</strong>
       <span>
-        <span style={{ color: 'var(--mint)' }}>yeşil</span>: eklendi ({entries.filter((e) => e.type === 'added').length}) · <span style={{ color: 'var(--amber)' }}>sarı</span>: değişti ({entries.filter((e) => e.type === 'changed').length})
-        {removed.length ? ` · silinen: ${removed.map((e) => e.id).join(', ')}` : ''}
+        <span style={{ color: 'var(--mint)' }}>green</span>: added ({entries.filter((e) => e.type === 'added').length}) · <span style={{ color: 'var(--amber)' }}>yellow</span>: changed ({entries.filter((e) => e.type === 'changed').length})
+        {removed.length ? ` · removed: ${removed.map((e) => e.id).join(', ')}` : ''}
       </span>
-      <Link to={`/p/${projectId}/oneri/${n}`}>Öneriye dön</Link>
+      <Link to={`/p/${projectId}/oneri/${n}`}>Back to proposal</Link>
     </div>
   );
 };

@@ -5,28 +5,28 @@ export const TRANSPARENT = 'transparent';
 export const LIGHT_COLORS = [
   { hex: '#E9E9E9', name: 'Gri' },
   { hex: '#C9F1EA', name: 'Turkuaz' },
-  { hex: '#D4F5CC', name: 'Yeşil' },
+  { hex: '#D4F5CC', name: 'Green' },
   { hex: '#F3DCCB', name: 'Kahve' },
-  { hex: '#FFF1B8', name: 'Sarı' },
+  { hex: '#FFF1B8', name: 'Yellow' },
   { hex: '#FFE0C2', name: 'Turuncu' },
-  { hex: '#FFD6D6', name: 'Kırmızı' },
+  { hex: '#FFD6D6', name: 'Red' },
   { hex: '#FFD6EE', name: 'Pembe' },
   { hex: '#E7D9FF', name: 'Mor' },
-  { hex: '#CDEEFF', name: 'Açık mavi' },
+  { hex: '#CDEEFF', name: 'Light blue' },
   { hex: '#D6E2FF', name: 'Mavi' },
 ];
 
 export const STRONG_COLORS = [
   { hex: '#8A8A8A', name: 'Koyu gri' },
   { hex: '#3CC7B4', name: 'Koyu turkuaz' },
-  { hex: '#5CC94B', name: 'Koyu yeşil' },
+  { hex: '#5CC94B', name: 'Dark green' },
   { hex: '#C9784E', name: 'Koyu kahve' },
-  { hex: '#FFC93C', name: 'Koyu sarı' },
+  { hex: '#FFC93C', name: 'Dark yellow' },
   { hex: '#FF8A3D', name: 'Koyu turuncu' },
-  { hex: '#F0504F', name: 'Koyu kırmızı' },
+  { hex: '#F0504F', name: 'Dark red' },
   { hex: '#F25CB8', name: 'Koyu pembe' },
   { hex: '#A06CF5', name: 'Koyu mor' },
-  { hex: '#3FB3F0', name: 'Koyu açık mavi' },
+  { hex: '#3FB3F0', name: 'Dark light blue' },
   { hex: '#4C7CF5', name: 'Koyu mavi' },
   { hex: '#2B2B2B', name: 'Siyah' },
 ];
@@ -78,10 +78,10 @@ const NAMED: [string, string][] = [
   ['#FFFFFF', 'Beyaz'],
   ['#000000', 'Siyah'],
   ['#4285F4', 'Google mavisi'],
-  ['#EA4335', 'Google kırmızısı'],
-  ['#FBBC04', 'Google sarısı'],
-  ['#34A853', 'Google yeşili'],
-  ['#F9AB00', 'Turuncu sarı'],
+  ['#EA4335', 'Google red'],
+  ['#FBBC04', 'Google yellow'],
+  ['#34A853', 'Google green'],
+  ['#F9AB00', 'Amber'],
 ];
 
 /** En yakın adlandırılmış renk. */

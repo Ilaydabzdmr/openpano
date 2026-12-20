@@ -63,6 +63,6 @@ export const BoardActionsContext = createContext<BoardActions | null>(null);
 
 export const useBoardActions = () => {
   const value = useContext(BoardActionsContext);
-  if (!value) throw new Error('useBoardActions BoardActionsContext içinde kullanılmalı');
+  if (!value) throw new Error('useBoardActions must be used inside BoardActionsContext');
   return value;
 };

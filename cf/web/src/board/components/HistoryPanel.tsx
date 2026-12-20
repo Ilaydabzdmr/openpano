@@ -38,7 +38,7 @@ const conflictKey = (c: { kind: string; id: string; field: string }) => `${c.kin
 const show = (v: unknown) => (v === undefined || v === null ? 'yok' : typeof v === 'string' ? v : JSON.stringify(v)).slice(0, 80);
 
 const diffLabel = (e: DiffEntry) =>
-  `${e.type === 'added' ? 'Eklendi' : e.type === 'removed' ? 'Silindi' : 'Değişti'}: ${e.kind === 'edge' ? 'bağlantı' : (e.cardKind ?? 'kart')} ${e.id.slice(0, 6)}`;
+  `${e.type === 'added' ? 'Added' : e.type === 'removed' ? 'Removed' : 'Changed'}: ${e.kind === 'edge' ? 'connection' : (e.cardKind ?? 'card')} ${e.id.slice(0, 6)}`;
 
 /** Sağdaki "Geçmiş" paneli: kaydet, geri dön, dallar, birleştirme ve çakışma seçimleri. */
 export const HistoryPanel = ({ boardId, projectId, isRoot, branch, vcEvent, onClose, onSwitch }: Props) => {
@@ -110,9 +110,9 @@ export const HistoryPanel = ({ boardId, projectId, isRoot, branch, vcEvent, onCl
 
   const save = () =>
     run(async () => {
-      const r = await vcCommit(boardId, branch, message.trim() || 'Kayıt');
+      const r = await vcCommit(boardId, branch, message.trim() || 'Version');
       setMessage('');
-      setNote(r.unchanged ? 'Kayıttan beri değişiklik yok.' : 'Kaydedildi.');
+      setNote(r.unchanged ? 'No changes since the last version.' : 'Version saved.');
     }, 'Kaydedilemedi.');
 
   const toggleDiff = (entry: VcLogEntry) =>
@@ -120,14 +120,14 @@ export const HistoryPanel = ({ boardId, projectId, isRoot, branch, vcEvent, onCl
       if (open?.hash === entry.hash) return setOpen(null);
       const r = await vcDiff(boardId, entry.parents[0] ?? '', entry.hash);
       setOpen({ hash: entry.hash, ...r });
-    }, 'Fark okunamadı.');
+    }, 'Could not load changes.');
 
   const revert = (entry: VcLogEntry) =>
     run(async () => {
       await vcRevert(boardId, branch, entry.hash);
       setOpen(null);
-      setNote('Geri dönüldü.');
-    }, 'Geri dönülemedi.');
+      setNote('Restored.');
+    }, 'Could not restore.');
 
   const createBranch = () =>
     run(async () => {
@@ -135,21 +135,21 @@ export const HistoryPanel = ({ boardId, projectId, isRoot, branch, vcEvent, onCl
       await vcCreateBranch(boardId, name, branch);
       setNewBranch('');
       onSwitch(name);
-    }, 'Dal açılamadı (ad: harf, rakam, - _ .).');
+    }, 'Could not create branch (name: letters, digits, - _ .).');
 
   const removeBranch = (name: string) =>
     run(async () => {
       await vcDeleteBranch(boardId, name);
       if (name === branch) onSwitch('main');
-    }, 'Dal silinemedi.');
+    }, 'Could not delete branch.');
 
   /** Korumalı ana panoya birleştirme yerine: seçilen dal için öneri açar ve öneri sayfasına gider. */
   const proposeMerge = () =>
     run(async () => {
-      const r = await openProposal(projectId, { title: `${mergeFrom} dalını ana panoya birleştir`, body: '', branch: mergeFrom });
+      const r = await openProposal(projectId, { title: `Merge branch ${mergeFrom} into Main`, body: '', branch: mergeFrom });
       if (!r.ok) throw new Error(r.error);
       window.location.assign(`/p/${encodeURIComponent(projectId)}/oneri/${r.data.id}`);
-    }, 'Öneri açılamadı.');
+    }, 'Could not open the proposal.');
 
   const merge = (withPicks: boolean) =>
     run(async () => {
@@ -163,24 +163,24 @@ export const HistoryPanel = ({ boardId, projectId, isRoot, branch, vcEvent, onCl
       if (r.applied) {
         setConflicts(null);
         setPicks({});
-        setNote('Birleştirildi.');
+        setNote('Merged.');
       } else if ('upToDate' in r) {
         setConflicts(null);
-        setNote('Zaten güncel.');
+        setNote('Already up to date.');
       } else {
         setConflicts(r.conflicts);
-        setNote(`${r.conflicts.length} çakışma var. Her biri için bir taraf seç.`);
+        setNote(`${r.conflicts.length} conflicts. Pick a side for each one.`);
       }
-    }, 'Birleştirilemedi (iki dalda da kayıt olmalı).');
+    }, 'Could not merge (both branches need a saved version).');
 
   const others = branches.filter((b) => b.name !== branch);
   const allPicked = !!conflicts?.length && conflicts.every((c) => picks[conflictKey(c)]);
 
   return (
-    <aside className={styles.historyPanel} aria-label="Geçmiş">
+    <aside className={styles.historyPanel} aria-label="History">
       <header className={styles.historyHead}>
-        <h2>Geçmiş</h2>
-        <button type="button" className={styles.textButton} onClick={onClose} aria-label="Geçmişi kapat">
+        <h2>History</h2>
+        <button type="button" className={styles.textButton} onClick={onClose} aria-label="Close history">
           Kapat
         </button>
       </header>
@@ -191,9 +191,9 @@ export const HistoryPanel = ({ boardId, projectId, isRoot, branch, vcEvent, onCl
       ) : null}
 
       <section className={styles.historySection}>
-        <h3>Kaydet</h3>
+        <h3>Save version</h3>
         <div className={styles.historyRow}>
-          <input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="Ne değişti" aria-label="Kayıt mesajı" onKeyDown={(e) => e.key === 'Enter' && void save()} />
+          <input value={message} onChange={(e) => setMessage(e.target.value)} placeholder="What changed" aria-label="Version message" onKeyDown={(e) => e.key === 'Enter' && void save()} />
           <button type="button" className={styles.historyPrimary} disabled={busy} onClick={() => void save()}>
             Kaydet
           </button>
@@ -201,7 +201,7 @@ export const HistoryPanel = ({ boardId, projectId, isRoot, branch, vcEvent, onCl
       </section>
 
       <section className={styles.historySection}>
-        <h3>Dallar</h3>
+        <h3>Branches</h3>
         <ul className={styles.historyList}>
           {branches.map((b) => (
             <li key={b.name} className={b.name === branch ? styles.historyCurrent : undefined}>
@@ -209,7 +209,7 @@ export const HistoryPanel = ({ boardId, projectId, isRoot, branch, vcEvent, onCl
                 {b.name}
               </button>
               {b.name !== 'main' ? (
-                <button type="button" className={styles.linkButton} disabled={busy} onClick={() => void removeBranch(b.name)} aria-label={`${b.name} dalını sil`}>
+                <button type="button" className={styles.linkButton} disabled={busy} onClick={() => void removeBranch(b.name)} aria-label={`Delete branch ${b.name}`}>
                   Sil
                 </button>
               ) : null}
@@ -217,19 +217,19 @@ export const HistoryPanel = ({ boardId, projectId, isRoot, branch, vcEvent, onCl
           ))}
         </ul>
         <div className={styles.historyRow}>
-          <input value={newBranch} onChange={(e) => setNewBranch(e.target.value)} placeholder="Yeni dal adı" aria-label="Yeni dal adı" />
+          <input value={newBranch} onChange={(e) => setNewBranch(e.target.value)} placeholder="New branch name" aria-label="New branch name" />
           <button type="button" className={styles.historyPrimary} disabled={busy || !newBranch.trim()} onClick={() => void createBranch()}>
-            Dal aç
+            Create branch
           </button>
         </div>
       </section>
 
       {others.length ? (
         <section className={styles.historySection}>
-          <h3>Birleştir</h3>
+          <h3>Merge</h3>
           <div className={styles.historyRow}>
-            <select value={mergeFrom} onChange={(e) => setMergeFrom(e.target.value)} aria-label="Birleştirilecek dal">
-              <option value="">Dal seç</option>
+            <select value={mergeFrom} onChange={(e) => setMergeFrom(e.target.value)} aria-label="Branch to merge">
+              <option value="">Choose a branch</option>
               {others.map((b) => (
                 <option key={b.name} value={b.name}>
                   {b.name}
@@ -239,29 +239,29 @@ export const HistoryPanel = ({ boardId, projectId, isRoot, branch, vcEvent, onCl
             <span className={styles.historyArrow}>→ {branch}</span>
           </div>
           <div className={styles.historyRow}>
-            <select value={strategy} onChange={(e) => setStrategy(e.target.value as Strategy)} aria-label="Çakışma yöntemi">
-              <option value="manual">Çakışmayı ben seçeyim</option>
-              <option value="ours">Hep bu dal kalsın</option>
-              <option value="theirs">Hep gelen dal kalsın</option>
-              <option value="lww">Sonraki yazan kalsın</option>
+            <select value={strategy} onChange={(e) => setStrategy(e.target.value as Strategy)} aria-label="Conflict strategy">
+              <option value="manual">I will pick for each conflict</option>
+              <option value="ours">Always keep this branch</option>
+              <option value="theirs">Always keep the incoming branch</option>
+              <option value="lww">Latest edit wins</option>
             </select>
             <button type="button" className={styles.historyPrimary} disabled={busy || !mergeFrom} onClick={() => void (guarded ? proposeMerge() : merge(false))}>
-              {guarded ? 'Öneri aç' : 'Birleştir'}
+              {guarded ? 'Open a proposal' : 'Merge'}
             </button>
           </div>
         </section>
       ) : null}
 
       {conflicts?.length ? (
-        <section className={styles.historySection} aria-label="Çakışmalar">
-          <h3>Çakışmalar</h3>
+        <section className={styles.historySection} aria-label="Conflicts">
+          <h3>Conflicts</h3>
           <ul className={styles.historyConflicts}>
             {conflicts.map((c) => {
               const k = conflictKey(c);
               return (
                 <li key={k}>
                   <strong>
-                    {c.kind === 'edge' ? 'bağlantı' : (c.cardKind ?? 'kart')} {c.id.slice(0, 6)} · {c.field || 'silme / değişiklik'}
+                    {c.kind === 'edge' ? 'connection' : (c.cardKind ?? 'card')} {c.id.slice(0, 6)} · {c.field || 'delete / change'}
                   </strong>
                   {(['ours', 'theirs'] as const).map((side) => (
                     <label key={side}>
@@ -276,29 +276,29 @@ export const HistoryPanel = ({ boardId, projectId, isRoot, branch, vcEvent, onCl
             })}
           </ul>
           <button type="button" className={styles.historyPrimary} disabled={busy || !allPicked} onClick={() => void merge(true)}>
-            Seçimleri uygula
+            Apply choices
           </button>
         </section>
       ) : null}
 
       <section className={styles.historySection}>
-        <h3>Kayıtlar · {branch}</h3>
-        {log.length === 0 ? <p className={styles.historyEmpty}>Henüz kayıt yok.</p> : null}
+        <h3>Versions · {branch}</h3>
+        {log.length === 0 ? <p className={styles.historyEmpty}>No versions yet.</p> : null}
         <ol className={styles.historyLog}>
           {log.map((e) => (
             <li key={e.hash}>
               <div className={styles.historyLine}>
-                <span className={styles.historyMsg}>{e.message || 'Kayıt'}</span>
+                <span className={styles.historyMsg}>{e.message || 'Version'}</span>
                 <span className={styles.historyMeta}>
                   {e.author} · {when(e.time)}
                 </span>
               </div>
               <div className={styles.historyActions}>
                 <button type="button" className={styles.linkButton} disabled={busy} onClick={() => void toggleDiff(e)}>
-                  {open?.hash === e.hash ? 'Farkı gizle' : 'Fark'}
+                  {open?.hash === e.hash ? 'Hide changes' : 'Changes'}
                 </button>
                 <button type="button" className={styles.linkButton} disabled={busy} onClick={() => void revert(e)}>
-                  Bu hâle dön
+                  Restore this version
                 </button>
               </div>
               {open?.hash === e.hash ? (
@@ -310,7 +310,7 @@ export const HistoryPanel = ({ boardId, projectId, isRoot, branch, vcEvent, onCl
                       {d.fields.length ? <span> ({d.fields.map((f) => f.field).join(', ')})</span> : null}
                     </li>
                   ))}
-                  {open.truncated ? <li>Liste kısaltıldı.</li> : null}
+                  {open.truncated ? <li>List truncated.</li> : null}
                 </ul>
               ) : null}
             </li>

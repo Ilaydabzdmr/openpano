@@ -98,7 +98,7 @@ const seedFromMirror = (ydoc: Y.Doc, doc: JSONContent | undefined, text: string,
 };
 
 /** Notlar, başlıklar ve belgeler için zengin metin. Düzenleme modunda değilken kart sürüklenebilir. */
-export const RichText = ({ doc, text = '', editable, placeholder = 'Bir şey yaz…', className, onChange, focusOnEdit = true, onReady, ydoc, seed = false }: Props) => {
+export const RichText = ({ doc, text = '', editable, placeholder = 'Write something…', className, onChange, focusOnEdit = true, onReady, ydoc, seed = false }: Props) => {
   const { setActiveEditor, activeEditor } = useBoardActions();
   const navigate = useNavigate();
   const changeRef = useRef(onChange);
