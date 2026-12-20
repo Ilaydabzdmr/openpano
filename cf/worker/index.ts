@@ -16,6 +16,7 @@ import { checkLimit, type LimitEnv } from './limits';
 import { handlePreview } from './preview';
 import { parsePicks } from './picks';
 import type { Strategy } from '../shared/content';
+import { parsePrefs } from '../shared/prefs';
 
 export { BoardDO, DirectoryDO, InboxDO, ProjectDO };
 
@@ -121,6 +122,7 @@ export default {
 
     if (!user && !path.startsWith('/api/boards/')) return fail(401, 'sign in required');
     if (user && path === '/api/me') return json({ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl, owner: isOwner(user.email, env.OWNER_EMAIL) });
+    if (user && path === '/api/me/prefs') return prefsRoute(req, env, user);
     if (user && path === '/api/home' && req.method === 'POST') return home(env, user);
     if (user && path === '/api/files' && req.method === 'PUT') return uploadFile(req, env, user, url);
     if (user && path === '/api/boards/summary' && req.method === 'POST') return summaries(req, env, user);
@@ -186,6 +188,15 @@ export default {
     return fail(405, 'method not allowed');
   },
 } satisfies ExportedHandler<Env>;
+
+/** Hesap tercihleri (tema, vurgu): yalnız oturum sahibi kendini okur ve yazar; PUT yazan uç olarak kullanıcı başına sınırlanır. */
+const prefsRoute = async (req: Request, env: Env, user: User) => {
+  const dir = env.DIRECTORY.get(env.DIRECTORY.idFromName('index'));
+  if (req.method === 'GET') return json(await dir.getPrefs(user.id));
+  if (req.method !== 'PUT') return fail(405, 'method not allowed');
+  const next = parsePrefs(await readJson(req), await dir.getPrefs(user.id));
+  return next ? json(await dir.setPrefs(user.id, next)) : fail(400, 'invalid prefs');
+};
 
 /** Kullanıcının ana panosu: ilk girişte kurulur. */
 const home = async (env: Env, user: User) => {

@@ -3,16 +3,26 @@
 import { DurableObject } from 'cloudflare:workers';
 
 import type { Env } from './index';
+import { PrefsStore } from './prefsStore';
+import type { Prefs } from '../shared/prefs';
 import { DirectoryStore, type Entry, type Listed, type Sort } from './directoryStore';
 
 export class DirectoryDO extends DurableObject<Env> {
   private store: DirectoryStore;
+  private prefs: PrefsStore;
 
   constructor(ctx: DurableObjectState, env: Env) {
     super(ctx, env);
     this.store = new DirectoryStore(ctx.storage.sql);
+    this.prefs = new PrefsStore(ctx.storage.sql);
   }
 
+  async getPrefs(userId: string): Promise<Prefs> {
+    return this.prefs.get(userId);
+  }
+  async setPrefs(userId: string, p: Prefs): Promise<Prefs> {
+    return this.prefs.set(userId, p);
+  }
   async upsert(e: Entry): Promise<void> {
     this.store.upsert(e);
   }
