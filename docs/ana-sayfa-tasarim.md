@@ -209,3 +209,159 @@ Fork düğmesi proje sayfasının eylem satırına, [Katılma isteği gönder] /
 1. Açık proje oluşturulurken varsayılan Gizli mi kalsın (önerim: evet, yanlışlıkla açmayı önler), yoksa Açık mı?
 2. Görünürlüğü sonradan değiştirme (Gizli <-> Açık) bu işe girsin mi? Önerim: ayrı iş, çünkü açık -> gizli geçişte bekleyen istekler ve keşif önbelleği temizliği gerekiyor.
 3. Reddedilen kişi kaç kez yeniden isteyebilir? Önerim: 3 (sonra owner elle davet linkiyle alır).
+
+---
+
+## v2 (B2, 20 Aralık)
+
+Kapsam: yukarıdaki §0-§11 düzen ve akış olarak geçerli kalır. Bu bölüm girişsiz karşılamayı (§2b) yeniden yazar ve görünümü eski mavi/gri tokenlardan B2'ye (Gece Masası v2) taşır. Token kaynağı: `tasarim/yon-b2/tokens-onerisi.md`. Statik maket: `tasarim/ana-sayfa-v2/index.html` (tasarım arşivi, `projeler/pano-playground/` altında).
+
+Neden yeni metin: eski hero ("Fikirleri tuvale dök, geçmişiyle birlikte paylaş") ürünü yalnız bir pano aracı gibi gösteriyor. Asıl fark şu: git'in yaptığını (sürüm, geçmiş, dal, öneri, review) kod dışında her içerik için yapıyor ve bunu canlı bir panoyla birleştiriyor. Metin bu iki yarıyı aynı cümlede taşımalı, ama ana başlıkta "git/commit/branch" geçmemeli.
+
+**Dil kararı (20 Aralık, İlayda):** ürün global, arayüz ve sayfa metni KOMPLE İngilizce. Aşağıdaki sayfa metinleri nihai İngilizce metindir; Türkçe karşılık tutulmaz. Doküman notları Türkçe kalır. Metinde başka marka adı geçmez; "Git" yalnız hero altındaki küçük satırda geçer. Bu belgenin eski bölümlerindeki (§0-§11) Türkçe arayüz metinleri §2.5'teki sözlükle İngilizceye çevrilir.
+
+### 1. Hero headline options
+
+| | Headline | Subhead |
+|---|---|---|
+| A | Work together. Lose nothing. | A live board with the full history behind it. Images, PDFs, text, plans: every change is saved, and you can go back to any moment. |
+| B | Every project keeps its history. | Work on the same board in real time. Every change is saved, and proposed changes get reviewed before they land. Not just for code. |
+| C | Version control for everything. | Save versions, branch, review and restore, for any kind of work. All on a live board your team edits together. |
+
+Recommendation: **A**.
+- Anyone gets it: the fear of losing work is universal, and "history" is implied without a single technical word.
+- Two halves in two short sentences: "Work together" is the live board, "Lose nothing" is version history.
+- 28 characters, two lines at 40px on mobile, one punchy pair on desktop. "nothing." takes the accent color.
+- B is a fair second but "keeps its history" is passive and real time shows up only in the subhead. C is the most literal but "version control" sends non-developers away; keep it for SEO/meta description, not the H1.
+
+Meta description (SEO, not on page): "openpano is version control for everything, on a live board. Work together, review changes, restore any version."
+
+Kicker (mono, accent, above H1): `LIVE BOARDS + VERSION HISTORY`. Small line under the hero (muted, 14px, the only place Git appears): "Git's idea, for every kind of work."
+
+### 2. Page copy (signed-out)
+
+**Top bar:** Hydra mark + "openpano"; right side [Log in] secondary, [Sign up] primary.
+
+**Hero CTAs:** primary [Get started free] (`/giris?kayit`, route unchanged), secondary [Browse public projects] (scrolls to Explore). Micro text under CTAs: "No credit card. Keep a project private or make it public, your call."
+
+**Three steps** (section title: "Three things, one place"; mono label `HOW IT WORKS`):
+
+1. **Live board.** Title: "Same canvas, same moment." Text: "Drop in notes, images, PDFs and task cards. See your team's cursors and edits as they happen." Visual: canvas, two colored live cursors, a card being dragged.
+2. **Every change is a version.** Title: "Going back is one click." Text: "Save the board whenever you like. Look at an older version, see what changed, restore it if you want. Try ideas on a branch without touching the main work." Visual: vertical timeline, three version rows, a "Restore" hint on one.
+3. **Propose and review, for any content.** Title: "Suggest a change. Decide together." Text: "Want to change an image, a text or a plan? Open a proposal. The owner sees exactly what changed, leaves comments, and approves it into the main work. Same flow for code and for homework." Visual: old and new side by side + [Approve] button.
+
+Rules: "commit" and "pull request" never appear; the verb is "save", the noun is "version". "Branch" appears once, in step 2.
+
+**Use-case strip** (one row of chips, mono label "For any kind of work"): Design, Homework, Documents, Plans, Code, Idea boards. Purpose: "not just code". Chips are not clickable.
+
+**Explore section:** Title "Browse public projects"; mono label `EXPLORE`; text "Projects anyone can see. Open one you like and ask to join." Search ("Search public projects...") + sort (Recently updated / Most boards / Name) + card grid as in §2a. Card: name, description, owner, board count, updated, `Public` badge. 6 cards, then [Show more]. No Fork, no "coming soon" (§0 rule stands).
+
+**Empty state (Explore, no public project):** "Nothing here yet. Open the first public project and let everyone see it." + primary [Create a public project] (signed-out: [Sign up]). Visual: dashed empty canvas frame, Hydra mark in `--faint` at the center.
+No search result: "No public project matches '{q}'." + [Clear search].
+
+**Contact section (replaces the closing band):** see §2.6.
+
+**Footer:** "openpano" left; right: Privacy · Contact (Contact scrolls to the section; /iletisim stays as the standalone page).
+
+### 2.5 Interface glossary (EN), for every screen
+
+| Turkish (old UI) | English | Note |
+|---|---|---|
+| pano | board | |
+| tuval | canvas | the board surface only |
+| proje | project | |
+| kart | card | |
+| sürüm | version | noun; never "commit" |
+| kaydet | Save version | button; autosave note: "Saved" |
+| geçmiş | History | |
+| dal | branch | |
+| ana dal (main) | Main | label "Main" |
+| geri al / geri dön | Restore | "Restore this version" |
+| öneri | proposal | chosen over "change request": shorter, one word, reads fine as verb: "Open a proposal" |
+| öneri aç | Open a proposal | |
+| onayla / reddet | Approve / Reject | |
+| yorum | comment | |
+| birleştir | Merge | on protected Main: button becomes "Open a proposal" |
+| korumalı proje | Protected Main | 409 text: "Main is protected. Open a proposal instead." |
+| fark | changes / diff | UI: "Changes"; "diff" only in tooltips |
+| review | review | |
+| kapı çalma / katılma isteği | request to join | button "Request to join"; states "Request pending", "Request declined"; "Withdraw request" |
+| davet | invite | "Invite link" |
+| paylaş | Share | |
+| Gelen istekler | Join requests | |
+| üye | member | |
+| sahip | owner | |
+| yönetici | maintainer | |
+| düzenleyen | editor | |
+| yorumcu | commenter | |
+| izleyen | viewer | |
+| Açık / Gizli | Public / Private | badges; descriptions in /yeni: "Private: only people you add can see it. Not listed in Explore." / "Public: anyone can view it; editing needs your approval." |
+| Keşfet | Explore | |
+| Projelerim | My projects | filter: All / Owned by me / Member |
+| Yeni proje | New project | |
+| Giriş yap / Kayıt ol / Çıkış | Log in / Sign up / Log out | |
+| Tekrar dene | Try again | |
+| yükleniyor | Loading | |
+| gizlilik / iletişim | Privacy / Contact | |
+| fork | fork | not shown yet |
+
+Style: sentence case on buttons and titles, no exclamation marks, no emoji, short verbs ("Save", "Restore", "Approve"). Dates in English format ("3 days ago"). Number/date formatting via `Intl` with `en`; the `lang` attribute is `en`.
+
+### 2.6 Contact section (replaces "Start your first board")
+
+Recommendation: a short inline form on the home page that posts to the same endpoint /iletisim already uses (into InboxDO, to the owner). Why: the visitor never leaves the page, no mail client opens, no personal address is exposed; reusing the endpoint means no new backend. A bare link to /iletisim would add a click for nothing; keep /iletisim as the standalone page and as the footer link.
+
+Copy:
+- Mono label `CONTACT`; title "Say hello"; text "Questions, ideas or something broken? Write to us. We read everything."
+- Fields: Email (required; signed-in users get it prefilled and read-only), Message (required, 2000 chars max, counter), hidden honeypot field.
+- Button [Send message]; sending: "Sending..." and disabled.
+- Success (`role="status"`): "Thanks, your message is on its way. We reply by email." Form clears.
+- Errors (`role="alert"`): invalid email "Enter a valid email address."; empty message "Write a message first."; 429 `LimitNotice`; other: "Message could not be sent. Try again."
+- Note under the button (faint, 13px): "We use your email only to reply."
+- No personal email address anywhere on the page, also not in `mailto:` or in the page source.
+- Layout: two columns on desktop (left text and a note, right form card), single column on mobile; form card `--card` + `--line`, fields 48px high with `--edge` border, focus ring `--accent`.
+
+Ragnar: confirm /iletisim's request shape and its rate limit; the home form must use the identical limits and spam protection.
+
+### 3. Düzen notları (B2 tokenlarıyla)
+
+Zemin `--bg`, kartlar `--card` + 1px `--line`, `--r-card` 12px. Tuval bölümlerinde `--grid-img` ızgarası. Varsayılan tema Koyu + `lime`; açık tema ve vurgu tercihi sistemdeki gibi `data-theme` / `data-accent` ile gelir (girişsizde tercih localStorage).
+
+**Bölüm sırası (yukarıdan aşağı):**
+1. Üst çubuk, 64px, `--bar-bg`, alt çizgi `--line`. Logo 28px + "openpano" 800 ağırlık.
+2. Hero: ortalı değil, sola yaslı iki sütun (>= 960px). Sol: kicker, H1, alt başlık, CTA, mikro metin, git satırı. Sağ: canlı tuval vitrini (statik maketteki gibi 3-4 kart, 2 imleç). H1: 800, -0.045em, 56px (mobilde 40px), "nothing." kelimesi `--accent` rengi. Alt başlık 18px `--muted`, en çok 52ch.
+3. Üç adım: 3 sütun kart (`--card`, `--r-card`, 28px iç boşluk), üstte mono numara `01 02 03` vurgu renginde. Kart içi görsel 160px yükseklik, `--img-bg`. Kartlar arasında ince bir `--accent-line` bağ çizgisi (yalnız masaüstü), okuma yönünü verir.
+4. Kullanım alanları şeridi: `--bg-2` zemin, chip'ler 999px, mono 13px.
+5. Keşfet: §2a ızgarası, bölüm `--gutter`.
+6. İletişim bölümü (§2.6): iki sütun, sağda `--card-2` form kartı `--glow` çerçeveli; kapanış bandının yerini alır.
+7. Footer.
+
+**Hareket (token'lar `--dur-*`, `--ease-*`):**
+- Açılışta hero öğeleri 14px aşağıdan + opaklık, `--stagger` 60ms aralıkla (kicker, H1, alt, CTA).
+- Sağ tuvaldeki iki imleç 8sn'lik yavaş dolaşım; bir kart yavaşça sürüklenip yerine oturur (`--ease-spring`). Sonsuz ama yavaş, dikkat çalmaz.
+- Üç adım kartları görünüm alanına girince (IntersectionObserver, 1.4sn yedek) sırayla girer; hover'da `translateY(-3px)` + `--glow`.
+- Adım 2'deki zaman çizgisinde sürüm satırları 80ms arayla belirir.
+- Hepsi `prefers-reduced-motion` ve `data-motion="reduced"` ile kapanır; kapalıyken içerik doğrudan görünür ve imleçler sabit durur.
+
+**Mobil (< 720px):** hero tek sütun, tuval vitrini metnin altına iner ve 3 karta düşer (imleçler kalır). CTA'lar tam genişlik, alt alta, 44px+. Üç adım tek sütun, kartlar arası bağ çizgisi gizli. Keşfet tek sütun (§2c). Üst çubukta yalnız logo ve [Giriş yap]. Yatay kaydırma yok (360px'de doğrulanacak). Chip şeridi yatay kaydırılabilir tek satır.
+
+**Hydra logo:** `tasarim/logo-2/mark-hydra.svg` (viewBox 32x32, `currentColor`; satır içi SVG olarak kullan ki renk CSS'ten gelsin).
+- Üst çubukta 28px, rengi `--accent`; yanında "openpano" `--text`. Eski dönen elmas (`.logo i`) kalkar; hover'da Hydra'nın üç başı 220ms `--ease-spring` ile hafifçe büyür (`scale(1.06)`).
+- Boş durumda 64px, `--faint`.
+- Favicon ve `<title>` için aynı işaret; açık temada `--a-d` rengi.
+- Hero'da büyük filigran olarak kullanma (okunurluğu bozar, başlıkla yarışır).
+
+**Erişilebilirlik:** başlık hiyerarşisi tek H1, üç adım H3, bölümler H2; vitrin tuvali `aria-hidden` (süs), onun yerine adımların metni anlamı taşır; tüm düğmeler >= 44px; odak halkası `--accent`.
+
+### 4. Ragnar için
+
+- `Welcome.tsx` (§7) bu bölümdeki yapıyla değişir: `Hero`, `ThreeSteps`, `UseCases`, `ContactSection` alt bileşenleri; `Explore` değişmez (yalnız görünüm).
+- Metinler tek yerde (`home/copy.ts`, İngilizce) dursun; başlık A/B/C denenecekse değiştirmek tek satır olsun. Uygulamanın tüm ekranları §2.5 sözlüğüyle İngilizceye geçer (ayrı iş; ortak `strings` dosyası önerilir).
+- `ContactSection`: /iletisim'in kullandığı uca bağlanır (InboxDO), aynı limit ve spam koruması; kişisel e-posta hiçbir yerde yok.
+- Eski mavi/gri tokenlar bu sayfada kalmaz; B2 tokenlarının geçişi sitenin geri kalanıyla aynı işte yapılırsa sayfalar arası tutarsızlık olmaz.
+
+### 5. Açık sorular (İlayda)
+1. Başlık: A (önerim) mı, B mi, C mi?
+2. "Get started free" doğru mu, ücretli plan düşünülüyor mu? Düşünülüyorsa "Get started" daha güvenli.
+3. Hero'da git satırı ("Git's idea, for every kind of work.") kalsın mı? Önerim: kalsın, git bilenleri hemen yakalar, bilmeyene zarar vermez.
+4. "proposal" mı "change request" mı? Önerim proposal (kısa, fiil olarak da çalışıyor).
