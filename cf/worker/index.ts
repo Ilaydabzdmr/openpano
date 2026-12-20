@@ -6,6 +6,7 @@ import { signJwt, userFromRequest, type User } from './auth';
 import { handleContact, isOwner, type Inbox } from './contact';
 import { InboxDO } from './inbox';
 import { BoardDO, MAIN, type VcErr } from './board';
+import { VC_GUARDED_OPS, vcMainVerdict } from '../shared/proposalRules';
 import { ProjectDO } from './project';
 import { DirectoryDO } from './directory';
 import { explore, projects } from './home';
@@ -163,7 +164,7 @@ export default {
     }
     if (sub?.startsWith('vc/')) {
       if (writing && !canEdit(role)) return fail(403, 'read only');
-      return vc(req, stub, sub.slice(3), actor, url);
+      return vc(req, stub, sub.slice(3), actor, url, id === boardMeta.rootId ? project(env, boardMeta.rootId) : null);
     }
     if (req.method === 'GET') {
       const state = await stub.getState(url.searchParams.get('branch') ?? MAIN);
@@ -266,9 +267,15 @@ const BRANCH_Q = (url: URL) => url.searchParams.get('branch') ?? MAIN;
 const str = (v: unknown, max = 500) => (typeof v === 'string' ? v.slice(0, max) : '');
 
 /** Sürüm kontrolü uçları: /api/boards/:id/vc/{log,branches,diff,commit,revert,branch,merge}. */
-const vc = async (req: Request, stub: ReturnType<typeof board>, op: string, user: User, url: URL) => {
+const vc = async (req: Request, stub: ReturnType<typeof board>, op: string, user: User, url: URL, proj: ReturnType<typeof project> | null) => {
   const get = req.method === 'GET';
   const body = get ? {} : ((await readJson(req)) ?? {});
+  // protectMain: ana dala doğrudan yazan üç uç korumalı projede 409 verir (öneri akışı kuralları atlanamaz).
+  if (proj && !get && (VC_GUARDED_OPS as readonly string[]).includes(op)) {
+    const info = await proj.info();
+    const v = vcMainVerdict(op, str(op === 'merge' ? body.into : body.branch, 40) || MAIN, { protectMain: !!info?.protectMain, defaultBranch: info?.defaultBranch ?? MAIN });
+    if (!v.ok) return json({ error: v.error, code: v.code }, v.status);
+  }
   const done = (r: unknown) => (isErr(r) ? fail(r.status, r.error) : json(r));
   switch (op) {
     case 'log':

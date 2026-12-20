@@ -44,6 +44,7 @@ test('geri donunce Yjs sifirlanir; acik sekmeler eski metni gorur ve yazmaya dev
   const a = await open(browser, `Ayse${uid()}`);
   const id = await homeId(a);
   const b = await joinAs(browser, `Burak${uid()}`, a, id);
+  await api(a, 'PATCH', `/api/p/${id}`, { protectMain: false }); // katilim korumayi acar; bu test ana dala dogrudan yazar
   await expect(b.getByText('Kaydedildi')).toBeVisible();
 
   await a.getByRole('button', { name: 'Note' }).click();
@@ -76,6 +77,7 @@ test('Gecmis paneli: kaydet, yenileyince kalir, dal ac, geri don', async ({ brow
   const a = await open(browser, `Ayse${uid()}`);
   const id = await homeId(a);
   const b = await joinAs(browser, `Burak${uid()}`, a, id);
+  await api(a, 'PATCH', `/api/p/${id}`, { protectMain: false }); // katilim korumayi acar; bu test ana dala dogrudan yazar
   await expect(b.getByText('Kaydedildi')).toBeVisible();
 
   await a.getByRole('button', { name: 'Note' }).click();

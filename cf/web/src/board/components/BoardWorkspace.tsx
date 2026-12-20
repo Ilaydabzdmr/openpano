@@ -1028,6 +1028,8 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
       {historyOpen ? (
         <HistoryPanel
           boardId={boardId}
+          projectId={projectId}
+          isRoot={path[0]?.id === boardId}
           branch={branch}
           vcEvent={vcEvent}
           onClose={() => setHistoryOpen(false)}

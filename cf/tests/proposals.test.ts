@@ -1,6 +1,6 @@
 import { DatabaseSync } from 'node:sqlite';
 import { describe, expect, it } from 'vitest';
-import { canCommentProposal, canOpenProposal, canReviewProposal, latestByReviewer, mergeVerdict, type MergeCtx } from '../shared/proposalRules';
+import { canCommentProposal, canOpenProposal, canReviewProposal, latestByReviewer, mergeVerdict, vcMainVerdict, type MergeCtx } from '../shared/proposalRules';
 import { isPErr, ProposalStore, parseAnchor } from '../worker/proposals';
 import { mergeFiles } from '../worker/files';
 
@@ -120,5 +120,24 @@ describe('mergeFiles seçimleri', () => {
   it('seçim yokken eski davranış: unresolved = conflicts', () => {
     const r = mergeFiles({ a: '1' }, { a: '2' }, { a: '3' }, false);
     expect(r.unresolved).toEqual(['a']);
+  });
+});
+
+describe('vcMainVerdict: korumalı projede ana dala doğrudan yazma', () => {
+  const prot = { protectMain: true, defaultBranch: 'main' };
+  const open = { protectMain: false, defaultBranch: 'main' };
+  it('korumalı + ana dal: commit, revert, merge 409 use_proposal', () => {
+    for (const op of ['commit', 'revert', 'merge']) {
+      expect(vcMainVerdict(op, 'main', prot)).toMatchObject({ ok: false, status: 409, code: 'use_proposal', error: 'ana pano korumalı: değişiklik için öneri aç' });
+    }
+  });
+  it('korumalı + başka dal: serbest', () => {
+    for (const op of ['commit', 'revert', 'merge']) expect(vcMainVerdict(op, 'taslak', prot)).toEqual({ ok: true });
+  });
+  it('korumasız: ana dal da serbest', () => {
+    for (const op of ['commit', 'revert', 'merge']) expect(vcMainVerdict(op, 'main', open)).toEqual({ ok: true });
+  });
+  it('okuma ve dal uçlarına dokunmaz', () => {
+    for (const op of ['log', 'branches', 'diff', 'branch']) expect(vcMainVerdict(op, 'main', prot)).toEqual({ ok: true });
   });
 });

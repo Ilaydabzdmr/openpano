@@ -46,7 +46,8 @@ export class ProjectDO extends DurableObject<Env> {
   /** Proje sayfası: özet + panolar. */
   async detail(userId: string | null) {
     const s = this.store.summary(userId);
-    return s && { ...s, boards: this.store.boardList(), ...(userId && this.store.role(userId) && canManage(this.store.role(userId)) ? { pendingRequests: this.store.pendingRequests() } : {}) };
+    const info = this.store.info();
+    return s && { ...s, protectMain: !!info?.protectMain, boards: this.store.boardList(), ...(userId && this.store.role(userId) && canManage(this.store.role(userId)) ? { pendingRequests: this.store.pendingRequests() } : {}) };
   }
   async pendingRequests(): Promise<number> {
     return this.store.pendingRequests();

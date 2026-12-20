@@ -14,10 +14,16 @@ import {
   type VcBranch,
   type VcLogEntry,
 } from '../api';
+import { authedFetch } from '../../auth';
+import { openProposal } from '../../home/proposalsApi';
 import styles from './Board.module.css';
 
 type Props = {
   boardId: string;
+  /** Projenin kökü; korumalı projede ana dala birleştirme yerine öneri açılır. */
+  projectId: string;
+  /** Bu pano projenin kök panosu mu (öneriler yalnız kökte açılır). */
+  isRoot: boolean;
   branch: string;
   /** Sunucudan gelen son sürüm olayı; değişince liste 150 ms içinde yenilenir. */
   vcEvent: { n: number; event: VcEvent } | null;
@@ -35,7 +41,20 @@ const diffLabel = (e: DiffEntry) =>
   `${e.type === 'added' ? 'Eklendi' : e.type === 'removed' ? 'Silindi' : 'Değişti'}: ${e.kind === 'edge' ? 'bağlantı' : (e.cardKind ?? 'kart')} ${e.id.slice(0, 6)}`;
 
 /** Sağdaki "Geçmiş" paneli: kaydet, geri dön, dallar, birleştirme ve çakışma seçimleri. */
-export const HistoryPanel = ({ boardId, branch, vcEvent, onClose, onSwitch }: Props) => {
+export const HistoryPanel = ({ boardId, projectId, isRoot, branch, vcEvent, onClose, onSwitch }: Props) => {
+  const [protectMain, setProtectMain] = useState(false);
+  useEffect(() => {
+    if (!isRoot) return;
+    let live = true;
+    authedFetch(`/api/p/${encodeURIComponent(projectId)}`)
+      .then((r) => (r.ok ? (r.json() as Promise<{ protectMain?: boolean }>) : null))
+      .then((d) => live && setProtectMain(!!d?.protectMain))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [projectId, isRoot]);
+  const guarded = protectMain && isRoot && branch === 'main';
   const [log, setLog] = useState<VcLogEntry[]>([]);
   const [branches, setBranches] = useState<VcBranch[]>([]);
   const [message, setMessage] = useState('');
@@ -123,6 +142,14 @@ export const HistoryPanel = ({ boardId, branch, vcEvent, onClose, onSwitch }: Pr
       await vcDeleteBranch(boardId, name);
       if (name === branch) onSwitch('main');
     }, 'Dal silinemedi.');
+
+  /** Korumalı ana panoya birleştirme yerine: seçilen dal için öneri açar ve öneri sayfasına gider. */
+  const proposeMerge = () =>
+    run(async () => {
+      const r = await openProposal(projectId, { title: `${mergeFrom} dalını ana panoya birleştir`, body: '', branch: mergeFrom });
+      if (!r.ok) throw new Error(r.error);
+      window.location.assign(`/p/${encodeURIComponent(projectId)}/oneri/${r.data.id}`);
+    }, 'Öneri açılamadı.');
 
   const merge = (withPicks: boolean) =>
     run(async () => {
@@ -218,8 +245,8 @@ export const HistoryPanel = ({ boardId, branch, vcEvent, onClose, onSwitch }: Pr
               <option value="theirs">Hep gelen dal kalsın</option>
               <option value="lww">Sonraki yazan kalsın</option>
             </select>
-            <button type="button" className={styles.historyPrimary} disabled={busy || !mergeFrom} onClick={() => void merge(false)}>
-              Birleştir
+            <button type="button" className={styles.historyPrimary} disabled={busy || !mergeFrom} onClick={() => void (guarded ? proposeMerge() : merge(false))}>
+              {guarded ? 'Öneri aç' : 'Birleştir'}
             </button>
           </div>
         </section>

@@ -40,3 +40,14 @@ export const mergeVerdict = (c: MergeCtx): Verdict => {
   if (c.protectMain && !latest.some((r) => r.state === 'approved' && r.head === c.head)) return { ok: false, status: 409, code: 'needs_approval', error: 'ana pano korumalı: güncel sürüme onay gerekir' };
   return { ok: true };
 };
+
+/**
+ * Eski sürüm kontrolü uçları (vc/commit, vc/revert, vc/merge) öneri kurallarını atlamasın diye:
+ * proje korumalıysa ve hedef dal projenin ana dalıysa bu üç uç 409 `use_proposal` döner; öneri açılır.
+ * Diğer dallarda ve diğer uçlarda (log, branches, diff, branch) davranış aynen kalır.
+ */
+export const VC_GUARDED_OPS = ['commit', 'revert', 'merge'] as const;
+export const vcMainVerdict = (op: string, target: string, p: { protectMain: boolean; defaultBranch: string }): Verdict =>
+  p.protectMain && (VC_GUARDED_OPS as readonly string[]).includes(op) && target === p.defaultBranch
+    ? { ok: false, status: 409, code: 'use_proposal', error: 'ana pano korumalı: değişiklik için öneri aç' }
+    : { ok: true };
