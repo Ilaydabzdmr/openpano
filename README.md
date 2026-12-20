@@ -22,22 +22,33 @@
   <a href="#contributing">Contribute</a>
 </p>
 
-![A board in openpano: notes, a checklist, a table, colour swatches, a column and a link preview](docs/images/board.png)
+<p align="center">
+  <a href="https://app.openpano.workers.dev"><img src="docs/images/hero.png" width="900" alt="An openpano board with live cursors, the History panel and a file diff from a proposal"></a>
+</p>
 
 openpano puts a Milanote-style canvas and Git-style history in one place. Notes, tasks, tables, images, documents, files and code live on shared boards that several people edit at the same time. Every change can be committed, diffed, branched, reverted and merged. Contributions come in as proposals that the project's maintainers review and merge, the same way whatever the content is.
 
 ## History for every card
 
-Save a version with a message, branch off, and merge back with a three-way merge. When two branches change the same field, a conflict screen lets you pick a side per field. Any version can be restored.
+<img src="docs/images/history-panel.png" align="right" width="300" alt="The History panel: save a version, branches and merge">
 
-![The History panel: save a version, branches, merge and the list of versions](docs/images/history.png)
+Every board keeps a history the way a repository does.
+
+- **Save a version** with a message, like a commit.
+- **Branch off** to try something without touching main.
+- **Merge back** with a three-way merge. When two branches change the same field, a conflict screen lets you pick a side per field.
+- **Restore** any earlier version, or revert a single one.
+
+Text inside notes and documents is diffed line by line, and every other field is compared on its own, so a change to a card's colour never collides with a change to its text.
+
+<br clear="right">
 
 ## Proposals and review
 
 Changes to a protected main branch arrive as proposals. Reviewers see what changed on the board card by card and a line-level diff for files, leave comments on single lines, approve or request changes, then merge.
 
 <p align="center">
-  <img src="docs/images/proposal.png" width="760" alt="A proposal page: review buttons, card changes and a line diff of CHANGELOG.md">
+  <img src="docs/images/proposal-page.png" width="820" alt="A proposal page: review buttons and a line diff of CHANGELOG.md">
 </p>
 
 ## What it does
