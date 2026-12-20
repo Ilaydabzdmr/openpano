@@ -21,8 +21,8 @@ html {
 body {
   margin: 0;
   min-height: 100svh;
-  background: var(--color-ground);
-  color: var(--color-ink);
+  background: var(--bg);
+  color: var(--text);
   font-family: var(--font-sans);
   font-size: var(--text-body);
   line-height: 1.6;
@@ -37,9 +37,9 @@ h2,
 h3,
 h4 {
   margin: 0;
-  font-weight: 700;
+  font-weight: 800;
   line-height: 1.05;
-  letter-spacing: -0.02em;
+  letter-spacing: -0.04em;
   font-variation-settings: var(--font-rounded);
   text-wrap: balance;
 }
@@ -49,11 +49,11 @@ p {
 }
 
 a {
-  color: var(--color-action);
+  color: var(--accent);
 }
 
 a:hover {
-  color: var(--color-action-hover);
+  color: var(--accent-hover);
 }
 
 img,
@@ -91,10 +91,46 @@ pre {
   *,
   *::before,
   *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
+    animation: none !important;
     transition-duration: 0.01ms !important;
   }
+}
+
+/* Profil > Görünüm'deki "Hareketi azalt" anahtarı aynı kapıyı açar */
+html[data-motion='reduced'] *,
+html[data-motion='reduced'] *::before,
+html[data-motion='reduced'] *::after {
+  animation: none !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
+
+/* Tema geçişi: theme.ts geçici olarak html'e .theming ekler */
+.theming * {
+  transition-property: background-color, color, border-color, fill, stroke, box-shadow !important;
+  transition-duration: var(--duration-base) !important;
+}
+
+/* Girişte kart yükselmesi (maketteki rise) */
+@keyframes rise {
+  from { opacity: 0; transform: translateY(14px); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes pop {
+  from { opacity: 0; transform: translateY(14px) scale(0.94); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes ping {
+  0% { transform: scale(1); opacity: 0.7; }
+  80%, 100% { transform: scale(2.6); opacity: 0; }
+}
+@keyframes blink {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.45; }
+}
+@keyframes tick {
+  from { transform: rotate(-45deg) translate(1px, -1px) scale(0); }
+  to { transform: rotate(-45deg) translate(1px, -1px) scale(1); }
 }
 
 /* Görünmez ama ekran okuyucunun okuduğu metin */

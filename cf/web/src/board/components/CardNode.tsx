@@ -16,7 +16,7 @@ export const cardStyle = (data: CommonData): CSSProperties => {
   const bg = resolveColor(data.color);
   if (bg === TRANSPARENT) return { background: 'transparent', boxShadow: 'none' };
   if (!bg) return {};
-  return { background: bg, color: isDark(bg) ? '#FFFFFF' : undefined };
+  return { background: bg, color: isDark(bg) ? '#FFFFFF' : 'var(--pastel-ink)' };
 };
 
 const countLabel = (n: number) => (n === 0 ? 'Boş' : `${n} kart`);
@@ -185,7 +185,7 @@ const BoardLinkBody = ({ id, data }: { id: string; data: BoardLinkData }) => {
   const count = boardCounts[data.boardId];
   const owner = boardOwners[data.boardId] ?? null;
   const ownerName = owner ? (owner === me.key ? 'Senin panon' : `${members.find((m) => m.key === owner)?.name ?? 'Bir üye'} panosu`) : null;
-  const bg = resolveColor(data.color) || '#4C7CF5';
+  const bg = resolveColor(data.color) || 'var(--accent)';
   // Simge tutulup sürüklenebilsin: tık yalnız fare kıpırdamadıysa panoyu açar.
   const down = useRef<{ x: number; y: number } | null>(null);
   return (
@@ -193,7 +193,7 @@ const BoardLinkBody = ({ id, data }: { id: string; data: BoardLinkData }) => {
       <button
         type="button"
         className={`${styles.boardTile} ${data.cover ? styles.boardTileCover : ''}`}
-        style={{ background: bg, color: isDark(bg) ? '#fff' : '#1E1E1E' }}
+        style={{ background: bg, color: bg === 'var(--accent)' ? 'var(--on-accent)' : isDark(bg) ? '#fff' : 'var(--pastel-ink)' }}
         onPointerDown={(e) => {
           down.current = { x: e.clientX, y: e.clientY };
         }}
@@ -234,7 +234,7 @@ const BoardLinkBody = ({ id, data }: { id: string; data: BoardLinkData }) => {
 const LineBody = ({ id, data, selected }: { id: string; data: LineData; selected: boolean }) => {
   const { getZoom, updateNode } = useReactFlow<BoardNode>();
   const drag = useRef<{ part: 'a' | 'b' | 'mid'; x: number; y: number; start: LineData } | null>(null);
-  const color = resolveColor(data.color) || '#1E1E1E';
+  const color = resolveColor(data.color) || 'var(--text)';
   const weight = data.weight ?? 2;
   const mx = (data.x1 + data.x2) / 2;
   const my = (data.y1 + data.y2) / 2;

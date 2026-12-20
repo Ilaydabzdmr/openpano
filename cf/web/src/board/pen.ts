@@ -3,7 +3,7 @@ import { useSyncExternalStore } from 'react';
 // Çizim kalemi (Draw aracı ve eskiz kartı ortak kullanır).
 export type Pen = { color: string; size: number; eraser: boolean };
 
-let pen: Pen = { color: '#1E1E1E', size: 3, eraser: false };
+let pen: Pen = { color: '#4C7CF5', size: 3, eraser: false };
 const listeners = new Set<() => void>();
 
 export const setPen = (patch: Partial<Pen>) => {

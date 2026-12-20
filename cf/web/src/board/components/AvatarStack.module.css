@@ -16,8 +16,8 @@
   height: 32px;
   overflow: hidden;
   border-radius: var(--radius-full);
-  outline: 2px solid var(--color-surface);
-  color: var(--color-ink);
+  outline: 2px solid var(--bg);
+  color: var(--pastel-ink);
   font-size: var(--text-legal);
   font-weight: 700;
 }
@@ -33,22 +33,22 @@
 }
 
 .blue {
-  background: var(--color-pastel-blue);
+  background: var(--pastel-blue);
 }
 
 .red {
-  background: var(--color-pastel-red);
+  background: var(--pastel-red);
 }
 
 .yellow {
-  background: var(--color-pastel-yellow);
+  background: var(--pastel-yellow);
 }
 
 .green {
-  background: var(--color-pastel-green);
+  background: var(--pastel-green);
 }
 
 .more {
-  color: var(--color-ink);
+  color: var(--text);
   font-size: var(--text-caption);
 }

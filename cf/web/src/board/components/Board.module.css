@@ -9,8 +9,8 @@
   display: flex;
   flex-direction: column;
   height: 100dvh;
-  background: #FFFFFF;
-  color: var(--color-ink);
+  background: var(--card);
+  color: var(--text);
   font-family: var(--font-sans);
   font-size: var(--text-caption);
 }
@@ -18,8 +18,8 @@
 /* ---------- Üst bar ---------- */
 .topbar {
   flex-shrink: 0;
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-line);
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
   padding: 0 var(--space-4);
 }
 
@@ -47,23 +47,23 @@
 }
 
 .crumb {
-  color: var(--color-ink);
+  color: var(--text);
   font-weight: 600;
   text-decoration: none;
 }
 
 .crumb:hover {
-  color: var(--color-action);
+  color: var(--accent);
 }
 
 .crumbCurrent {
-  color: var(--color-muted);
+  color: var(--muted);
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .crumbSep {
-  color: var(--color-outline);
+  color: var(--edge);
   margin: 0 var(--space-2);
 }
 
@@ -71,7 +71,7 @@
   width: 10px;
   height: 10px;
   border-radius: 3px;
-  background: var(--color-action);
+  background: var(--accent);
   margin-right: 6px;
   flex-shrink: 0;
 }
@@ -80,13 +80,13 @@
   display: flex;
   align-items: center;
   gap: var(--space-3);
-  color: var(--color-muted);
+  color: var(--muted);
   font-size: 12px;
   white-space: nowrap;
 }
 
 .saveProblem {
-  color: var(--color-danger);
+  color: var(--danger);
 }
 
 .titleRow {
@@ -104,7 +104,7 @@
   border: 1px solid transparent;
   border-radius: 4px;
   background: transparent;
-  color: var(--color-ink);
+  color: var(--text);
   font: inherit;
   font-family: Georgia, 'Times New Roman', serif;
   font-size: 20px;
@@ -115,11 +115,11 @@
 }
 
 input.boardHeading:hover {
-  border-color: var(--color-line);
+  border-color: var(--line);
 }
 
 input.boardHeading:focus {
-  border-color: var(--color-action);
+  border-color: var(--accent);
 }
 
 .actions {
@@ -137,7 +137,7 @@ input.boardHeading:focus {
 .linkButton {
   border: 0;
   background: transparent;
-  color: var(--color-ink);
+  color: var(--text);
   font: inherit;
   cursor: pointer;
 }
@@ -149,22 +149,22 @@ input.boardHeading:focus {
 }
 
 .textButton:hover:not(:disabled) {
-  background: var(--color-ground);
+  background: var(--bg);
 }
 
 .textButton:disabled {
-  color: var(--color-outline);
+  color: var(--edge);
   cursor: default;
 }
 
 .linkButton {
-  color: var(--color-muted);
+  color: var(--muted);
   font-size: 12px;
   padding: 0;
 }
 
 .linkButton:hover {
-  color: var(--color-action);
+  color: var(--accent);
 }
 
 /* ---------- Sol araç çubuğu ---------- */
@@ -186,8 +186,8 @@ input.boardHeading:focus {
   gap: 2px;
   width: 64px;
   padding: 10px 0 8px;
-  background: #FAFAFA;
-  border-right: 1px solid #E6E6E6;
+  background: var(--card-2);
+  border-right: 1px solid var(--line);
   overflow: visible;
 }
 
@@ -203,7 +203,7 @@ input.boardHeading:focus {
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #3C3C3C;
+  color: var(--muted);
   font: inherit;
   cursor: pointer;
   user-select: none;
@@ -211,7 +211,7 @@ input.boardHeading:focus {
 
 .tool:hover .toolTile,
 .sideButton:hover:not(:disabled) .sideIcon {
-  background: #E2E2E2;
+  background: var(--line);
 }
 
 .tool:active {
@@ -225,9 +225,9 @@ input.boardHeading:focus {
   width: 32px;
   height: 26px;
   border-radius: 4px;
-  background: #EDEDED;
-  color: #4A4A4A;
-  transition: background var(--duration-fast) var(--ease-standard);
+  background: var(--hover);
+  color: var(--muted);
+  transition: background var(--duration-fast) var(--ease-out);
 }
 
 .toolBare .toolTile {
@@ -235,17 +235,17 @@ input.boardHeading:focus {
 }
 
 .toolBoard .toolTile {
-  background: #4C7CF5;
-  color: #FFFFFF;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .toolBoard:hover .toolTile {
-  background: #3D6BE0;
+  background: var(--accent-hover);
 }
 
 .toolComment .toolTile {
-  background: #DCE6FB;
-  color: #3D6BE0;
+  background: var(--accent-soft);
+  color: var(--accent);
 }
 
 .toolMore,
@@ -256,7 +256,7 @@ input.boardHeading:focus {
 .sideLabel {
   font-size: 10.5px;
   line-height: 1.1;
-  color: #6B6B6B;
+  color: var(--muted);
   white-space: nowrap;
 }
 
@@ -264,7 +264,7 @@ input.boardHeading:focus {
   width: 32px;
   height: 1px;
   margin: 8px 0;
-  background: #E2E2E2;
+  background: var(--line);
 }
 
 .trash {
@@ -276,8 +276,8 @@ input.boardHeading:focus {
 }
 
 .trashHot .toolTile {
-  background: #FFD6D6;
-  color: #C5221F;
+  background: var(--tint-bad);
+  color: var(--danger);
   transform: scale(1.15);
 }
 
@@ -290,12 +290,12 @@ input.boardHeading:focus {
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: #6B6B6B;
+  color: var(--muted);
   cursor: pointer;
 }
 
 .backButton:hover {
-  background: #EDEDED;
+  background: var(--hover);
 }
 
 .sideSlot {
@@ -312,8 +312,8 @@ input.boardHeading:focus {
 }
 
 .sideOn .sideIcon {
-  background: #1E1E1E;
-  color: #FFFFFF;
+  background: var(--text);
+  color: var(--bg);
 }
 
 .tsGlyph {
@@ -338,8 +338,8 @@ input.boardHeading:focus {
   width: 20px;
   height: 16px;
   border-radius: 3px;
-  background: #FFFFFF;
-  box-shadow: inset 0 0 0 1.5px #9A9A9A;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1.5px var(--edge);
 }
 
 .multiInfo {
@@ -349,15 +349,15 @@ input.boardHeading:focus {
   gap: 4px;
   margin-bottom: 8px;
   font-size: 11px;
-  color: #6B6B6B;
+  color: var(--muted);
 }
 
 .multiInfo button {
   border: 0;
   border-radius: 4px;
   padding: 2px 8px;
-  background: #FFD6D6;
-  color: #C5221F;
+  background: var(--tint-bad);
+  color: var(--danger);
   font: inherit;
   cursor: pointer;
 }
@@ -373,9 +373,9 @@ input.boardHeading:focus {
   overflow: auto;
   padding: 8px;
   border-radius: 8px;
-  background: #FFFFFF;
-  color: #1E1E1E;
-  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.06), 0 8px 28px rgb(0 0 0 / 0.16);
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 0 0 1px var(--line), 0 8px 28px rgb(0 0 0 / 0.16);
   font-size: 13px;
   text-align: left;
 }
@@ -407,18 +407,18 @@ input.boardHeading:focus {
 }
 
 .menuItem:hover {
-  background: #F1F1F1;
+  background: var(--card-2);
 }
 
 .menuItem kbd {
-  color: #9A9A9A;
+  color: var(--faint);
   font: inherit;
   font-size: 11px;
 }
 
 .menuDanger,
 .menuDanger:hover {
-  color: #C5221F;
+  color: var(--danger);
 }
 
 button.menuDanger:not(.menuItem) {
@@ -433,20 +433,20 @@ button.menuDanger:not(.menuItem) {
 .menuDivider {
   height: 1px;
   margin: 6px 0;
-  background: #EDEDED;
+  background: var(--hover);
 }
 
 .menuSection {
   margin: 10px 10px 6px;
-  color: #8A8A8A;
+  color: var(--faint);
   font-size: 11px;
 }
 
 .createdBy {
   margin-top: 6px;
   padding: 8px 10px 2px;
-  border-top: 1px solid #EDEDED;
-  color: #8A8A8A;
+  border-top: 1px solid var(--line);
+  color: var(--faint);
   font-size: 11.5px;
 }
 
@@ -472,7 +472,7 @@ button.menuDanger:not(.menuItem) {
 
 .tsQuote {
   padding-left: 8px;
-  border-left: 2px solid #1E1E1E;
+  border-left: 2px solid var(--text);
 }
 
 .letterRow {
@@ -492,11 +492,11 @@ button.menuDanger:not(.menuItem) {
   font: inherit;
   font-weight: 700;
   cursor: pointer;
-  box-shadow: inset 0 0 0 1px #E2E2E2;
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 .letterOn {
-  box-shadow: inset 0 0 0 2px #1E1E1E;
+  box-shadow: inset 0 0 0 2px var(--text);
 }
 
 .inlineForm {
@@ -512,7 +512,7 @@ button.menuDanger:not(.menuItem) {
   flex: 1;
   min-width: 0;
   padding: 7px 9px;
-  border: 1px solid #DADADA;
+  border: 1px solid var(--line-2);
   border-radius: 5px;
   font: inherit;
   outline: none;
@@ -522,15 +522,15 @@ button.menuDanger:not(.menuItem) {
 .labelsMenu input:focus,
 .people input:focus,
 .emojiPicker nav input:focus {
-  border-color: #4C7CF5;
+  border-color: var(--accent);
 }
 
 .inlineForm button {
   padding: 0 12px;
   border: 0;
   border-radius: 5px;
-  background: #1E1E1E;
-  color: #FFFFFF;
+  background: var(--text);
+  color: var(--bg);
   font: inherit;
   cursor: pointer;
 }
@@ -556,15 +556,15 @@ button.menuDanger:not(.menuItem) {
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #8A8A8A;
+  color: var(--faint);
   font: inherit;
   font-size: 11.5px;
   cursor: pointer;
 }
 
 .colorTabs button.on {
-  background: #F1F1F1;
-  color: #1E1E1E;
+  background: var(--card-2);
+  color: var(--text);
   font-weight: 600;
 }
 
@@ -573,7 +573,7 @@ button.menuDanger:not(.menuItem) {
   width: 22px;
   height: 16px;
   border-radius: 2px;
-  background: #FFFFFF;
+  background: var(--card);
   box-shadow: inset 0 0 0 1.5px currentColor;
 }
 
@@ -591,7 +591,7 @@ button.menuDanger:not(.menuItem) {
 .colorSep {
   height: 1px;
   margin: 12px 0;
-  background: #EDEDED;
+  background: var(--hover);
 }
 
 .colorDot {
@@ -601,12 +601,12 @@ button.menuDanger:not(.menuItem) {
   border: 0;
   border-radius: 5px;
   cursor: pointer;
-  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.08);
+  box-shadow: inset 0 0 0 1px var(--line);
 }
 
 .whiteDot {
-  background: #FFFFFF;
-  box-shadow: inset 0 0 0 1px #CFCFCF;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1px var(--line-2);
 }
 
 .checker {
@@ -614,7 +614,7 @@ button.menuDanger:not(.menuItem) {
 }
 
 .colorDotOn {
-  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #1E1E1E;
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--text);
 }
 
 .customColor {
@@ -625,7 +625,7 @@ button.menuDanger:not(.menuItem) {
   gap: 8px;
   margin-top: 14px;
   padding: 8px;
-  border: 1px solid #DADADA;
+  border: 1px solid var(--line-2);
   border-radius: 6px;
   cursor: pointer;
 }
@@ -672,7 +672,7 @@ button.menuDanger:not(.menuItem) {
 
 .emojiPicker nav button.on,
 .emojiPicker nav button:hover {
-  background: #F1F1F1;
+  background: var(--card-2);
 }
 
 .emojiPicker nav input {
@@ -704,7 +704,7 @@ button.menuDanger:not(.menuItem) {
 }
 
 .emojiGrid button:hover {
-  background: #F1F1F1;
+  background: var(--card-2);
 }
 
 /* Etiketler */
@@ -725,7 +725,7 @@ button.menuDanger:not(.menuItem) {
 }
 
 .labelRow:hover {
-  background: #F6F6F6;
+  background: var(--card-2);
 }
 
 /* Takvim */
@@ -760,7 +760,7 @@ button.menuDanger:not(.menuItem) {
 
 .calHead {
   padding: 4px 0;
-  color: #8A8A8A;
+  color: var(--faint);
   font-size: 11px;
 }
 
@@ -774,16 +774,16 @@ button.menuDanger:not(.menuItem) {
 }
 
 .calGrid button:hover {
-  background: #F1F1F1;
+  background: var(--card-2);
 }
 
 .calToday {
-  box-shadow: inset 0 0 0 1.5px #1E1E1E;
+  box-shadow: inset 0 0 0 1.5px var(--text);
 }
 
 .calGrid .calOn {
-  background: #1E1E1E;
-  color: #FFFFFF;
+  background: var(--text);
+  color: var(--bg);
 }
 
 .calTime {
@@ -792,7 +792,7 @@ button.menuDanger:not(.menuItem) {
   gap: 8px;
   margin-top: 10px;
   padding: 6px 8px;
-  border: 1px solid #DADADA;
+  border: 1px solid var(--line-2);
   border-radius: 6px;
 }
 
@@ -830,7 +830,7 @@ button.menuDanger:not(.menuItem) {
 
 .people button:hover,
 .people button.on {
-  background: #F1F1F1;
+  background: var(--card-2);
 }
 
 .avatar {
@@ -847,7 +847,7 @@ button.menuDanger:not(.menuItem) {
 .cellGlyph {
   display: inline-block;
   width: 30px;
-  color: #8A8A8A;
+  color: var(--faint);
   font-size: 11px;
   font-weight: 700;
 }
@@ -857,7 +857,7 @@ button.menuDanger:not(.menuItem) {
   width: 36px;
   margin-right: 8px;
   vertical-align: middle;
-  background: #1E1E1E;
+  background: var(--text);
   border-radius: 4px;
 }
 
@@ -880,12 +880,12 @@ button.menuDanger:not(.menuItem) {
   background: transparent;
   font: inherit;
   font-size: 12px;
-  color: #4A4A4A;
+  color: var(--muted);
   cursor: grab;
 }
 
 .moreGrid button:hover {
-  background: #F4F4F4;
+  background: var(--card-2);
 }
 
 .moreTile {
@@ -894,8 +894,8 @@ button.menuDanger:not(.menuItem) {
   width: 44px;
   height: 36px;
   border-radius: 5px;
-  background: #EDEDED;
-  color: #3C3C3C;
+  background: var(--hover);
+  color: var(--muted);
 }
 
 .mtColor {
@@ -923,7 +923,7 @@ button.menuDanger:not(.menuItem) {
 }
 
 .mtDoc {
-  background: #E4E4E4;
+  background: var(--hover);
 }
 
 .mtAudio {
@@ -933,7 +933,7 @@ button.menuDanger:not(.menuItem) {
 
 .mtMap {
   background: linear-gradient(135deg, #8BD3F7 0 45%, #B8E39B 45% 70%, #FCE38A 70%);
-  color: #E0483E;
+  color: var(--danger);
 }
 
 .mtVideo {
@@ -943,7 +943,7 @@ button.menuDanger:not(.menuItem) {
 
 .mtHeading {
   background: transparent;
-  border: 1.5px dashed #9A9A9A;
+  border: 1.5px dashed var(--edge);
   font-family: Georgia, serif;
   font-size: 20px;
   font-weight: 700;
@@ -992,15 +992,15 @@ button.menuDanger:not(.menuItem) {
 
 .penSizes span {
   border-radius: 50%;
-  background: #1E1E1E;
+  background: var(--text);
 }
 
 .penOn {
-  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 3.5px #4C7CF5;
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 3.5px var(--accent);
 }
 
 .penSizes .penOn {
-  background: #E8EEFE;
+  background: var(--accent-soft);
   box-shadow: none;
 }
 
@@ -1012,18 +1012,18 @@ button.menuDanger:not(.menuItem) {
 }
 
 .canvas :global(.react-flow) {
-  --xy-background-color: #FFFFFF;
-  --xy-edge-stroke-default: #5F6368;
-  --xy-edge-stroke-selected-default: #4C7CF5;
+  --xy-background-color: var(--bg);
+  --xy-edge-stroke-default: var(--edge);
+  --xy-edge-stroke-selected-default: var(--accent);
   --xy-edge-stroke-width-default: 1.5;
-  --xy-connectionline-stroke-default: #4C7CF5;
-  --xy-selection-background-color-default: rgb(76 124 245 / 0.06);
-  --xy-selection-border-default: 1px solid #4C7CF5;
-  background: #FFFFFF;
+  --xy-connectionline-stroke-default: var(--accent);
+  --xy-selection-background-color-default: var(--accent-soft);
+  --xy-selection-border-default: 1px solid var(--accent);
+  background: var(--card);
 }
 
 .dots {
-  --xy-background-pattern-dots-color-default: #D9D9D9;
+  --xy-background-pattern-dots-color-default: var(--grid-line);
 }
 
 .canvas :global(.react-flow__node-card) {
@@ -1043,7 +1043,7 @@ button.menuDanger:not(.menuItem) {
   inset: 45% 0 auto;
   margin: 0;
   text-align: center;
-  color: #8A8A8A;
+  color: var(--faint);
   font-size: var(--text-body);
   pointer-events: none;
 }
@@ -1056,8 +1056,8 @@ button.menuDanger:not(.menuItem) {
   margin: 0;
   padding: var(--space-2) var(--space-4);
   border-radius: 6px;
-  background: #1E1E1E;
-  color: #FFFFFF;
+  background: var(--text);
+  color: var(--bg);
 }
 
 .missing {
@@ -1085,8 +1085,8 @@ button.menuDanger:not(.menuItem) {
   margin: 0;
   padding: 4px 12px;
   border-radius: 20px;
-  background: #1E1E1E;
-  color: #FFFFFF;
+  background: var(--text);
+  color: var(--bg);
   font-size: 12px;
   pointer-events: none;
 }
@@ -1100,26 +1100,26 @@ button.menuDanger:not(.menuItem) {
   height: 100%;
   box-sizing: border-box;
   border-radius: 3px;
-  background: #FFFFFF;
-  color: #1E1E1E;
-  box-shadow: 0 1px 3px rgb(0 0 0 / 0.16), 0 0 0 1px rgb(0 0 0 / 0.03);
+  background: var(--card);
+  color: var(--text);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.16), 0 0 0 1px var(--line);
   overflow: hidden;
   font-size: 14px;
-  transition: box-shadow var(--duration-fast) var(--ease-standard);
+  transition: box-shadow var(--duration-fast) var(--ease-out);
 }
 
 .card:hover {
-  box-shadow: 0 2px 8px rgb(0 0 0 / 0.16), 0 0 0 1px rgb(0 0 0 / 0.04);
+  box-shadow: 0 2px 8px rgb(0 0 0 / 0.16), 0 0 0 1px var(--line);
 }
 
 .selected,
 .selected:hover {
-  box-shadow: 0 0 0 2px #4C7CF5, 0 4px 14px rgb(0 0 0 / 0.12) !important;
+  box-shadow: 0 0 0 2px var(--accent), 0 4px 14px rgb(0 0 0 / 0.12) !important;
 }
 
 .editingCard,
 .editingCard:hover {
-  box-shadow: 0 0 0 2px #1E1E1E, 0 4px 14px rgb(0 0 0 / 0.12) !important;
+  box-shadow: 0 0 0 2px var(--text), 0 4px 14px rgb(0 0 0 / 0.12) !important;
 }
 
 .strip {
@@ -1141,12 +1141,12 @@ button.menuDanger:not(.menuItem) {
 }
 
 .muted {
-  color: #8A8A8A;
+  color: var(--faint);
 }
 
 .meta {
   display: block;
-  color: #8A8A8A;
+  color: var(--faint);
   font-size: 12px;
   margin-top: 2px;
 }
@@ -1182,7 +1182,7 @@ input.cardTitle,
 .urlInput::placeholder,
 .caption::placeholder,
 .columnTitle::placeholder {
-  color: #A0A0A0;
+  color: var(--faint);
 }
 
 /* Zengin metin */
@@ -1229,7 +1229,7 @@ input.cardTitle,
 .rich :global(blockquote) {
   margin: 0;
   padding-left: 12px;
-  border-left: 3px solid #1E1E1E;
+  border-left: 3px solid var(--text);
   font-style: italic;
 }
 
@@ -1237,7 +1237,7 @@ input.cardTitle,
   margin: 0;
   padding: 10px 12px;
   border-radius: 4px;
-  background: #F3F3F3;
+  background: var(--card-2);
   font-size: 12.5px;
   white-space: pre-wrap;
 }
@@ -1245,7 +1245,7 @@ input.cardTitle,
 .rich :global(code) {
   padding: 1px 4px;
   border-radius: 3px;
-  background: #F1F1F1;
+  background: var(--card-2);
   font-size: 0.9em;
 }
 
@@ -1257,11 +1257,11 @@ input.cardTitle,
 .rich :global(hr) {
   margin: 10px 0;
   border: 0;
-  border-top: 1px solid #DADADA;
+  border-top: 1px solid var(--line-2);
 }
 
 .rich :global(a) {
-  color: #2F6FE4;
+  color: var(--accent);
   text-decoration: underline;
   cursor: pointer;
 }
@@ -1269,7 +1269,7 @@ input.cardTitle,
 .rich :global([data-callout]) {
   padding: 10px 12px 10px 36px;
   border-radius: 5px;
-  background: #FFF4D6;
+  background: var(--tint-warn);
   position: relative;
 }
 
@@ -1289,7 +1289,7 @@ input.cardTitle,
   content: attr(data-placeholder);
   float: left;
   height: 0;
-  color: #A0A0A0;
+  color: var(--faint);
   pointer-events: none;
 }
 
@@ -1333,7 +1333,7 @@ input.cardTitle,
 }
 
 .done .todoText {
-  color: #9A9A9A;
+  color: var(--faint);
   text-decoration: line-through;
 }
 
@@ -1348,23 +1348,23 @@ input.cardTitle,
   align-items: center;
   gap: 4px;
   padding: 1px 6px;
-  border: 1px solid #E2E2E2;
+  border: 1px solid var(--line);
   border-radius: 10px;
-  background: #FFFFFF;
-  color: #6B6B6B;
+  background: var(--card);
+  color: var(--muted);
   font: inherit;
   font-size: 11px;
   cursor: pointer;
 }
 
 .todoChip:hover {
-  border-color: #9A9A9A;
-  color: #1E1E1E;
+  border-color: var(--edge);
+  color: var(--text);
 }
 
 .overdue {
-  border-color: #F0504F;
-  color: #C5221F;
+  border-color: var(--danger);
+  color: var(--danger);
 }
 
 .check {
@@ -1373,17 +1373,17 @@ input.cardTitle,
   width: 16px;
   height: 16px;
   margin: 2px 0 0;
-  border: 1.5px solid #8A8A8A;
+  border: 1.5px solid var(--edge);
   border-radius: 3px;
-  background: #FFFFFF;
+  background: var(--card);
   cursor: pointer;
   display: grid;
   place-items: center;
 }
 
 .check:checked {
-  background: #1E1E1E;
-  border-color: #1E1E1E;
+  background: var(--text);
+  border-color: var(--text);
 }
 
 .check:checked::after {
@@ -1391,8 +1391,8 @@ input.cardTitle,
   width: 8px;
   height: 4px;
   margin-top: -2px;
-  border-left: 2px solid #FFFFFF;
-  border-bottom: 2px solid #FFFFFF;
+  border-left: 2px solid var(--card);
+  border-bottom: 2px solid var(--card);
   transform: rotate(-45deg);
 }
 
@@ -1404,12 +1404,12 @@ input.cardTitle,
   padding: 0;
   border: 0;
   background: transparent;
-  color: #9A9A9A;
+  color: var(--faint);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
   opacity: 0;
-  transition: opacity var(--duration-fast) var(--ease-standard);
+  transition: opacity var(--duration-fast) var(--ease-out);
 }
 
 .card:hover .addRow,
@@ -1430,7 +1430,7 @@ input.cardTitle,
 .linkGlyph {
   display: grid;
   place-items: center;
-  color: #8A8A8A;
+  color: var(--faint);
 }
 
 .urlInput {
@@ -1452,19 +1452,19 @@ input.cardTitle,
   width: 100%;
   max-height: 220px;
   object-fit: cover;
-  background: #F3F3F3;
+  background: var(--card-2);
 }
 
 .linkInfo {
   padding: 12px 16px 14px;
-  background: rgb(0 0 0 / 0.025);
+  background: var(--hover);
 }
 
 .linkSite {
   display: flex;
   align-items: center;
   gap: 6px;
-  color: #8A8A8A;
+  color: var(--faint);
   font-size: 12px;
   overflow: hidden;
   white-space: nowrap;
@@ -1478,7 +1478,7 @@ input.cardTitle,
 .linkTitle {
   display: block;
   margin-top: 6px;
-  color: #E0483E;
+  color: var(--danger);
   font-weight: 600;
   text-decoration: underline;
   text-underline-offset: 2px;
@@ -1498,7 +1498,7 @@ input.cardTitle,
   flex: 1;
   min-height: 0;
   object-fit: cover;
-  background: #F3F3F3;
+  background: var(--card-2);
 }
 
 .imageEmpty,
@@ -1512,8 +1512,8 @@ input.cardTitle,
   gap: var(--space-2);
   min-height: 140px;
   padding: var(--space-4);
-  background: #F6F6F6;
-  color: #6B6B6B;
+  background: var(--card-2);
+  color: var(--muted);
   text-align: center;
   font-size: 12px;
 }
@@ -1522,8 +1522,8 @@ input.cardTitle,
   position: relative;
   padding: 7px var(--space-4);
   border-radius: 4px;
-  background: #1E1E1E;
-  color: #FFFFFF;
+  background: var(--text);
+  color: var(--bg);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -1539,7 +1539,7 @@ input.cardTitle,
 
 .uploadError {
   margin: 0;
-  color: #C5221F;
+  color: var(--danger);
   font-size: 12px;
 }
 
@@ -1553,7 +1553,7 @@ input.cardTitle,
   width: 100%;
   box-sizing: border-box;
   padding: 10px 16px;
-  border-top: 1px solid rgb(0 0 0 / 0.06);
+  border-top: 1px solid var(--line);
   font-size: 13px;
 }
 
@@ -1591,24 +1591,24 @@ input.cardTitle,
   align-items: center;
   gap: 4px;
   padding: 1px 7px;
-  border: 1px solid #E2E2E2;
+  border: 1px solid var(--line);
   border-radius: 12px;
-  background: #FFFFFF;
-  color: #4A4A4A;
+  background: var(--card);
+  color: var(--muted);
   font: inherit;
   font-size: 12px;
   cursor: pointer;
 }
 
 .reactionMine {
-  border-color: #4C7CF5;
-  background: #E8EEFE;
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 /* Yorum */
 .commentCard {
   padding: 12px 14px;
-  background: #EEF3FE;
+  background: var(--accent-soft);
 }
 
 .commentMenu {
@@ -1640,7 +1640,7 @@ input.cardTitle,
 }
 
 .threadHead span {
-  color: #8A8A8A;
+  color: var(--faint);
   font-size: 11.5px;
 }
 
@@ -1648,7 +1648,7 @@ input.cardTitle,
   margin-left: auto;
   border: 0;
   background: transparent;
-  color: #9A9A9A;
+  color: var(--faint);
   cursor: pointer;
 }
 
@@ -1665,9 +1665,9 @@ input.cardTitle,
   flex: 1;
   min-width: 0;
   padding: 4px 4px 4px 10px;
-  border: 1px solid #D6DDF0;
+  border: 1px solid var(--line-2);
   border-radius: 6px;
-  background: #FFFFFF;
+  background: var(--card);
 }
 
 .threadBox textarea {
@@ -1686,14 +1686,14 @@ input.cardTitle,
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: #4C7CF5;
+  color: var(--accent);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
 }
 
 .threadBox button:disabled {
-  color: #B9C6E6;
+  color: var(--faint);
   cursor: default;
 }
 
@@ -1719,17 +1719,17 @@ input.cardTitle,
 
 .table th {
   padding: 4px;
-  background: #F1F1F1;
-  color: #8A8A8A;
+  background: var(--card-2);
+  color: var(--faint);
   font-size: 11px;
   font-weight: 600;
-  border: 1px solid #E6E6E6;
+  border: 1px solid var(--line);
 }
 
 .table td {
   height: 30px;
   padding: 0 8px;
-  border: 1px solid #E6E6E6;
+  border: 1px solid var(--line);
   overflow: hidden;
   white-space: nowrap;
   text-overflow: ellipsis;
@@ -1746,14 +1746,14 @@ input.cardTitle,
 .table .rowNum {
   width: 26px;
   padding: 0;
-  background: #F1F1F1;
-  color: #8A8A8A;
+  background: var(--card-2);
+  color: var(--faint);
   font-size: 11px;
   text-align: center;
 }
 
 .cellFocus {
-  box-shadow: inset 0 0 0 2px #4C7CF5;
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 /* Eskiz ve çizim */
@@ -1761,12 +1761,12 @@ input.cardTitle,
   position: relative;
   flex: 1;
   min-height: 160px;
-  background: #FFFFFF;
+  background: var(--card);
   touch-action: none;
 }
 
 .sketchEditing {
-  background-image: radial-gradient(#E5E5E5 1px, transparent 1px);
+  background-image: radial-gradient(var(--line) 1px, transparent 1px);
   background-size: 14px 14px;
 }
 
@@ -1775,7 +1775,7 @@ input.cardTitle,
   inset: 0;
   display: grid;
   place-items: center;
-  color: #B0B0B0;
+  color: var(--faint);
   font-size: 12px;
   pointer-events: none;
 }
@@ -1834,7 +1834,7 @@ input.cardTitle,
 }
 
 .documentIcon {
-  color: #6B6B6B;
+  color: var(--muted);
 }
 
 .documentText {
@@ -1850,7 +1850,7 @@ input.cardTitle,
 }
 
 .documentText span {
-  color: #8A8A8A;
+  color: var(--faint);
   font-size: 12.5px;
   display: -webkit-box;
   -webkit-line-clamp: 3;
@@ -1864,7 +1864,7 @@ input.cardTitle,
   z-index: 100;
   display: flex;
   justify-content: center;
-  background: rgb(30 30 30 / 0.35);
+  background: var(--scrim);
   overflow: auto;
 }
 
@@ -1872,7 +1872,7 @@ input.cardTitle,
   width: min(820px, 100%);
   min-height: 100%;
   padding: 0 72px 80px;
-  background: #FFFFFF;
+  background: var(--card);
   box-shadow: 0 0 40px rgb(0 0 0 / 0.2);
 }
 
@@ -1885,8 +1885,8 @@ input.cardTitle,
   gap: 16px;
   margin: 0 -72px 24px;
   padding: 12px 24px;
-  background: #FFFFFF;
-  border-bottom: 1px solid #EDEDED;
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
 }
 
 .docClose {
@@ -1915,8 +1915,8 @@ input.cardTitle,
 
 .docTools button:hover,
 .docTools button.on {
-  background: #1E1E1E;
-  color: #FFFFFF;
+  background: var(--text);
+  color: var(--bg);
 }
 
 .docStyleWrap {
@@ -1929,7 +1929,7 @@ input.cardTitle,
   left: 0;
   padding: 8px;
   border-radius: 8px;
-  background: #FFFFFF;
+  background: var(--card);
   box-shadow: 0 8px 28px rgb(0 0 0 / 0.16);
 }
 
@@ -2008,7 +2008,7 @@ input.cardTitle,
   place-items: center;
   width: 40px;
   height: 46px;
-  color: #6B6B6B;
+  color: var(--muted);
 }
 
 .fileIcon em {
@@ -2032,7 +2032,7 @@ input.cardTitle,
 }
 
 .fileText span {
-  color: #8A8A8A;
+  color: var(--faint);
   font-size: 12px;
 }
 
@@ -2072,7 +2072,7 @@ input.cardTitle,
   white-space: nowrap;
   opacity: 0;
   transform: translateX(-50%);
-  transition: opacity var(--duration-fast) var(--ease-standard);
+  transition: opacity var(--duration-fast) var(--ease-out);
   pointer-events: none;
 }
 
@@ -2081,12 +2081,12 @@ input.cardTitle,
 }
 
 .mapLive {
-  box-shadow: inset 0 0 0 2px #4C7CF5;
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .mapPlace {
   padding: 10px 14px;
-  color: #1E1E1E;
+  color: var(--text);
   font-weight: 600;
   font-size: 13px;
   text-decoration: none;
@@ -2099,10 +2099,10 @@ input.cardTitle,
   width: 100%;
   max-width: 300px;
   padding: 7px 10px;
-  border: 1px solid #DADADA;
+  border: 1px solid var(--line-2);
   border-radius: 6px;
-  background: #FFFFFF;
-  color: #6B6B6B;
+  background: var(--card);
+  color: var(--muted);
 }
 
 .mapSearch input {
@@ -2115,7 +2115,7 @@ input.cardTitle,
 
 /* ---------- Sütun ---------- */
 .columnCard {
-  background: #F3F3F3;
+  background: var(--card-2);
 }
 
 .column {
@@ -2147,7 +2147,7 @@ input.cardTitle,
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: #8A8A8A;
+  color: var(--faint);
   font-size: 15px;
   cursor: pointer;
   opacity: 0;
@@ -2159,7 +2159,7 @@ input.cardTitle,
 }
 
 .collapse:hover {
-  background: rgb(0 0 0 / 0.06);
+  background: var(--hover);
 }
 
 .columnItems {
@@ -2171,9 +2171,9 @@ input.cardTitle,
 
 .columnEmpty {
   padding: var(--space-8) var(--space-4);
-  border: 1.5px dashed #D6D6D6;
+  border: 1.5px dashed var(--line-2);
   border-radius: 3px;
-  color: #A0A0A0;
+  color: var(--faint);
   font-size: 12px;
   text-align: center;
 }
@@ -2183,13 +2183,13 @@ input.cardTitle,
   display: flex;
   flex-direction: column;
   border-radius: 3px;
-  background: #FFFFFF;
+  background: var(--card);
   box-shadow: 0 1px 2px rgb(0 0 0 / 0.14);
   overflow: hidden;
 }
 
 .stackedFocus {
-  box-shadow: 0 0 0 2px #4C7CF5;
+  box-shadow: 0 0 0 2px var(--accent);
 }
 
 .stackedActions {
@@ -2200,7 +2200,7 @@ input.cardTitle,
   gap: 4px;
   opacity: 0;
   z-index: 1;
-  transition: opacity var(--duration-fast) var(--ease-standard);
+  transition: opacity var(--duration-fast) var(--ease-out);
 }
 
 .stacked:hover .stackedActions {
@@ -2212,9 +2212,9 @@ input.cardTitle,
   height: 22px;
   border: 0;
   border-radius: 4px;
-  background: #FFFFFF;
-  box-shadow: 0 0 0 1px #E2E2E2;
-  color: #6B6B6B;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--line);
+  color: var(--muted);
   font-size: 12px;
   line-height: 1;
   cursor: pointer;
@@ -2222,15 +2222,15 @@ input.cardTitle,
 
 .dropTarget,
 .dropTarget:hover {
-  box-shadow: 0 0 0 2px #4C7CF5, 0 8px 24px rgb(76 124 245 / 0.2) !important;
+  box-shadow: 0 0 0 2px var(--accent), 0 8px 24px var(--accent-glow) !important;
 }
 
 .dropTarget .columnItems::after {
   content: '';
   height: 56px;
-  border: 2px dashed #4C7CF5;
+  border: 2px dashed var(--accent);
   border-radius: 3px;
-  background: #E8EEFE;
+  background: var(--accent-soft);
 }
 
 /* ---------- Pano kartı ---------- */
@@ -2258,7 +2258,7 @@ input.cardTitle,
   border-radius: 10px;
   box-shadow: 0 1px 3px rgb(0 0 0 / 0.18);
   cursor: pointer;
-  transition: transform var(--duration-fast) var(--ease-standard), box-shadow var(--duration-fast) var(--ease-standard);
+  transition: transform var(--duration-fast) var(--ease-out), box-shadow var(--duration-fast) var(--ease-out);
 }
 
 .boardTile:hover {
@@ -2267,7 +2267,7 @@ input.cardTitle,
 }
 
 .selected .boardTile {
-  box-shadow: 0 0 0 2px #FFFFFF, 0 0 0 4px #4C7CF5;
+  box-shadow: 0 0 0 2px var(--card), 0 0 0 4px var(--accent);
 }
 
 .boardTitle {
@@ -2302,14 +2302,14 @@ input.cardTitle,
 }
 
 .lineHandle {
-  fill: #FFFFFF;
-  stroke: #4C7CF5;
+  fill: var(--card);
+  stroke: var(--accent);
   stroke-width: 1.5;
   cursor: grab;
 }
 
 .lineMid {
-  fill: #4C7CF5;
+  fill: var(--accent);
 }
 
 .lineLabel,
@@ -2318,8 +2318,8 @@ input.cardTitle,
   transform: translate(-50%, -50%);
   padding: 2px 8px;
   border-radius: 4px;
-  background: #FFFFFF;
-  box-shadow: 0 0 0 1px #E2E2E2;
+  background: var(--card);
+  box-shadow: 0 0 0 1px var(--line);
   font-size: 12px;
   white-space: nowrap;
   pointer-events: none;
@@ -2333,10 +2333,10 @@ input.cardTitle,
 .handle {
   width: 9px;
   height: 9px;
-  background: #FFFFFF;
-  border: 1.5px solid #4C7CF5;
+  background: var(--card);
+  border: 1.5px solid var(--accent);
   opacity: 0;
-  transition: opacity var(--duration-fast) var(--ease-standard);
+  transition: opacity var(--duration-fast) var(--ease-out);
 }
 
 :global(.react-flow__node):hover .handle,
@@ -2352,8 +2352,8 @@ input.cardTitle,
   width: 8px !important;
   height: 8px !important;
   border-radius: 1px;
-  background: #FFFFFF !important;
-  border: 1.5px solid #4C7CF5 !important;
+  background: var(--card) !important;
+  border: 1.5px solid var(--accent) !important;
 }
 
 .sideResize {
@@ -2370,9 +2370,9 @@ input.cardTitle,
 .devLogin {
   margin-top: var(--space-6);
   padding: var(--space-4);
-  border: 1px dashed var(--color-outline);
+  border: 1px dashed var(--edge);
   border-radius: 6px;
-  background: var(--color-surface);
+  background: var(--card);
 }
 
 .devLogin p {
@@ -2388,17 +2388,17 @@ input.cardTitle,
 
 .devLogin button {
   padding: 6px var(--space-3);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: 4px;
-  background: var(--color-surface);
-  color: var(--color-ink);
+  background: var(--card);
+  color: var(--text);
   font: inherit;
   cursor: pointer;
 }
 
 .devLogin button:hover {
-  border-color: var(--color-action);
-  color: var(--color-action);
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 /* ---------- Canlı imleçler ---------- */
@@ -2463,7 +2463,7 @@ input.cardTitle,
 .penCustom span {
   width: 12px;
   height: 12px;
-  border: 2px solid #FFFFFF;
+  border: 2px solid var(--card);
   border-radius: 50%;
 }
 
@@ -2471,14 +2471,14 @@ input.cardTitle,
 .mention {
   padding: 0 3px;
   border-radius: 4px;
-  background: #E8EEFE;
-  color: #1D4FD8;
+  background: var(--accent-soft);
+  color: var(--accent);
   font-weight: 600;
 }
 
 .mentionMe {
-  background: #FFE9A8;
-  color: #6B4B00;
+  background: var(--tint-warn);
+  color: var(--amber);
 }
 
 .mentionMenu {
@@ -2488,8 +2488,8 @@ input.cardTitle,
   padding: 4px;
   list-style: none;
   border-radius: 8px;
-  background: #FFFFFF;
-  box-shadow: 0 6px 20px rgb(0 0 0 / 0.16), 0 0 0 1px rgb(0 0 0 / 0.06);
+  background: var(--card);
+  box-shadow: 0 6px 20px rgb(0 0 0 / 0.16), 0 0 0 1px var(--line);
 }
 
 .mentionMenu button {
@@ -2501,7 +2501,7 @@ input.cardTitle,
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #1E1E1E;
+  color: var(--text);
   font: inherit;
   font-size: 13px;
   font-weight: 500;
@@ -2510,22 +2510,22 @@ input.cardTitle,
 }
 
 .mentionMenu button.on {
-  background: #E8EEFE;
+  background: var(--accent-soft);
 }
 
 .mentionYou {
   margin-left: auto;
-  color: #8A8A8A;
+  color: var(--faint);
   font-size: 11px;
 }
 
 .mentionedMe {
-  box-shadow: inset 3px 0 0 #F9AB00;
+  box-shadow: inset 3px 0 0 var(--amber);
 }
 
 .mentionBadge {
   margin: -2px 0 8px;
-  color: #8A5A00;
+  color: var(--amber);
   font-size: 11px;
   font-weight: 700;
   letter-spacing: 0.02em;
@@ -2576,7 +2576,7 @@ input.cardTitle,
   border: 0;
   border-radius: 6px;
   background: transparent;
-  color: #1E1E1E;
+  color: var(--text);
   font: inherit;
   font-size: 13px;
   text-align: left;
@@ -2585,13 +2585,13 @@ input.cardTitle,
 
 .iconSide > button:hover,
 .iconSide > button.on {
-  background: #EEF1F8;
+  background: var(--card-2);
 }
 
 .iconSearch {
   margin-top: auto;
   padding: 7px 10px;
-  border: 1px solid #D6DDF0;
+  border: 1px solid var(--line-2);
   border-radius: 6px;
   font: inherit;
   font-size: 13px;
@@ -2599,7 +2599,7 @@ input.cardTitle,
 
 .iconSide > .iconReset {
   margin-top: 6px;
-  color: #5F6368;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -2621,20 +2621,20 @@ input.cardTitle,
   height: 40px;
   border: 0;
   border-radius: 8px;
-  background: #F1F3F4;
-  color: #3C4043;
+  background: var(--card-2);
+  color: var(--muted);
   font: inherit;
   cursor: pointer;
 }
 
 .iconGrid button:hover {
-  background: #E3E7EE;
+  background: var(--card-2);
 }
 
 .iconGrid button.on {
-  background: #E8EEFE;
-  box-shadow: inset 0 0 0 2px #4C7CF5;
-  color: #1D4FD8;
+  background: var(--accent-soft);
+  box-shadow: inset 0 0 0 2px var(--accent);
+  color: var(--accent);
 }
 
 .iconGrid .iconLetter {
@@ -2648,7 +2648,7 @@ input.cardTitle,
 
 .iconEmpty,
 .iconHint {
-  color: #5F6368;
+  color: var(--muted);
   font-size: 12px;
 }
 
@@ -2670,8 +2670,8 @@ input.cardTitle,
   position: relative;
   padding: 8px 14px;
   border-radius: 6px;
-  background: #4C7CF5;
-  color: #FFFFFF;
+  background: var(--accent);
+  color: var(--on-accent);
   font-size: 13px;
   font-weight: 600;
   cursor: pointer;
@@ -2685,7 +2685,7 @@ input.cardTitle,
 }
 
 .iconError {
-  color: #C5221F;
+  color: var(--danger);
   font-size: 12px;
 }
 
@@ -2704,7 +2704,7 @@ input.cardTitle,
 }
 
 .mediaLive {
-  box-shadow: inset 0 0 0 2px #4C7CF5;
+  box-shadow: inset 0 0 0 2px var(--accent);
 }
 
 .fileCard {
@@ -2724,10 +2724,10 @@ input.cardTitle,
   place-items: center;
   width: 20px;
   height: 20px;
-  border: 2px solid #FFFFFF;
+  border: 2px solid var(--card);
   border-radius: 50%;
-  background: #1E1E1E;
-  color: #FFFFFF;
+  background: var(--text);
+  color: var(--bg);
 }
 
 .ownerBadge {
@@ -2736,8 +2736,8 @@ input.cardTitle,
   gap: 5px;
   padding: 3px 9px;
   border-radius: 12px;
-  background: #F1F3F4;
-  color: #3C4043;
+  background: var(--card-2);
+  color: var(--muted);
   font-size: 12px;
   font-weight: 600;
 }
@@ -2748,7 +2748,7 @@ input.cardTitle,
 
 .ownerPanel > p {
   margin: 0 0 8px;
-  color: #5F6368;
+  color: var(--muted);
   font-size: 12px;
   line-height: 1.45;
 }
@@ -2770,7 +2770,7 @@ input.cardTitle,
 
 .door p {
   margin: 0;
-  color: #3C4043;
+  color: var(--muted);
   line-height: 1.5;
 }
 
@@ -2801,8 +2801,8 @@ input.cardTitle,
   padding: 10px 22px;
   border: 0;
   border-radius: 8px;
-  background: #4C7CF5;
-  color: #FFFFFF;
+  background: var(--accent);
+  color: var(--on-accent);
   font: inherit;
   font-weight: 700;
   cursor: pointer;
@@ -2821,8 +2821,8 @@ input.cardTitle,
   gap: 8px;
   padding: 10px 14px;
   border-radius: 8px;
-  background: #E8EEFE;
-  color: #1D4FD8;
+  background: var(--accent-soft);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -2848,11 +2848,11 @@ input.cardTitle,
 }
 
 .door .doorDenied {
-  color: #C5221F;
+  color: var(--danger);
 }
 
 .door .doorHint {
-  color: #5F6368;
+  color: var(--muted);
   font-size: 13px;
 }
 
@@ -2877,8 +2877,8 @@ input.cardTitle,
   gap: 8px 10px;
   padding: 12px;
   border-radius: 10px;
-  background: #FFFFFF;
-  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16), 0 0 0 1px rgb(0 0 0 / 0.05);
+  background: var(--card);
+  box-shadow: 0 8px 24px rgb(0 0 0 / 0.16), 0 0 0 1px var(--line);
 }
 
 .knock p {
@@ -2904,21 +2904,21 @@ input.cardTitle,
 }
 
 .knockYes {
-  background: #4C7CF5;
-  color: #FFFFFF;
+  background: var(--accent);
+  color: var(--on-accent);
 }
 
 .knockNo {
-  background: #F1F3F4;
-  color: #3C4043;
+  background: var(--card-2);
+  color: var(--muted);
 }
 
 .knockError {
   margin: 0;
   padding: 8px 10px;
   border-radius: 8px;
-  background: #FCE8E6;
-  color: #C5221F;
+  background: var(--tint-bad);
+  color: var(--danger);
   font-size: 12px;
 }
 
@@ -2930,8 +2930,8 @@ input.cardTitle,
   justify-content: space-between;
   gap: var(--space-4);
   padding: 6px var(--space-4);
-  background: var(--color-pastel-yellow);
-  color: var(--color-ink);
+  background: var(--tint-warn);
+  color: var(--text);
   font-size: 13px;
 }
 
@@ -2944,8 +2944,8 @@ input.cardTitle,
   width: 320px;
   overflow-y: auto;
   padding: var(--space-3) var(--space-4);
-  background: var(--color-surface);
-  border-left: 1px solid var(--color-line);
+  background: var(--card);
+  border-left: 1px solid var(--line);
   box-shadow: -4px 0 16px rgba(0, 0, 0, 0.06);
   font-size: 13px;
 }
@@ -2963,14 +2963,14 @@ input.cardTitle,
 
 .historySection {
   padding: var(--space-3) 0;
-  border-top: 1px solid var(--color-line);
+  border-top: 1px solid var(--line);
 }
 
 .historySection h3 {
   margin: 0 0 var(--space-2);
   font-size: 12px;
   font-weight: 600;
-  color: var(--color-muted);
+  color: var(--muted);
   text-transform: uppercase;
   letter-spacing: 0.04em;
 }
@@ -2987,29 +2987,29 @@ input.cardTitle,
   flex: 1;
   min-width: 0;
   padding: 6px 8px;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: 4px;
   font: inherit;
-  background: var(--color-surface);
-  color: var(--color-ink);
+  background: var(--card);
+  color: var(--text);
 }
 
 .historyPrimary {
   padding: 6px 12px;
   border: 0;
   border-radius: 4px;
-  background: var(--color-action);
-  color: var(--color-on-dark);
+  background: var(--accent);
+  color: var(--on-accent);
   font: inherit;
   cursor: pointer;
 }
 
 .historyPrimary:hover:not(:disabled) {
-  background: var(--color-action-hover);
+  background: var(--accent-hover);
 }
 
 .historyPrimary:disabled {
-  background: var(--color-outline);
+  background: var(--edge);
   cursor: default;
 }
 
@@ -3017,7 +3017,7 @@ input.cardTitle,
   margin: var(--space-2) 0;
   padding: 6px 8px;
   border-radius: 4px;
-  background: var(--color-action-tint);
+  background: var(--accent-soft);
 }
 
 .historyList,
@@ -3037,20 +3037,20 @@ input.cardTitle,
 
 .historyCurrent button:first-child {
   font-weight: 700;
-  color: var(--color-action);
+  color: var(--accent);
 }
 
 .historyArrow,
 .historyMeta,
 .historyEmpty {
-  color: var(--color-muted);
+  color: var(--muted);
   font-size: 12px;
 }
 
 .historyLog > li,
 .historyConflicts > li {
   padding: var(--space-2) 0;
-  border-bottom: 1px solid var(--color-line);
+  border-bottom: 1px solid var(--line);
 }
 
 .historyLine {
@@ -3072,7 +3072,7 @@ input.cardTitle,
   margin-top: 4px;
   padding: 6px 8px;
   border-radius: 4px;
-  background: var(--color-ground);
+  background: var(--bg);
   font-size: 12px;
 }
 
@@ -3089,6 +3089,6 @@ input.cardTitle,
   height: 8px;
   margin-left: 6px;
   border-radius: 50%;
-  background: var(--color-action);
+  background: var(--accent);
   vertical-align: middle;
 }

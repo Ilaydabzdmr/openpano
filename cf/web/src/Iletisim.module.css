@@ -8,7 +8,7 @@
   display: grid;
   gap: 4px;
   font-size: var(--text-caption);
-  color: var(--color-muted);
+  color: var(--muted);
 }
 
 .form input,
@@ -16,9 +16,9 @@
 .form textarea {
   font: inherit;
   font-size: var(--text-body);
-  color: var(--color-ink);
-  background: var(--color-surface);
-  border: 1px solid var(--color-outline);
+  color: var(--text);
+  background: var(--card);
+  border: 1px solid var(--edge);
   border-radius: 12px;
   padding: 10px 12px;
 }
@@ -31,14 +31,14 @@
 .form input:focus-visible,
 .form select:focus-visible,
 .form textarea:focus-visible {
-  outline: 2px solid var(--color-action);
+  outline: 2px solid var(--accent);
   outline-offset: 1px;
 }
 
 .count {
   justify-self: end;
   font-size: var(--text-legal);
-  color: var(--color-muted);
+  color: var(--muted);
 }
 
 /* Honeypot: ekran dışında; insan görmez, form dolduran bot doldurur. */
@@ -54,8 +54,8 @@
   justify-self: start;
   font: inherit;
   font-size: var(--text-body);
-  color: var(--color-on-dark);
-  background: var(--color-action);
+  color: var(--on-accent);
+  background: var(--accent);
   border: 0;
   border-radius: var(--radius-full);
   padding: 10px 24px;
@@ -63,7 +63,7 @@
 }
 
 .send:hover:not(:disabled) {
-  background: var(--color-action-hover);
+  background: var(--accent-hover);
 }
 
 .send:disabled {
@@ -72,25 +72,25 @@
 }
 
 .error {
-  color: var(--color-danger);
+  color: var(--danger);
   margin: 0;
 }
 
 .mail {
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: 12px;
   padding: 14px 16px;
   margin-top: 12px;
-  background: var(--color-surface);
+  background: var(--card);
 }
 
 .mail.unread {
-  border-color: var(--color-action);
-  background: var(--color-action-tint);
+  border-color: var(--accent);
+  background: var(--accent-soft);
 }
 
 .meta {
-  color: var(--color-muted);
+  color: var(--muted);
   font-size: var(--text-caption);
 }
 
@@ -111,11 +111,11 @@
   background: none;
   border: 0;
   padding: 0;
-  color: var(--color-action);
+  color: var(--accent);
   text-decoration: underline;
   cursor: pointer;
 }
 
 .actions button.danger {
-  color: var(--color-danger);
+  color: var(--danger);
 }

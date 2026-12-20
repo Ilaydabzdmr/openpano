@@ -764,7 +764,7 @@ export const DrawingBody = ({ data }: { data: DrawingData }) => (
 
 const SwatchBody = ({ data, onChange }: BodyProps<SwatchData>) => (
   <div className={styles.swatchCard}>
-    <label className={`${styles.swatchFace} nodrag`} style={{ background: data.hex, color: isDark(data.hex) ? '#fff' : '#1E1E1E' }}>
+    <label className={`${styles.swatchFace} nodrag`} style={{ background: data.hex, color: isDark(data.hex) ? '#fff' : 'var(--pastel-ink)' }}>
       <span>{data.display === 'rgb' ? hexToRgb(data.hex) : data.hex.toUpperCase()}</span>
       <input
         type="color"

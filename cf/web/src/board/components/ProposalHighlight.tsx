@@ -29,11 +29,11 @@ export const ProposalHighlight = ({ projectId }: { projectId: string }) => {
   const changed = sel('changed');
   const removed = entries.filter((e) => e.type === 'removed');
   return (
-    <div role="status" data-testid="proposal-highlight" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', padding: '6px 16px', background: '#E8F0FE', fontSize: 13 }}>
-      <style>{`${added ? `${added}{outline:3px solid #34A853;outline-offset:3px;border-radius:8px}` : ''}${changed ? `${changed}{outline:3px solid #F9AB00;outline-offset:3px;border-radius:8px}` : ''}`}</style>
+    <div role="status" data-testid="proposal-highlight" style={{ display: 'flex', flexWrap: 'wrap', gap: 12, alignItems: 'center', padding: '6px 16px', background: 'var(--tint-info)', fontSize: 13 }}>
+      <style>{`${added ? `${added}{outline:3px solid var(--mint);outline-offset:3px;border-radius:8px}` : ''}${changed ? `${changed}{outline:3px solid var(--amber);outline-offset:3px;border-radius:8px}` : ''}`}</style>
       <strong>Öneri #{n}</strong>
       <span>
-        <span style={{ color: '#34A853' }}>yeşil</span>: eklendi ({entries.filter((e) => e.type === 'added').length}) · <span style={{ color: '#B06000' }}>sarı</span>: değişti ({entries.filter((e) => e.type === 'changed').length})
+        <span style={{ color: 'var(--mint)' }}>yeşil</span>: eklendi ({entries.filter((e) => e.type === 'added').length}) · <span style={{ color: 'var(--amber)' }}>sarı</span>: değişti ({entries.filter((e) => e.type === 'changed').length})
         {removed.length ? ` · silinen: ${removed.map((e) => e.id).join(', ')}` : ''}
       </span>
       <Link to={`/p/${projectId}/oneri/${n}`}>Öneriye dön</Link>

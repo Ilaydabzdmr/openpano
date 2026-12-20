@@ -757,7 +757,7 @@ const LinePanel = ({ style, label, onStyle, onLabel, onRemove, menu, setMenu }: 
   const weight = style.weight ?? 2;
   return (
     <>
-      <SideButton icon={<span className={styles.colorIcon} style={{ background: style.color || '#1E1E1E' }} />} label="Color" menuName="color" {...b}>
+      <SideButton icon={<span className={styles.colorIcon} style={{ background: style.color || 'var(--text)' }} />} label="Color" menuName="color" {...b}>
         <ColorPicker value={style.color ?? ''} allowTransparent={false} onPick={(color) => onStyle({ ...style, color: color || undefined })} />
       </SideButton>
       <SideButton icon={<Icon d={P.start} />} label="Start" active={Boolean(style.startArrow)} onClick={() => onStyle({ ...style, startArrow: !style.startArrow })} />

@@ -3,9 +3,9 @@
   place-items: center;
   min-height: 100vh;
   padding: var(--space-4);
-  background: var(--color-ground);
+  background: var(--bg);
   font-family: var(--font-sans);
-  color: var(--color-ink);
+  color: var(--text);
 }
 .form {
   display: grid;
@@ -20,24 +20,24 @@
   box-sizing: border-box;
   min-height: var(--tap-min);
   padding: 0 var(--space-4);
-  border: 1px solid var(--color-outline);
+  border: 1px solid var(--edge);
   border-radius: var(--radius-md);
   font: inherit;
-  background: var(--color-surface);
+  background: var(--card);
 }
 .button {
   min-height: var(--tap-min);
   border-radius: var(--radius-full);
-  border: 1px solid var(--color-line);
-  background: var(--color-surface);
+  border: 1px solid var(--line);
+  background: var(--card);
   font: inherit;
   font-weight: 600;
   cursor: pointer;
 }
 .button[type='submit'] {
-  background: var(--color-action);
-  border-color: var(--color-action);
-  color: var(--color-on-dark);
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-accent);
 }
 .field:focus-visible,
 .button:focus-visible,
@@ -60,9 +60,9 @@
   font-size: var(--text-legal);
 }
 .links a {
-  color: var(--color-muted);
+  color: var(--muted);
 }
 .error {
   margin: 0;
-  color: var(--color-danger);
+  color: var(--danger);
 }

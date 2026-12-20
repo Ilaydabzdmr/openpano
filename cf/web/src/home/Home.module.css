@@ -2,8 +2,8 @@
   display: flex;
   flex-direction: column;
   min-height: 100vh;
-  background: var(--color-ground);
-  color: var(--color-ink);
+  background: var(--bg);
+  color: var(--text);
   font-family: var(--font-sans);
 }
 
@@ -11,8 +11,8 @@
   position: sticky;
   top: 0;
   z-index: 10;
-  background: var(--color-surface);
-  border-bottom: 1px solid var(--color-line);
+  background: var(--card);
+  border-bottom: 1px solid var(--line);
 }
 .topInner {
   display: flex;
@@ -25,9 +25,11 @@
   padding: 0 var(--gutter);
 }
 .logo {
+  gap: var(--space-2);
   font-size: var(--text-title);
-  font-weight: 700;
-  color: var(--color-ink);
+  font-weight: 800;
+  letter-spacing: -0.03em;
+  color: var(--text);
   text-decoration: none;
   min-height: var(--tap-min);
   display: inline-flex;
@@ -39,8 +41,12 @@
   gap: var(--space-3);
 }
 .userName {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--tap-min);
+  text-decoration: none;
   font-size: var(--text-label);
-  color: var(--color-muted);
+  color: var(--muted);
   max-width: 160px;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -65,19 +71,27 @@
   font-weight: 600;
   text-decoration: none;
   cursor: pointer;
+  transition: transform var(--duration-fast) var(--ease-out), background-color var(--duration-fast), border-color var(--duration-fast), box-shadow var(--duration-base);
 }
-.primary {
-  background: var(--color-action);
-  color: var(--color-on-dark);
-  border: 1px solid var(--color-action);
+.primary:active,
+.secondary:active {
+  transform: scale(0.96);
 }
 .primary:hover {
-  background: var(--color-action-hover);
+  box-shadow: var(--glow);
+}
+.primary {
+  background: var(--accent);
+  color: var(--on-accent);
+  border: 1px solid var(--accent);
+}
+.primary:hover {
+  background: var(--accent-hover);
 }
 .secondary {
-  background: var(--color-surface);
-  color: var(--color-ink);
-  border: 1px solid var(--color-line);
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line);
 }
 .primary:disabled,
 .secondary:disabled {
@@ -91,6 +105,16 @@
 .segBtn:focus-visible,
 .search:focus-visible,
 .select:focus-visible,
+.logo svg {
+  color: var(--accent);
+  transition: transform var(--duration-slow) var(--ease-spring);
+}
+.logo:hover svg {
+  transform: rotate(-8deg) scale(1.08);
+}
+.userName:hover {
+  color: var(--text);
+}
 .logo:focus-visible {
   outline: 2px solid var(--focus-color);
   outline-offset: 2px;
@@ -110,14 +134,14 @@
   padding: var(--space-6) var(--gutter);
   text-align: center;
   font-size: var(--text-caption);
-  color: var(--color-muted);
+  color: var(--muted);
 }
 .footer a {
-  color: var(--color-muted);
+  color: var(--muted);
   text-decoration: none;
 }
 .footer a:hover {
-  color: var(--color-ink);
+  color: var(--text);
   text-decoration: underline;
 }
 
@@ -133,7 +157,7 @@
 .lead {
   margin: 0 0 var(--space-5);
   font-size: var(--text-lead);
-  color: var(--color-muted);
+  color: var(--muted);
 }
 .actions {
   display: flex;
@@ -170,19 +194,19 @@
 .segBtn {
   min-height: var(--tap-min);
   padding: 0 var(--space-4);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--color-surface);
-  color: var(--color-ink);
+  background: var(--card);
+  color: var(--text);
   font: inherit;
   font-size: var(--text-label);
   white-space: nowrap;
   cursor: pointer;
 }
 .segBtn[aria-pressed='true'] {
-  background: var(--color-action-tint);
-  border-color: var(--color-action);
-  color: var(--color-action);
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
   font-weight: 600;
 }
 
@@ -195,28 +219,60 @@
 .newCard,
 .skeleton {
   box-sizing: border-box;
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
-  background: var(--color-surface);
+  background: var(--card);
   min-height: 128px;
 }
 .card {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: var(--space-2);
   padding: var(--space-5);
-  color: var(--color-ink);
+  color: var(--text);
   text-decoration: none;
   min-width: 0;
-  transition: border-color 0.12s ease, background-color 0.12s ease;
+  animation: rise var(--duration-slow) var(--ease-out) backwards;
+  animation-delay: calc(var(--i, 0) * var(--stagger) + 80ms);
+  transition: transform var(--duration-base) var(--ease-out), border-color var(--duration-base), box-shadow var(--duration-base);
+}
+/* Üst şerit: hover'da kenardan kenara açılır */
+.card::before {
+  content: '';
+  position: absolute;
+  left: var(--space-5);
+  right: var(--space-5);
+  top: -1px;
+  height: 2px;
+  border-radius: 0 0 2px 2px;
+  background: var(--accent);
+  transition: left var(--duration-base) var(--ease-out), right var(--duration-base) var(--ease-out);
 }
 .card:hover {
-  border-color: var(--color-outline);
-  background: var(--color-action-tint);
+  transform: translateY(-3px);
+  border-color: var(--accent-line);
+  box-shadow: var(--glow);
+}
+.card:hover::before {
+  left: 0;
+  right: 0;
+}
+.card:active {
+  transform: translateY(-1px) scale(0.995);
 }
 .card:hover .cardTitle {
-  color: var(--color-action);
+  color: var(--accent);
 }
+/* Açılış sırası (60ms arayla) */
+.grid > :nth-child(2) { --i: 1; }
+.grid > :nth-child(3) { --i: 2; }
+.grid > :nth-child(4) { --i: 3; }
+.grid > :nth-child(5) { --i: 4; }
+.grid > :nth-child(6) { --i: 5; }
+.grid > :nth-child(7) { --i: 6; }
+.grid > :nth-child(8) { --i: 7; }
+.grid > :nth-child(n + 9) { --i: 8; }
 .cardHead {
   display: flex;
   align-items: flex-start;
@@ -239,7 +295,7 @@
 .meta {
   margin: 0;
   font-size: var(--text-caption);
-  color: var(--color-muted);
+  color: var(--muted);
 }
 .tags {
   display: flex;
@@ -253,13 +309,20 @@
   justify-content: center;
   border-style: dashed;
   background: transparent;
-  color: var(--color-action);
+  color: var(--accent);
   font-size: var(--text-title);
   font-weight: 600;
   text-decoration: none;
+  animation: rise var(--duration-slow) var(--ease-out) backwards;
+  transition: background-color var(--duration-base), border-color var(--duration-base), transform var(--duration-base) var(--ease-out);
+}
+.newCard:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  transform: translateY(-3px);
 }
 .skeleton {
-  background: var(--color-surface-muted);
+  background: var(--card-2);
   animation: pulse 1.4s ease-in-out infinite;
 }
 @keyframes pulse {
@@ -283,17 +346,17 @@
   border-radius: var(--radius-full);
   font-size: var(--text-legal);
   font-weight: 600;
-  color: var(--color-ink);
+  color: var(--text);
   white-space: nowrap;
 }
 .badgePublic {
-  background: var(--color-pastel-green);
+  background: var(--tint-ok);
 }
 .badgePrivate {
-  background: var(--color-pastel-yellow);
+  background: var(--tint-warn);
 }
 .roleTag {
-  background: var(--color-surface-muted);
+  background: var(--card-2);
 }
 
 .searchRow {
@@ -307,26 +370,26 @@
   min-height: var(--tap-min);
   box-sizing: border-box;
   padding: 0 var(--space-4);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
   font: inherit;
-  background: var(--color-surface);
+  background: var(--card);
 }
 .sortLabel {
   display: flex;
   align-items: center;
   gap: var(--space-2);
   font-size: var(--text-label);
-  color: var(--color-muted);
+  color: var(--muted);
 }
 .select {
   min-height: var(--tap-min);
   padding: 0 var(--space-3);
-  border: 1px solid var(--color-line);
+  border: 1px solid var(--line);
   border-radius: var(--radius-md);
   font: inherit;
-  background: var(--color-surface);
-  color: var(--color-ink);
+  background: var(--card);
+  color: var(--text);
 }
 .srOnly {
   position: absolute;
@@ -347,9 +410,9 @@
   align-items: flex-start;
   gap: var(--space-3);
   padding: var(--space-6);
-  border: 1px dashed var(--color-line);
+  border: 1px dashed var(--line);
   border-radius: var(--radius-md);
-  background: var(--color-surface);
+  background: var(--card);
 }
 .state p {
   margin: 0;

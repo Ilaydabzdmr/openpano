@@ -13,7 +13,7 @@ import styles from './Board.module.css';
 export const StyledEdge = ({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition, data, label, selected }: EdgeProps<BoardEdge>) => {
   const [path, labelX, labelY] = getBezierPath({ sourceX, sourceY, targetX, targetY, sourcePosition, targetPosition });
   const style = data?.style ?? {};
-  const color = selected ? '#4C7CF5' : style.color || '#5F6368';
+  const color = selected ? 'var(--accent)' : style.color || 'var(--edge)';
   const weight = style.weight ?? 1.5;
   const marker = `edge-arrow-${id}`;
   return (

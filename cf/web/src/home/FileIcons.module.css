@@ -9,28 +9,28 @@
   font-size: 10px;
   font-weight: 700;
   letter-spacing: 0.02em;
-  color: var(--color-ink);
-  background: var(--color-surface-muted);
+  color: var(--text);
+  background: var(--card-2);
 }
 .code {
-  background: var(--color-pastel-blue);
+  background: var(--tint-info);
 }
 .doc {
-  background: var(--color-pastel-yellow);
+  background: var(--tint-warn);
 }
 .data {
-  background: var(--color-pastel-green);
+  background: var(--tint-ok);
 }
 .style {
-  background: var(--color-pastel-red);
+  background: var(--tint-bad);
 }
 .web {
-  background: var(--color-action-tint);
+  background: var(--accent-soft);
 }
 .plain {
-  background: var(--color-surface-muted);
+  background: var(--card-2);
 }
 .folder {
-  background: var(--color-ink);
-  color: var(--color-on-dark);
+  background: var(--text);
+  color: var(--bg);
 }
