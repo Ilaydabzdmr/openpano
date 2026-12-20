@@ -10,6 +10,7 @@ import { loginUrl } from './home/api';
 import { Home } from './home/Home';
 import { Login } from './home/Login';
 import { NewProject } from './home/NewProject';
+import { Profile } from './home/Profile';
 import { ProposalPage } from './home/ProposalPage';
 import { ProjectPage } from './home/ProjectPage';
 
@@ -37,7 +38,7 @@ const Join = () => {
     };
   }, [token, navigate]);
   return (
-    <main style={{ display: 'grid', placeItems: 'center', minHeight: '100vh', fontFamily: 'var(--font-body, system-ui)' }}>
+    <main style={{ display: 'grid', placeItems: 'center', minHeight: '100vh', fontFamily: 'var(--font-sans)' }}>
       {error ? (
         <div role="alert">
           <p>{error}</p>
@@ -73,6 +74,14 @@ const Gate = () => {
       <Route path="/giris" element={<Login />} />
       <Route path="/p/:id" element={<ProjectPage />} />
       <Route path="/p/:id/oneri/:n" element={<ProposalPage />} />
+      <Route
+        path="/profil"
+        element={
+          <NeedLogin>
+            <Profile />
+          </NeedLogin>
+        }
+      />
       <Route
         path="/yeni"
         element={
@@ -123,7 +132,7 @@ const LimitNotice = () => {
   return (
     <div
       role="status"
-      style={{ position: 'fixed', bottom: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 1000, padding: '10px 16px', borderRadius: 12, background: 'var(--color-ink)', color: 'var(--color-on-dark)', fontFamily: 'var(--font-sans)', fontSize: 14 }}
+      style={{ position: 'fixed', bottom: 16, left: '50%', transform: 'translateX(-50%)', zIndex: 1000, padding: '10px 16px', borderRadius: 12, background: 'var(--text)', color: 'var(--on-accent)', fontFamily: 'var(--font-sans)', fontSize: 14 }}
     >
       Çok hızlı gidiyorsun. Birkaç saniye bekleyip tekrar dene.
     </div>

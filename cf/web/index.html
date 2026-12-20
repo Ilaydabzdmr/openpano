@@ -4,13 +4,29 @@
     <meta name="referrer" content="no-referrer" />
     <meta charset="UTF-8" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <meta name="theme-color" content="#0F1115" />
+    <meta name="color-scheme" content="dark light" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <script>
+      // CSS'ten önce: önbellekteki tema ve vurguyu yaz, ilk boyamada titreme olmasın (src/theme.ts aynı anahtarı kullanır).
+      (function () {
+        try {
+          var p = JSON.parse(localStorage.getItem('pano.prefs') || 'null') || {};
+          var t = p.theme === 'light' || p.theme === 'system' ? p.theme : 'dark';
+          var r = t === 'system' ? (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light') : t;
+          var d = document.documentElement;
+          d.dataset.theme = r;
+          d.dataset.accent = ['cyan', 'violet', 'pink', 'orange', 'ice'].indexOf(p.accent) >= 0 ? p.accent : 'lime';
+          document.querySelector('meta[name=theme-color]').setAttribute('content', r === 'light' ? '#F3F5F8' : '#0F1115');
+        } catch (e) {}
+      })();
+    </script>
     <title>openpano</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
       rel="stylesheet"
-      href="https://fonts.googleapis.com/css2?family=Google+Sans+Flex:wght,ROND@400..800,0..100&family=Google+Sans+Code:wght@400;500&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Inter+Tight:wght@400..800&display=swap"
     />
   </head>
   <body>
