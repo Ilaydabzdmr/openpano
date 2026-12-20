@@ -1,10 +1,44 @@
-# openpano
+<p align="center">
+  <img src="docs/images/logo.svg" width="88" alt="openpano logo">
+</p>
 
-Version control for everything, on a realtime board.
+<h1 align="center">openpano</h1>
+
+<p align="center"><b>Version control for everything, on a realtime board.</b></p>
+
+<p align="center">
+  <a href="https://app.openpano.workers.dev"><img src="https://img.shields.io/badge/live-app.openpano.workers.dev-9BCB1C?style=flat-square" alt="Live app"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-blue?style=flat-square" alt="MIT license"></a>
+  <img src="https://img.shields.io/badge/Cloudflare-Workers%20%2B%20Durable%20Objects-F38020?style=flat-square&logo=cloudflare&logoColor=white" alt="Cloudflare Workers">
+  <img src="https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=black" alt="React 19">
+  <img src="https://img.shields.io/badge/Yjs-CRDT-F7DF1E?style=flat-square" alt="Yjs CRDT">
+  <img src="https://img.shields.io/badge/Go-reference%20server-00ADD8?style=flat-square&logo=go&logoColor=white" alt="Go reference server">
+</p>
+
+<p align="center">
+  <a href="https://app.openpano.workers.dev"><b>Try it</b></a> ·
+  <a href="#run-locally">Run locally</a> ·
+  <a href="docs/mimari.md">Architecture</a> ·
+  <a href="#contributing">Contribute</a>
+</p>
+
+![A board in openpano: notes, a checklist, a table, colour swatches, a column and a link preview](docs/images/board.png)
 
 openpano puts a Milanote-style canvas and Git-style history in one place. Notes, tasks, tables, images, documents, files and code live on shared boards that several people edit at the same time. Every change can be committed, diffed, branched, reverted and merged. Contributions come in as proposals that the project's maintainers review and merge, the same way whatever the content is.
 
-Live: [app.openpano.workers.dev](https://app.openpano.workers.dev)
+## History for every card
+
+Save a version with a message, branch off, and merge back with a three-way merge. When two branches change the same field, a conflict screen lets you pick a side per field. Any version can be restored.
+
+![The History panel: save a version, branches, merge and the list of versions](docs/images/history.png)
+
+## Proposals and review
+
+Changes to a protected main branch arrive as proposals. Reviewers see what changed on the board card by card and a line-level diff for files, leave comments on single lines, approve or request changes, then merge.
+
+<p align="center">
+  <img src="docs/images/proposal.png" width="760" alt="A proposal page: review buttons, card changes and a line diff of CHANGELOG.md">
+</p>
 
 ## What it does
 
