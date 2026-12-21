@@ -39,6 +39,21 @@ export const initSupabase = (url: string, key: string): SupabaseClient => {
   return supabase;
 };
 
+/** Google dönüşü (`#access_token=...`) ya da saklı Supabase oturumu var mı? Yoksa ilk çizim beklemez. */
+const hasPendingSession = () =>
+  /[#&](access_token|error)=/.test(location.hash) || Object.keys(localStorage).some((k) => /^sb-.+-auth-token$/.test(k));
+
+/**
+ * İstemciyi her sayfada kurar: OAuth dönüşü herhangi bir yola inebilir, jeton da her sayfada yenilenmeli.
+ * getSession, URL'deki jetonun işlenmesini bekler.
+ */
+const restoreSession = async () => {
+  const res = await fetch('/api/config');
+  if (!res.ok) return;
+  const c = (await res.json()) as { supabaseUrl: string | null; supabaseKey: string | null };
+  if (c.supabaseUrl && c.supabaseKey) await initSupabase(c.supabaseUrl, c.supabaseKey).auth.getSession();
+};
+
 export const signOut = () => {
   void supabase?.auth.signOut();
   localStorage.removeItem(KEY);
@@ -64,7 +79,8 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     setState({ user: res?.ok ? ((await res.json()) as AuthUser) : null, loading: false });
   }, []);
   useEffect(() => {
-    void refresh();
+    if (hasPendingSession()) void restoreSession().catch(() => {}).then(refresh);
+    else void refresh();
     window.addEventListener('pano-auth', refresh);
     return () => window.removeEventListener('pano-auth', refresh);
   }, [refresh]);
