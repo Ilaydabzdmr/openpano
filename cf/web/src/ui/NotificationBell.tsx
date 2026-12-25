@@ -8,7 +8,7 @@ import styles from './NotificationBell.module.css';
 type Item = { id: number; at: number; actorName: string; boardId: string; boardTitle: string; text: string; read: boolean; branch?: string };
 type Feed = { items: Item[]; unread: number; mail?: boolean };
 
-const POLL_MS = 45_000;
+const POLL_MS = 10_000;
 
 /** Bell with an unread count. Opening the popover marks everything read. Used in the home and board headers. */
 export const NotificationBell = () => {
