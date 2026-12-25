@@ -75,7 +75,8 @@ export default {
     if (path === '/api/healthz') return json({ ok: true });
     // Girişsiz de olsa her istek IP başına sayılır (jeton doğrulama ve dosya okuma dahil).
     const ip = req.headers.get('CF-Connecting-IP') ?? 'bilinmiyor';
-    const limited = await checkLimit(env, 'ip', ip);
+    // Yerel e2e (DEV_AUTH) bütün kullanıcıları aynı IP'den sokar; orada sayılmaz.
+    const limited = env.DEV_AUTH === '1' ? null : await checkLimit(env, 'ip', ip);
     if (limited) return limited;
     if (path === '/api/config') return json({ devAuth: env.DEV_AUTH === '1', supabaseUrl: env.SUPABASE_URL ?? null, supabaseKey: env.SUPABASE_PUBLISHABLE_KEY ?? null });
 

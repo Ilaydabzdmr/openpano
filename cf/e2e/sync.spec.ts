@@ -1,11 +1,13 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './test';
 
 import { joinAs, homeId, open, serverCards } from './login';
 
 test('iki sekme: kart olustur, yaz, tasi, sil, imlec, kalicilik', async ({ browser }) => {
-  const a = await open(browser, 'Ayse');
+  const tag = Date.now().toString(36); // aynı ad aynı pano: başka spec'in kartları karışmasın
+  const a = await open(browser, `Ayse-${tag}`);
   const id = await homeId(a);
-  const b = await joinAs(browser, 'Burak', a, id);
+  const b = await joinAs(browser, `Burak-${tag}`, a, id);
   await expect(b.getByText('Saved', { exact: true })).toBeVisible();
 
   // Ayse not ekler ve yazar; Burak canlı görür.

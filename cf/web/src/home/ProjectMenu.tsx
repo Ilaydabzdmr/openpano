@@ -82,15 +82,20 @@ export const ProjectMenu = ({
       const i = items.indexOf(document.activeElement as HTMLButtonElement);
       items[(i + (e.key === 'ArrowDown' ? 1 : items.length - 1)) % items.length]?.focus();
     };
+    // Açılmadan hemen önceki kaydırmanın olayı menü açıldıktan sonra gelebilir; sayfa yerinden oynamadıysa kapatma.
+    const y = window.scrollY;
+    const scrolled = (e: Event) => {
+      if (e.target !== document || window.scrollY !== y) onClose();
+    };
     window.addEventListener('pointerdown', away, true);
     window.addEventListener('keydown', key);
     window.addEventListener('resize', onClose);
-    window.addEventListener('scroll', onClose, true);
+    window.addEventListener('scroll', scrolled, true);
     return () => {
       window.removeEventListener('pointerdown', away, true);
       window.removeEventListener('keydown', key);
       window.removeEventListener('resize', onClose);
-      window.removeEventListener('scroll', onClose, true);
+      window.removeEventListener('scroll', scrolled, true);
     };
   }, [mode, onClose]);
 

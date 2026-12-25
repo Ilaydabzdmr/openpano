@@ -16,8 +16,8 @@ const mk = () => {
 };
 const card = (text: string) => ({ kind: 'note', fields: { text }, stamp: 's' }) as never;
 const withCard = (c: Content, id: string): Content => ({ ...c, cards: { ...c.cards, [id]: card(id) } });
-const commit = (repo: Repo, c: Content, parents: string[], message: string) =>
-  repo.putCommit({ tree: repo.putContent(c, null), parents, author: 'a', message, time: 1, branch: 'x' });
+const commit = (repo: Repo, c: Content, parents: string[], message: string, branch = 'main') =>
+  repo.putCommit({ tree: repo.putContent(c, null), parents, author: 'a', message, time: 1, branch });
 
 describe('ana dal boşken öneri tabanı', () => {
   it('rootOf: ilk ebeveynleri izleyip kök commit\'i bulur', () => {
@@ -63,11 +63,23 @@ describe('ana dal boşken öneri tabanı', () => {
     repo.cas('heads/main', null, m1);
     // Ana dalın canlı hâli kayıtsız bir kart daha taşıyordu; dal o içerikle, ebeveyni m1 olarak açıldı.
     const live = withCard(saved, 'unsaved');
-    const root = commit(repo, live, [m1], 'Branch: s-1');
-    const head = commit(repo, withCard(live, 'added'), [root], 'Suggested changes');
+    const root = commit(repo, live, [m1], 'Branch: s-1', 's-1');
+    const head = commit(repo, withCard(live, 'added'), [root], 'Suggested changes', 's-1');
     expect(repo.mergeBase(m1, head)).toBe(m1); // eski davranış: bayat taban
     expect(repo.forkBase(m1, head)).toBe(root);
     // dalda hiç değişiklik yoksa taban dalın ucudur (up_to_date)
     expect(repo.forkBase(m1, root)).toBe(root);
+  });
+
+  it('forkBase: birleşmiş dalda yeni commit\'ler taban sayılmaz; taban son birleşen uçtur', () => {
+    const repo = mk();
+    const m1 = commit(repo, withCard(emptyContent(), 'old'), [], 'Initial version');
+    const root = commit(repo, withCard(emptyContent(), 'old'), [m1], 'Branch: ad', 'ad');
+    const d1 = commit(repo, withCard(emptyContent(), 'd1'), [root], 'd1', 'ad');
+    const merged = commit(repo, withCard(emptyContent(), 'd1'), [m1, d1], 'Merge');
+    const d2 = commit(repo, withCard(emptyContent(), 'd2'), [d1], 'd2', 'ad');
+    const d3 = commit(repo, withCard(emptyContent(), 'd3'), [d2], 'd3', 'ad');
+    expect(repo.forkBase(merged, d2)).toBe(d1); // d2 dönerse "yeni değişiklik yok" denir
+    expect(repo.forkBase(merged, d3)).toBe(d1); // d2 dönerse d2'deki iş sessizce kaybolur
   });
 });

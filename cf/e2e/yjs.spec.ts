@@ -1,4 +1,5 @@
-import { expect, test, type Page } from '@playwright/test';
+import { expect, type Page } from '@playwright/test';
+import { test } from './test';
 
 import { joinAs, api, homeId, open, serverCards } from './login';
 
@@ -6,6 +7,7 @@ const uid = () => Math.random().toString(36).slice(2, 7);
 const edit = async (page: Page, text: string) => {
   const note = page.locator('.react-flow__node').first();
   await note.dblclick();
+  await expect(note.locator('.tiptap')).toBeFocused(); // odak bir kare sonra gelir; önce basılan tuşlar boşa gider
   await page.keyboard.press('Control+End');
   await page.keyboard.type(text);
 };

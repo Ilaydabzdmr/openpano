@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './test';
 
 import { api, rawSendTo } from './login';
 import { putFile, setText, setup } from './proposalsFixture';
@@ -127,4 +128,19 @@ test('çakışma: 409 listesi, hiçbir şey uygulanmaz; açık seçimle birleşi
   expect(files.body.entries.find((e: any) => e.name === 'a.txt').size).toBeGreaterThan(14);
   const list = await api(owner, 'GET', `${base}?state=merged`);
   expect(list.body.proposals.map((p: any) => p.id)).toEqual([n]);
+
+  // birleşmiş dalda çalışmaya devam: iki taraf da aynı yeri yeniden değiştirirse çakışma yine yakalanır
+  await rawSendTo(owner, t.pid, 'ad', [setText('k1', 'dalda 2', 50)]);
+  await putFile(owner, t.pid, 'ad', 'a.txt', 'dal 2\n');
+  await api(owner, 'POST', `${t.vc}/commit`, { branch: 'ad', message: 'dal 2' });
+  await rawSendTo(owner, t.pid, 'main', [setText('k1', 'ana 2', 70)]);
+  await putFile(owner, t.pid, 'main', 'a.txt', 'ana 2\n');
+  await api(owner, 'POST', `${t.vc}/commit`, { message: 'ana 2' });
+  const o3 = await api(editor, 'POST', base, { title: 'Yine çakışan', branch: 'ad' });
+  expect([o3.status, o3.body.code]).toEqual([201, undefined]);
+  const again = await api(other, 'POST', `${base}/${o3.body.id}/merge`, { head: await t.head(editor, o3.body.id) });
+  expect([again.status, again.body.code]).toEqual([409, 'conflicts']);
+  expect(again.body.conflicts).toMatchObject([{ kind: 'card', id: 'k1', field: 'd.text', ours: 'ana 2', theirs: 'dalda 2' }]);
+  expect(again.body.fileConflicts).toEqual(['a.txt']);
+  expect((await api(owner, 'GET', `/api/boards/${t.pid}?branch=main`)).body.state.cards.k1.fields['d.text'].v).toBe('ana 2');
 });

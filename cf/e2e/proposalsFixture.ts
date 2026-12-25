@@ -15,7 +15,9 @@ export const putFile = (page: Page, pid: string, br: string, path: string, text:
   );
 
 /** Sahip + editor + ikinci editor + yorumcu + izleyici içeren proje; main ve "ad" dalı hazır (k1 ortak; dalda yeni k2 ve a.txt). */
-export const setup = async (browser: Browser, ownerName: string) => {
+export const setup = async (browser: Browser, name: string) => {
+  // Dev girişinde aynı ad aynı hesap ve aynı pano demek: ad benzersiz olmazsa tekrar/retry önceki denemenin birleşmiş panosunda başlar.
+  const ownerName = `${name}-${Date.now().toString(36)}`;
   const owner = await open(browser, ownerName);
   const pid = await homeId(owner);
   const vc = `/api/boards/${pid}/vc`;

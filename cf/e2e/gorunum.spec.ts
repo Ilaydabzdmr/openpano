@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './test';
 
 import { api } from './login';
 
@@ -20,7 +21,7 @@ test('profil > görünüm: seçim anında uygulanır, hesapta kalır, başka otu
   await page.getByTestId('vurgu-pink').click();
   await expect(html).toHaveAttribute('data-theme', 'light');
   await expect(html).toHaveAttribute('data-accent', 'pink');
-  await expect(page.getByText('Saved to your account')).toBeVisible();
+  await expect(page.getByText('Saved to your account', { exact: true })).toBeVisible();
   expect(await page.evaluate(() => localStorage.getItem('pano.prefs'))).toContain('pink');
 
   // Sunucu tercihi tutuyor; kötü değer reddedilir

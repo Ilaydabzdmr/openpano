@@ -145,7 +145,8 @@ export class Repo {
   /**
    * Birleştirme tabanı. Dal, ana dalın o anki KAYITLI ucundan çıkar ama içeriği canlı hâlinden alır; kayıtsız
    * değişiklik varsa ortak ata (ana dalın eski ucu) dalın gerçek çıkış içeriğinden geridir ve sahte çakışma çıkarır.
-   * Dalın kök commit'i ortak atanın çocuğuysa gerçek taban odur.
+   * Dalın kök commit'i ortak atanın çocuğuysa gerçek taban odur. Ortak ata dalın kendi commit'iyse (dal daha önce
+   * birleşti, üstünde çalışma sürdü) taban ortak atadır: sonraki commit kök değil, yeni iştir.
    */
   forkBase(main: string, head: string): string | null {
     const mb = this.mergeBase(main, head);
@@ -154,7 +155,7 @@ export class Repo {
     for (let h = head, i = 0; i < 5000; i++) {
       const c = this.commit(h);
       if (!c || !c.parents.length) break;
-      if (c.parents[0] === mb) return h;
+      if (c.parents[0] === mb) return this.commit(mb)?.branch === c.branch ? mb : h;
       h = c.parents[0];
     }
     return mb;

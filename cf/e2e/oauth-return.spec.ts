@@ -1,4 +1,5 @@
-import { expect, test } from '@playwright/test';
+import { expect } from '@playwright/test';
+import { test } from './test';
 
 // Google girişi redirectTo adresine (ana sayfa ya da korumalı bir yol) jetonu URL parçasında taşıyarak döner.
 // Supabase sahte; jeton yerel dev girişinden, böylece /api/me gerçekten doğrular.
