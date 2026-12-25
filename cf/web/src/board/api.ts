@@ -135,3 +135,20 @@ export const vcCreateBranch = (id: string, name: string, from: string) => call<u
 export const vcDeleteBranch = (id: string, name: string) => call<unknown>(vcPath(id, 'branch', `?name=${encodeURIComponent(name)}`), { method: 'DELETE' });
 export const vcMerge = (id: string, into: string, from: string, strategy: 'ours' | 'theirs' | 'lww' | undefined, picks: Pick[]) =>
   call<VcMerge>(vcPath(id, 'merge'), post({ into, from, strategy, picks }));
+
+export type HistoryEntry = { user: string; srv: boolean; kind: 'created' | 'restored' | 'edited' | 'moved' | 'commented' | 'reacted' | 'deleted'; at: number; first: number; count: number };
+export type CardHistory = {
+  kind: string;
+  deleted: boolean;
+  created: HistoryEntry | null;
+  edited: HistoryEntry | null;
+  moved: HistoryEntry | null;
+  events: HistoryEntry[];
+  people: number;
+  total: number;
+  names: Record<string, { name: string; avatar?: string }>;
+};
+
+/** Kartı kim ekledi, kim en son değiştirdi: sunucunun commit kayıtlarından. */
+export const loadCardHistory = (boardId: string, cardId: string, branch = 'main') =>
+  call<CardHistory>(`/api/boards/${encodeURIComponent(boardId)}/history/${encodeURIComponent(cardId)}${branch === 'main' ? '' : `?branch=${encodeURIComponent(branch)}`}`);

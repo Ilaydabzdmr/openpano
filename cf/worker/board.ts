@@ -17,7 +17,8 @@ import { PROTOCOL_VERSION, type BoardMeta, type ClientMsg, type Peer, type Serve
 import { canEdit, isRole, type ProjectRole } from '../shared/roles';
 import { LIMITS } from '../shared/specs';
 import { Bucket } from '../shared/bucket';
-import { NODE_ID, makeStamp } from '../shared/stamp';
+import { NODE_ID, makeStamp, parseStamp } from '../shared/stamp';
+import { summarize, type CardHistorySummary } from '../shared/cardHistory';
 import { validateTxn } from '../shared/validate';
 import type { Env } from './index';
 import { changes, FileStore, mergeFiles, type Change, type FileErr, type Putted } from './files';
@@ -84,6 +85,7 @@ export class BoardDO extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS yupd (br TEXT NOT NULL, id TEXT NOT NULL, field TEXT NOT NULL, idx INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (br, id, field, idx)) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS commits (br TEXT NOT NULL, seq INTEGER NOT NULL, client TEXT NOT NULL, user TEXT NOT NULL, cs INTEGER NOT NULL, at INTEGER NOT NULL, ops TEXT NOT NULL, big INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (br, seq)) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS clients (client TEXT PRIMARY KEY, cs INTEGER NOT NULL, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS people (user TEXT PRIMARY KEY, name TEXT NOT NULL, avatar TEXT, at INTEGER NOT NULL) WITHOUT ROWID;
     `);
     this.repo.init();
     this.files.init();
@@ -164,6 +166,32 @@ export class BoardDO extends DurableObject<Env> {
   async getState(br = MAIN): Promise<{ board: BoardMeta; seq: number; state: DocJSON } | null> {
     const e = this.meta ? this.entry(br) : null;
     return this.meta && e ? { board: this.boardMeta(), seq: e.seq, state: e.doc.toJSON() } : null;
+  }
+
+  /**
+   * Kartın geçmişi (kim ekledi, kim en son değiştirdi). Commit'ler silinmediği için tamdır; yalnız büyük sunucu
+   * commit'lerinin (`big`) op'ları saklanmaz. Oluşturma commit'i yoksa kartın damgasındaki istemciden yazan bulunur.
+   */
+  async cardHistory(br: string, cardId: string): Promise<(CardHistorySummary & { kind: string; deleted: boolean; names: Record<string, { name: string; avatar?: string }> }) | null> {
+    const e = this.meta ? this.entry(br) : null;
+    const card = e?.doc.cards.get(cardId);
+    if (!e || !card) return null;
+    const rows = this.sql
+      .exec<{ client: string; user: string; at: number; ops: string }>(`SELECT client, user, at, ops FROM commits WHERE br = ? AND big = 0 AND instr(ops, ?) > 0 ORDER BY seq`, br, `"id":${JSON.stringify(cardId)}`)
+      .toArray();
+    const sum = summarize(rows, cardId);
+    if (!sum.created) {
+      const st = parseStamp(card.created);
+      const by = st ? this.sql.exec<{ user: string }>(`SELECT user FROM commits WHERE client = ? LIMIT 1`, st.node).toArray()[0] : undefined;
+      if (st && by) sum.created = { user: by.user, srv: false, kind: 'created', at: st.wall, first: st.wall, count: 1 };
+    }
+    const ids = new Set([sum.created, sum.edited, sum.moved, ...sum.events].flatMap((x) => (x && !x.srv ? [x.user] : [])));
+    const names: Record<string, { name: string; avatar?: string }> = {};
+    for (const id of ids) {
+      const p = this.sql.exec<{ name: string; avatar: string | null }>(`SELECT name, avatar FROM people WHERE user = ?`, id).toArray()[0];
+      if (p) names[id] = { name: p.name, ...(p.avatar ? { avatar: p.avatar } : {}) };
+    }
+    return { ...sum, kind: card.kind, deleted: !e.doc.isCardLive(cardId), names };
   }
 
   async rename(title: string): Promise<BoardMeta | null> {
@@ -793,6 +821,9 @@ export class BoardDO extends DurableObject<Env> {
     session.client = msg.client;
     session.hello = true;
     ws.serializeAttachment(session);
+    // Geçmişte kimliği ada çevirmek için: yazabilen herkesin son görünen adı.
+    if (canEdit(session.role) && session.user)
+      this.sql.exec(`INSERT OR REPLACE INTO people (user, name, avatar, at) VALUES (?, ?, ?, ?)`, session.user, session.name || 'Someone', session.avatar ?? null, Date.now());
     const since = typeof msg.since === 'number' ? msg.since : null;
     const base = { v: PROTOCOL_VERSION, seq: e.seq, you: session.user, role: session.role ?? 'viewer', board: this.boardMeta() };
     let delta: Commit[] | null = null;

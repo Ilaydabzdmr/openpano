@@ -61,6 +61,7 @@ import {
 import { InkContext } from '../ink';
 import { clearPenHistory, getPenHistory, setPenHistory } from '../pen';
 import { embedUrl } from './CardBody';
+import { CardInfo, type InfoAt } from './CardInfo';
 import { CardNode } from './CardNode';
 import { BoardInk, Cursors } from './Cursors';
 import { DocumentModal, DrawLayer, StyledEdge } from './Extras';
@@ -170,6 +171,8 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
   const [path, setPath] = useState(initialPath);
   const [notice, setNotice] = useState<string | null>(null);
   const [editing, setEditingState] = useState<string | null>(null);
+  const [info, setInfo] = useState<InfoAt | null>(null);
+  const closeInfo = useCallback(() => setInfo(null), []);
   const [activeEditor, setActiveEditor] = useState<Editor | null>(null);
   const [focusedItem, setFocusedItem] = useState<Target | null>(null);
   const [todoFocus, setTodoFocus] = useState<{ key: string; itemId: string } | null>(null);
@@ -1028,6 +1031,13 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
             onNodeDragStop={onNodeDragStop}
             onNodesDelete={onNodesDelete}
             onSelectionChange={onSelectionChange}
+            onNodeContextMenu={(e, node) => {
+              // Yazı düzenlenirken tarayıcının kendi menüsü kalsın (kopyala, yapıştır, yazım denetimi).
+              const t = e.target as HTMLElement;
+              if (t.closest('[contenteditable="true"], input, textarea')) return;
+              e.preventDefault();
+              setInfo({ cardId: node.id, x: e.clientX, y: e.clientY });
+            }}
             onPaneClick={() => {
               setEditing(null);
               setFocusedItem(null);
@@ -1051,6 +1061,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
             <BoardInk inks={inks} />
           </ReactFlow>
           {drawMode ? <DrawLayer strokes={drawStrokes} setStrokes={editDraw} onInk={(st) => sendInk('board', st)} /> : null}
+          {info ? <CardInfo at={info} boardId={boardId} branch={branch} onClose={closeInfo} /> : null}
           {nodes.length === 0 && !drawMode ? (
             <p className={styles.emptyHint}>Drag a card from the left, double-click an empty spot, paste something or drop a file.</p>
           ) : null}

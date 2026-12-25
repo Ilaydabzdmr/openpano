@@ -128,7 +128,7 @@ export default {
     if (user && path === '/api/boards/summary' && req.method === 'POST') return summaries(req, env, user);
     if (user && path === '/api/boards' && req.method === 'POST') return createBoard(req, env, user);
 
-    const m = /^\/api\/boards\/([^/]+)(?:\/(path|ws|vc\/[a-z]+))?$/.exec(path);
+    const m = /^\/api\/boards\/([^/]+)(?:\/(path|ws|vc\/[a-z]+|history\/[A-Za-z0-9_-]{1,64}))?$/.exec(path);
     if (!m || !ID.test(m[1])) return fail(404, 'not found');
     const [, id, sub] = m;
     const stub = board(env, id);
@@ -163,6 +163,15 @@ export default {
         cur = meta.parentId;
       }
       return chain.length ? json(chain) : fail(404, 'no such board');
+    }
+    if (sub?.startsWith('history/')) {
+      if (writing) return fail(405, 'method not allowed');
+      const h = await stub.cardHistory(url.searchParams.get('branch') ?? MAIN, sub.slice(8));
+      if (!h) return fail(404, 'no such card');
+      // Pano adını hiç görmediyse (eski commit'ler) proje üyelerinden tamamla.
+      const missing = [h.created, h.edited, h.moved, ...h.events].some((e) => e && !e.srv && !h.names[e.user]);
+      if (missing) for (const m of await project(env, boardMeta.rootId).members()) h.names[m.userId] ??= { name: m.name };
+      return json(h);
     }
     if (sub?.startsWith('vc/')) {
       if (writing && !canEdit(role)) return fail(403, 'read only');
