@@ -2,6 +2,7 @@ import { Link, useLocation } from 'react-router-dom';
 
 import { signOut, useAuth } from '../auth';
 import { Logo } from '../ui/Logo';
+import { NotificationBell } from '../ui/NotificationBell';
 import { loginUrl } from './api';
 import styles from './Home.module.css';
 
@@ -19,6 +20,7 @@ export const TopBar = () => {
         <div className={styles.topActions}>
           {user ? (
             <>
+              <NotificationBell />
               <Link to="/yeni" className={styles.primary} aria-label="New project">
                 <span className={styles.plusOnly} aria-hidden="true">
                   +

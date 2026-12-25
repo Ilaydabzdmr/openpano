@@ -20,6 +20,8 @@ import { Bucket } from '../shared/bucket';
 import { NODE_ID, makeStamp, parseStamp } from '../shared/stamp';
 import { summarize, type CardHistorySummary } from '../shared/cardHistory';
 import { validateTxn } from '../shared/validate';
+import { countVisit, dueAt, sentence } from '../shared/visit';
+import { deliver } from './notifications';
 import type { Env } from './index';
 import { changes, FileStore, mergeFiles, type Change, type FileErr, type Putted } from './files';
 import { Repo } from './repo';
@@ -27,7 +29,7 @@ import { BOARD_PATH, defaultDiffers, type DiffResult, type Side } from '../share
 import { latestByReviewer, mergeVerdict, canCommentProposal, canOpenProposal, canReviewProposal, type Verdict } from '../shared/proposalRules';
 import { ProposalStore, type Comment, type PErr, type Proposal, type PState, type Review } from './proposals';
 
-type Session = { client: string; user: string; name: string; avatar?: string; hello: boolean; br: string; role?: ProjectRole };
+type Session = { client: string; user: string; name: string; avatar?: string; hello: boolean; br: string; role?: ProjectRole; gone?: boolean };
 type StoredMeta = { title: string; parentId: string | null; rootId: string; ownerId: string | null; ownerName: string | null };
 type Entry = { doc: Doc; seq: number };
 export type VcErr = { error: string; status: number };
@@ -85,6 +87,7 @@ export class BoardDO extends DurableObject<Env> {
       CREATE TABLE IF NOT EXISTS yupd (br TEXT NOT NULL, id TEXT NOT NULL, field TEXT NOT NULL, idx INTEGER NOT NULL, data TEXT NOT NULL, PRIMARY KEY (br, id, field, idx)) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS commits (br TEXT NOT NULL, seq INTEGER NOT NULL, client TEXT NOT NULL, user TEXT NOT NULL, cs INTEGER NOT NULL, at INTEGER NOT NULL, ops TEXT NOT NULL, big INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (br, seq)) WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS clients (client TEXT PRIMARY KEY, cs INTEGER NOT NULL, at INTEGER NOT NULL);
+      CREATE TABLE IF NOT EXISTS visits (user TEXT PRIMARY KEY, name TEXT NOT NULL, started INTEGER NOT NULL, last_write INTEGER NOT NULL, left_at INTEGER, files TEXT NOT NULL DEFAULT '[]') WITHOUT ROWID;
       CREATE TABLE IF NOT EXISTS people (user TEXT PRIMARY KEY, name TEXT NOT NULL, avatar TEXT, at INTEGER NOT NULL) WITHOUT ROWID;
     `);
     this.repo.init();
@@ -206,6 +209,7 @@ export class BoardDO extends DurableObject<Env> {
   async destroy(): Promise<void> {
     this.broadcast({ t: 'deleted' });
     for (const ws of this.ctx.getWebSockets()) ws.close(1000, 'deleted');
+    await this.ctx.storage.deleteAlarm();
     await this.ctx.storage.deleteAll();
     this.meta = null;
     this.branches.clear();
@@ -668,10 +672,12 @@ export class BoardDO extends DurableObject<Env> {
   }
 
   /** Dosyayı dalın çalışma ağacına yazar (kaydedilmemiş; commit pano ile birlikte alır). */
-  async filePut(br: string, path: string, bytes: Uint8Array): Promise<Putted | FileErr | VcErr> {
+  async filePut(br: string, path: string, bytes: Uint8Array, by?: { id: string; name: string }): Promise<Putted | FileErr | VcErr> {
     if (!this.isRoot()) return err('files live on the project root board', 404);
     if (!this.branchExists(br)) return err('no such branch', 404);
-    return this.ctx.storage.transactionSync(() => this.files.put(br, path, bytes));
+    const r = this.ctx.storage.transactionSync(() => this.files.put(br, path, bytes));
+    if (by && !('error' in r)) await this.noteWrite(by.id, by.name, path);
+    return r;
   }
 
   async fileDelete(br: string, path: string): Promise<{ ok: true } | VcErr> {
@@ -701,6 +707,7 @@ export class BoardDO extends DurableObject<Env> {
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
     pair[1].serializeAttachment(session);
+    if (session.user) this.sql.exec(`UPDATE visits SET left_at = NULL WHERE user = ?`, session.user); // geri döndü: ziyaret sürüyor
     return new Response(null, { status: 101, webSocket: pair[0], headers: { 'Sec-WebSocket-Protocol': 'pano.v1' } });
   }
 
@@ -798,7 +805,7 @@ export class BoardDO extends DurableObject<Env> {
 
   async webSocketClose(ws: WebSocket, code: number) {
     const s = ws.deserializeAttachment() as Session | null;
-    if (s) ws.serializeAttachment({ ...s, hello: false }); // gidenin kendisi artık "burada" sayılmaz
+    if (s) ws.serializeAttachment({ ...s, hello: false, gone: true }); // gidenin kendisi artık "burada" sayılmaz
     try {
       ws.close(code === 1005 ? 1000 : code);
     } catch {
@@ -806,6 +813,11 @@ export class BoardDO extends DurableObject<Env> {
     }
     if (s) this.broadcast({ t: 'presence', peers: this.peers(s.br) }, undefined, s.br);
     this.dropIdle();
+    // Kişinin bu panoda başka bağlantısı kalmadıysa 2 dakikalık bekleme başlar.
+    if (s?.user && !this.ctx.getWebSockets().some((o) => { const a = o.deserializeAttachment() as Session | null; return a?.user === s.user && !a.gone; })) {
+      this.sql.exec(`UPDATE visits SET left_at = ? WHERE user = ? AND left_at IS NULL`, Date.now(), s.user);
+      this.schedule();
+    }
   }
 
   async webSocketError(ws: WebSocket) {
@@ -865,6 +877,68 @@ export class BoardDO extends DurableObject<Env> {
     });
     e.seq = commit.seq;
     this.broadcast({ t: 'commit', commit }, undefined, session.br);
+    void this.noteWrite(session.user, session.name, undefined, now);
+  }
+
+  // ---- ziyaretler: bir kişinin bir panodaki yazma serisi tek bildirim olur ----
+
+  /** Sahibi dışındakinin yazısı ziyareti açar ya da uzatır (her vuruş için ayrı satır yok: tek satır güncellenir). */
+  private async noteWrite(user: string, name: string, file?: string, at = Date.now()) {
+    const owner = this.meta?.ownerId;
+    if (!owner || !user || user === owner) return;
+    const now = at;
+    const row = this.sql.exec<{ files: string }>(`SELECT files FROM visits WHERE user = ?`, user).toArray()[0];
+    const files = row ? (JSON.parse(row.files) as string[]) : [];
+    if (file && !files.includes(file) && files.length < 200) files.push(file);
+    this.sql.exec(
+      `INSERT INTO visits (user, name, started, last_write, left_at, files) VALUES (?, ?, ?, ?, NULL, ?)
+       ON CONFLICT(user) DO UPDATE SET name = excluded.name, last_write = excluded.last_write, files = excluded.files, left_at = NULL`,
+      user, name || 'Someone', now, now, JSON.stringify(files),
+    );
+    // Dosya yükleme bağlantısız (REST) gelir: bağlantısı yoksa çıkış sayacı hemen başlar.
+    if (file && !this.ctx.getWebSockets().some((w) => { const a = w.deserializeAttachment() as Session | null; return a?.user === user && !a.gone; })) this.sql.exec(`UPDATE visits SET left_at = ? WHERE user = ?`, now, user);
+    this.schedule();
+  }
+
+  /** Alarmı en yakın kapanma anına kurar. */
+  private schedule() {
+    const rows = this.sql.exec<{ last_write: number; left_at: number | null }>(`SELECT last_write, left_at FROM visits`).toArray();
+    if (!rows.length) return;
+    const next = Math.min(...rows.map((r) => dueAt({ lastWrite: r.last_write, leftAt: r.left_at })));
+    void this.ctx.storage.setAlarm(Math.max(next, Date.now() + 1000));
+  }
+
+  async alarm() {
+    await this.sweep(Date.now());
+  }
+
+  /** Vadesi gelen ziyaretleri kapatır: özet çıkarılır, sahibine teslim edilir. Kapatılan sayısını döner. */
+  async sweep(now: number): Promise<number> {
+    const rows = this.sql.exec<{ user: string; name: string; started: number; last_write: number; left_at: number | null; files: string }>(`SELECT * FROM visits`).toArray();
+    let closed = 0;
+    for (const v of rows) {
+      if (dueAt({ lastWrite: v.last_write, leftAt: v.left_at }) > now) continue;
+      this.sql.exec(`DELETE FROM visits WHERE user = ?`, v.user);
+      closed++;
+      const owner = this.meta?.ownerId;
+      if (!owner || !this.meta) continue;
+      const ops = this.sql
+        .exec<{ ops: string }>(`SELECT ops FROM commits WHERE user = ? AND at >= ? AND big = 0 ORDER BY at, seq`, v.user, v.started)
+        .toArray()
+        .flatMap((r) => {
+          try {
+            const o = JSON.parse(r.ops) as Op[];
+            return Array.isArray(o) ? [o] : [];
+          } catch {
+            return [];
+          }
+        });
+      const counts = countVisit(ops, (id) => this.entry(MAIN)?.doc.cards.get(id)?.kind ?? [...this.branches.values()].map((b) => b.doc.cards.get(id)?.kind).find(Boolean), (JSON.parse(v.files) as string[]).length);
+      const text = sentence(v.name, this.meta.title, counts);
+      if (text) await deliver(this.env, owner, { actorId: v.user, actorName: v.name, boardId: this.id, boardTitle: this.meta.title, text, at: now }).catch(() => undefined);
+    }
+    this.schedule();
+    return closed;
   }
 
   /** Op'ların dokunduğu satırları yazar (tüm durumu değil). */

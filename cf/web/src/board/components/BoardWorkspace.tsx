@@ -21,6 +21,7 @@ import {
 import '@xyflow/react/dist/style.css';
 import type { Editor } from '@tiptap/react';
 
+import { NotificationBell } from '../../ui/NotificationBell';
 import { AvatarStack } from './AvatarStack';
 import { authedFetch, signOut, useAuth } from '../../auth';
 import { uploadImage } from '../../images';
@@ -919,6 +920,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
                 <AvatarStack people={others.map((p) => ({ name: p.name, src: p.avatarUrl }))} max={4} moreLabel={(n) => `+${n}`} />
               </div>
             ) : null}
+            {guest ? null : <NotificationBell />}
             <button type="button" className={styles.textButton} onClick={() => setHistoryOpen((o) => !o)} aria-pressed={historyOpen} title="Version history and branches">
               History{branch !== 'main' ? ` · ${branch}` : ''}
             </button>

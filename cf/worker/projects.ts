@@ -181,7 +181,7 @@ export const handleProjectRoute = async (req: Request, env: Env, user: User | nu
     if (len > MAX_INLINE) return json({ error: `text/code files can be at most ${MAX_INLINE / 1024 / 1024} MB`, code: 'too_large' }, 413);
     const bytes = new Uint8Array(await req.arrayBuffer());
     if (bytes.length > MAX_INLINE) return json({ error: `text/code files can be at most ${MAX_INLINE / 1024 / 1024} MB`, code: 'too_large' }, 413);
-    const r = await root.filePut(br, path, bytes);
+    const r = await root.filePut(br, path, bytes, { id: user.id, name: user.name });
     return 'error' in r ? json({ error: r.error, ...('code' in r ? { code: r.code } : {}) }, r.status) : json(r);
   }
 

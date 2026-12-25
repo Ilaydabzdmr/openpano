@@ -1,0 +1,108 @@
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { Link } from 'react-router-dom';
+
+import { authedFetch } from '../auth';
+import { ago } from '../home/api';
+import styles from './NotificationBell.module.css';
+
+type Item = { id: number; at: number; actorName: string; boardId: string; boardTitle: string; text: string; read: boolean };
+type Feed = { items: Item[]; unread: number };
+
+const POLL_MS = 45_000;
+
+/** Bell with an unread count. Opening the popover marks everything read. Used in the home and board headers. */
+export const NotificationBell = () => {
+  const [feed, setFeed] = useState<Feed>({ items: [], unread: 0 });
+  const [open, setOpen] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+
+  const load = useCallback(async () => {
+    const res = await authedFetch('/api/notifications').catch(() => null);
+    if (res?.ok) setFeed((await res.json()) as Feed);
+  }, []);
+
+  useEffect(() => {
+    void load();
+    const tick = () => document.visibilityState === 'visible' && void load();
+    const timer = window.setInterval(tick, POLL_MS);
+    document.addEventListener('visibilitychange', tick);
+    return () => {
+      window.clearInterval(timer);
+      document.removeEventListener('visibilitychange', tick);
+    };
+  }, [load]);
+
+  const close = useCallback(() => {
+    setOpen(false);
+    button.current?.focus();
+  }, []);
+
+  useEffect(() => {
+    if (!open) return;
+    panel.current?.focus();
+    const onKey = (e: KeyboardEvent) => e.key === 'Escape' && close();
+    const onDown = (e: MouseEvent) => !root.current?.contains(e.target as Node) && setOpen(false);
+    document.addEventListener('keydown', onKey);
+    document.addEventListener('mousedown', onDown);
+    return () => {
+      document.removeEventListener('keydown', onKey);
+      document.removeEventListener('mousedown', onDown);
+    };
+  }, [open, close]);
+
+  const toggle = async () => {
+    if (open) return close();
+    setOpen(true);
+    await load(); // en yeni liste; okundu işareti sonra, böylece açılışta hangileri yeniydi görünür kalır
+    await authedFetch('/api/notifications/read', { method: 'POST' }).catch(() => null);
+    setFeed((f) => ({ ...f, unread: 0 }));
+  };
+
+  return (
+    <div className={styles.root} ref={root}>
+      <button
+        ref={button}
+        type="button"
+        className={styles.bell}
+        onClick={() => void toggle()}
+        aria-label={feed.unread > 0 ? `Notifications, ${feed.unread} unread` : 'Notifications'}
+        aria-haspopup="dialog"
+        aria-expanded={open}
+      >
+        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M6 9a6 6 0 0 1 12 0c0 6 2 7.5 2 7.5H4S6 15 6 9z" />
+          <path d="M10 20a2 2 0 0 0 4 0" />
+        </svg>
+        {feed.unread > 0 ? (
+          <span className={styles.count} aria-hidden="true" data-testid="bell-count">
+            {feed.unread > 9 ? '9+' : feed.unread}
+          </span>
+        ) : null}
+      </button>
+      {open ? (
+        <div className={styles.panel} role="dialog" aria-label="Notifications" tabIndex={-1} ref={panel}>
+          <h2 className={styles.title}>Notifications</h2>
+          {feed.items.length === 0 ? (
+            <p className={styles.empty}>Nothing yet. When someone changes one of your boards, a summary shows up here.</p>
+          ) : (
+            <ul className={styles.list}>
+              {feed.items.map((n) => (
+                <li key={n.id} className={`${styles.item} ${n.read ? '' : styles.fresh}`}>
+                  <p className={styles.text}>{n.text}</p>
+                  <div className={styles.meta}>
+                    <Link to={`/pano/${n.boardId}`} onClick={() => setOpen(false)}>
+                      Open board
+                    </Link>
+                    <span>{ago(n.at)}</span>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ) : null}
+    </div>
+  );
+};

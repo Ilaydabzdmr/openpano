@@ -5,6 +5,7 @@ import { ID } from '../shared/specs';
 import { signJwt, userFromRequest, type User } from './auth';
 import { handleContact, isOwner, type Inbox } from './contact';
 import { InboxDO } from './inbox';
+import { NotifyDO } from './notifications';
 import { BoardDO, MAIN, type VcErr } from './board';
 import { VC_GUARDED_OPS, vcMainVerdict } from '../shared/proposalRules';
 import { ProjectDO } from './project';
@@ -18,13 +19,14 @@ import { parsePicks } from './picks';
 import type { Strategy } from '../shared/content';
 import { parsePrefs } from '../shared/prefs';
 
-export { BoardDO, DirectoryDO, InboxDO, ProjectDO };
+export { BoardDO, DirectoryDO, InboxDO, NotifyDO, ProjectDO };
 
 export interface Env extends LimitEnv {
   BOARD: DurableObjectNamespace<BoardDO>;
   /** R2 etkin değilse (ücretsiz hesapta kart gerektirir) bağlanmaz; dosya uçları 503 verir. */
   FILES?: R2Bucket;
   INBOX: DurableObjectNamespace<InboxDO>;
+  NOTIFY: DurableObjectNamespace<NotifyDO>;
   PROJECT: DurableObjectNamespace<ProjectDO>;
   DIRECTORY: DurableObjectNamespace<DirectoryDO>;
   ASSETS: Fetcher;
@@ -82,6 +84,15 @@ export default {
       return json({ token, user: { id, name } });
     }
 
+    // Yalnız yerel geliştirmede: ziyaret zamanlayıcısını ileri sararak bildirim özetini hemen üretir (DEV_AUTH kapalıysa yok).
+    const sweep = /^\/api\/dev\/boards\/([A-Za-z0-9_-]{1,64})\/sweep$/.exec(path);
+    if (sweep && req.method === 'POST') {
+      if (env.DEV_AUTH !== '1') return fail(404, 'not found');
+      const body = await readJson(req);
+      const ms = typeof body?.advanceMs === 'number' && Number.isFinite(body.advanceMs) ? body.advanceMs : 0;
+      return json({ closed: await board(env, sweep[1]).sweep(Date.now() + ms) });
+    }
+
     // Dosyayı adresi bilen okur (adres tahmin edilemez); <img>/<audio> Authorization başlığı gönderemez.
     const fileMatch = /^\/api\/files\/([A-Za-z0-9-]{36}|[0-9a-f]{64})$/.exec(path);
     if (fileMatch && req.method === 'GET') return serveFile(env, fileMatch[1]);
@@ -123,6 +134,11 @@ export default {
     if (!user && !path.startsWith('/api/boards/')) return fail(401, 'sign in required');
     if (user && path === '/api/me') return json({ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl, owner: isOwner(user.email, env.OWNER_EMAIL) });
     if (user && path === '/api/me/prefs') return prefsRoute(req, env, user);
+    if (user && path === '/api/notifications' && req.method === 'GET') return json(await env.NOTIFY.get(env.NOTIFY.idFromName(user.id)).list());
+    if (user && path === '/api/notifications/read' && req.method === 'POST') {
+      await env.NOTIFY.get(env.NOTIFY.idFromName(user.id)).markAllRead();
+      return json({ ok: true });
+    }
     if (user && path === '/api/home' && req.method === 'POST') return home(env, user);
     if (user && path === '/api/files' && req.method === 'PUT') return uploadFile(req, env, user, url);
     if (user && path === '/api/boards/summary' && req.method === 'POST') return summaries(req, env, user);
