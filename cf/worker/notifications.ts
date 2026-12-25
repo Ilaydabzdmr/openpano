@@ -7,7 +7,7 @@ import { buildMail, bump, underCap, validEmail } from '../shared/notifyMail';
 
 import type { Env } from './index';
 
-export type Summary = { actorId: string; actorName: string; boardId: string; boardTitle: string; text: string; at: number };
+export type Summary = { actorId: string; actorName: string; boardId: string; boardTitle: string; text: string; at: number; branch?: string };
 export type Notification = Summary & { id: number; read: boolean };
 
 /** Alıcı başına tutulan en fazla bildirim: eskiler silinir. */
@@ -22,6 +22,8 @@ export class NotifyDO extends DurableObject<Env> {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS notes (
       id INTEGER PRIMARY KEY AUTOINCREMENT, at INTEGER NOT NULL, actor_id TEXT NOT NULL, actor_name TEXT NOT NULL,
       board_id TEXT NOT NULL, board_title TEXT NOT NULL, text TEXT NOT NULL, read INTEGER NOT NULL DEFAULT 0)`);
+    // Eski kayıtlarda dal bilgisi yok: sütun sonradan eklenir, boşsa bildirim yalnız panoya götürür.
+    if (!this.sql.exec<{ name: string }>(`PRAGMA table_info(notes)`).toArray().some((c) => c.name === 'branch')) this.sql.exec(`ALTER TABLE notes ADD COLUMN branch TEXT`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS profile (k TEXT PRIMARY KEY, v TEXT NOT NULL) WITHOUT ROWID`);
   }
 
@@ -97,15 +99,15 @@ export class NotifyDO extends DurableObject<Env> {
   }
 
   async add(s: Summary): Promise<void> {
-    this.sql.exec(`INSERT INTO notes (at, actor_id, actor_name, board_id, board_title, text) VALUES (?, ?, ?, ?, ?, ?)`, s.at, s.actorId, s.actorName, s.boardId, s.boardTitle, s.text);
+    this.sql.exec(`INSERT INTO notes (at, actor_id, actor_name, board_id, board_title, text, branch) VALUES (?, ?, ?, ?, ?, ?, ?)`, s.at, s.actorId, s.actorName, s.boardId, s.boardTitle, s.text, s.branch ?? null);
     this.sql.exec(`DELETE FROM notes WHERE id <= (SELECT MAX(id) FROM notes) - ?`, KEEP);
   }
 
   async list(): Promise<{ items: Notification[]; unread: number; mail: boolean }> {
     const items = this.sql
-      .exec<{ id: number; at: number; actor_id: string; actor_name: string; board_id: string; board_title: string; text: string; read: number }>(`SELECT * FROM notes ORDER BY id DESC LIMIT 30`)
+      .exec<{ id: number; at: number; actor_id: string; actor_name: string; board_id: string; board_title: string; text: string; read: number; branch: string | null }>(`SELECT * FROM notes ORDER BY id DESC LIMIT 30`)
       .toArray()
-      .map((r) => ({ id: r.id, at: r.at, actorId: r.actor_id, actorName: r.actor_name, boardId: r.board_id, boardTitle: r.board_title, text: r.text, read: r.read === 1 }));
+      .map((r) => ({ id: r.id, at: r.at, actorId: r.actor_id, actorName: r.actor_name, boardId: r.board_id, boardTitle: r.board_title, text: r.text, read: r.read === 1, ...(r.branch ? { branch: r.branch } : {}) }));
     const unread = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM notes WHERE read = 0`).one().n;
     return { items, unread, mail: this.mailOn() };
   }

@@ -538,7 +538,7 @@ export class BoardDO extends DurableObject<Env> {
     if ('error' in r) return r;
     const owner = this.meta?.ownerId;
     if (owner && owner !== who.id) {
-      await deliver(this.env, owner, { actorId: who.id, actorName: who.name, boardId: this.id, boardTitle: this.meta!.title, text: `suggested changes: ${r.title}`, at: Date.now() }).catch(() => undefined);
+      await deliver(this.env, owner, { actorId: who.id, actorName: who.name, boardId: this.id, boardTitle: this.meta!.title, text: `suggested changes: ${r.title}`, at: Date.now(), branch }).catch(() => undefined);
     }
     return { proposal: r, updated: false };
   }

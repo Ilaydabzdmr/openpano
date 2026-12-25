@@ -135,3 +135,40 @@ test('arayuz: ana dalda hic kayitli surum yokken de oneri gonderilir', async ({ 
   expect(JSON.stringify(diff.body)).toContain('oneri');
   expect(JSON.stringify(diff.body.files[0].result.entries)).not.toContain('taban');
 });
+
+/** Sahip: bildirime tiklar, oneri dali acilir, sag ustte Merge/Reject gorunur. */
+for (const action of ['Merge', 'Reject'] as const) {
+  test(`arayuz: bildirimden oneri dali acilir, ${action} karari verilir`, async ({ browser }) => {
+    const tag = Date.now().toString(36);
+    const owner = await open(browser, `Sahip6${action}${tag}`);
+    const made = await api<{ id: string }>(owner, 'POST', '/api/projects', { name: `Acik6${tag}`, description: 'x', visibility: 'public' });
+    const pid = made.body.id;
+    await rawSendTo(owner, pid, 'main', [note('k1', 'taban')]);
+    await api(owner, 'POST', `/api/boards/${pid}/vc/commit`, { message: 'taban' });
+    const guest = await open(browser, `Misafir6${action}${tag}`);
+    const s = await api<{ branch: string }>(guest, 'POST', `/api/boards/${pid}/suggest`);
+    const br = s.body.branch;
+    expect(await rawSendTo(guest, pid, br, [note('g1', 'onerimetni')])).toBe('commit');
+    expect((await api(guest, 'POST', `/api/p/${pid}/suggestions`, { title: 'Yeni kart' })).status).toBe(201);
+    // Uye olmayan Merge/Reject gormez.
+    await guest.goto(`/pano/${pid}?dal=${br}`);
+    await expect(guest.getByLabel('Suggestion title')).toBeVisible();
+    await expect(guest.getByTestId('branch-decision')).toHaveCount(0);
+
+    await owner.goto(`/pano/${pid}`);
+    await owner.getByRole('button', { name: /^Notifications/ }).click();
+    await owner.getByRole('link', { name: 'Open suggestion' }).first().click();
+    await expect(owner).toHaveURL(new RegExp(`dal=${br}`));
+    const bar = owner.getByTestId('branch-decision');
+    await expect(bar.getByRole('button', { name: 'Merge' })).toBeVisible();
+    await bar.getByRole('button', { name: action }).click();
+    await expect(owner).not.toHaveURL(/dal=/);
+    await expect(owner.getByText(action === 'Merge' ? 'Merged into Main.' : 'Suggestion rejected.')).toBeVisible();
+    const main = JSON.stringify((await api(owner, 'GET', `/api/boards/${pid}`)).body);
+    if (action === 'Merge') expect(main).toContain('onerimetni');
+    else {
+      expect(main).not.toContain('onerimetni');
+      expect((await api<{ proposals: unknown[] }>(owner, 'GET', `/api/p/${pid}/proposals?state=open`)).body.proposals).toHaveLength(0);
+    }
+  });
+}

@@ -5,7 +5,7 @@ import { authedFetch } from '../auth';
 import { ago } from '../home/api';
 import styles from './NotificationBell.module.css';
 
-type Item = { id: number; at: number; actorName: string; boardId: string; boardTitle: string; text: string; read: boolean };
+type Item = { id: number; at: number; actorName: string; boardId: string; boardTitle: string; text: string; read: boolean; branch?: string };
 type Feed = { items: Item[]; unread: number; mail?: boolean };
 
 const POLL_MS = 45_000;
@@ -120,8 +120,8 @@ export const NotificationBell = () => {
                 <li key={n.id} className={`${styles.item} ${n.read ? '' : styles.fresh}`}>
                   <p className={styles.text}>{n.text}</p>
                   <div className={styles.meta}>
-                    <Link to={`/pano/${n.boardId}`} onClick={() => setOpen(false)}>
-                      Open board
+                    <Link to={n.branch ? `/pano/${n.boardId}?dal=${encodeURIComponent(n.branch)}` : `/pano/${n.boardId}`} onClick={() => setOpen(false)}>
+                      {n.branch ? 'Open suggestion' : 'Open board'}
                     </Link>
                     <span>{ago(n.at)}</span>
                   </div>

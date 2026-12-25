@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { Logo } from '../../ui/Logo';
 import { ProposalHighlight } from './ProposalHighlight';
 import {
@@ -44,6 +44,7 @@ import {
 import { BoardActionsContext, targetKey, type BoardActions, type Target } from '../context';
 import type { VcEvent } from '../../../../shared/protocol';
 import { HistoryPanel } from './HistoryPanel';
+import { BranchDecision } from './BranchDecision';
 import { SuggestBar } from './SuggestBar';
 import { suggestBranch } from '../../../../shared/roles';
 import { SharePanel } from './SharePanel';
@@ -173,6 +174,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
   const isOwner = useAuth().user?.owner === true;
   const guest = me.key === GUEST_KEY;
   const navigate = useNavigate();
+  const location = useLocation();
   const { screenToFlowPosition, getIntersectingNodes, deleteElements, updateNodeData } = useReactFlow<BoardNode, BoardEdge>();
   const [nodes, setNodes, onNodesChange] = useNodesState<BoardNode>(content.nodes);
   const [edges, setEdges, onEdgesChange] = useEdgesState<BoardEdge>(content.edges);
@@ -291,6 +293,11 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
       for (const id of pending) void deleteBoard(id).catch((error: unknown) => console.error('Board delete failed:', error));
     };
   }, []);
+
+  useEffect(() => {
+    const text = (location.state as { notice?: string } | null)?.notice;
+    if (text) setNotice(text);
+  }, [location.key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (!notice) return;
@@ -999,9 +1006,12 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
           <span>
             You are on branch <strong>{branch}</strong>. Changes here do not affect Main.
           </span>
-          <button type="button" className={styles.textButton} onClick={() => navigate(`/pano/${boardId}`)}>
-            Back to Main
-          </button>
+          <span style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
+            {path[0]?.id === boardId ? <BranchDecision boardId={boardId} projectId={projectId} branch={branch} /> : null}
+            <button type="button" className={styles.textButton} onClick={() => navigate(`/pano/${boardId}`)}>
+              Back to Main
+            </button>
+          </span>
         </div>
       ) : null}
       {path[0]?.id === boardId ? <ProposalHighlight projectId={boardId} /> : null}
