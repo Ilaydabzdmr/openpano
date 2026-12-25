@@ -1,3 +1,6 @@
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
 import { expect, test, type Page } from '@playwright/test';
 
 import { homeId, open, rawSendTo, stamp } from './login';
@@ -36,6 +39,8 @@ const measure = async (page: Page, run: () => Promise<void>) => {
   return { ...r, cpuMs: cost };
 };
 
+test.skip(!process.env.PERF, 'olcum yalniz PERF=1 ile');
+
 test('olcum: 80 kartli panoda fare ve kaydirma', async ({ browser }) => {
   test.setTimeout(120_000);
   const page = await open(browser, `Olcum${Math.random().toString(36).slice(2, 6)}`);
@@ -51,7 +56,7 @@ test('olcum: 80 kartli panoda fare ve kaydirma', async ({ browser }) => {
   const cdp = await page.context().newCDPSession(page);
   await cdp.send('Emulation.setCPUThrottlingRate', { rate: Number(process.env.CPU_RATE || 6) });
 
-  await browser.startTracing(page, { path: '/tmp/claude-1000/s/765006941137/scratchpad/trace.json', categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline'] });
+  await browser.startTracing(page, { path: join(tmpdir(), 'openpano-trace.json'), categories: ['devtools.timeline', 'disabled-by-default-devtools.timeline'] });
   const hover = await measure(page, async () => {
     for (let r = 0; r < 4; r++) {
       await page.mouse.move(200, 200 + r * 120);
