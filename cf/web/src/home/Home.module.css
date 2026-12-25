@@ -556,10 +556,23 @@
     radial-gradient(40% 35% at 20% 15%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%),
     radial-gradient(38% 34% at 80% 30%, color-mix(in srgb, var(--peer) 12%, transparent), transparent 70%),
     radial-gradient(45% 38% at 50% 80%, color-mix(in srgb, var(--accent) 8%, color-mix(in srgb, var(--peer) 8%, transparent)), transparent 70%);
-  animation:
-    drift 90s ease-in-out infinite alternate,
-    tint 120s linear infinite;
+  animation: drift 90s ease-in-out infinite alternate;
   will-change: transform;
+}
+/* Ton kayması: filter (hue-rotate) her karede yeniden boyar, bu yüzden ikinci bir ışık katmanını opacity ile karıştırıyoruz; yalnız compositor çalışır. */
+.ambient::after {
+  content: '';
+  position: fixed;
+  inset: -25%;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(40% 35% at 20% 15%, color-mix(in srgb, var(--peer) 14%, transparent), transparent 70%),
+    radial-gradient(38% 34% at 80% 30%, color-mix(in srgb, var(--accent) 12%, transparent), transparent 70%),
+    radial-gradient(45% 38% at 50% 80%, color-mix(in srgb, var(--peer) 10%, transparent), transparent 70%);
+  opacity: 0;
+  animation: tint 120s ease-in-out infinite alternate;
+  will-change: opacity;
 }
 @keyframes drift {
   0% {
@@ -573,16 +586,13 @@
   }
 }
 @keyframes tint {
-  0%,
-  100% {
-    filter: hue-rotate(0deg);
-  }
-  50% {
-    filter: hue-rotate(60deg);
+  to {
+    opacity: 1;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .ambient::before {
+  .ambient::before,
+  .ambient::after {
     animation: none;
   }
 }
