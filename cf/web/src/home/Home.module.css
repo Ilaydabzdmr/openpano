@@ -542,23 +542,45 @@
   position: relative;
   isolation: isolate;
 }
-/* İki yumuşak ışık yavaşça gezinir; arkada nokta ızgarası durur. */
+/* Sadece renk: üç yumuşak ışık çok yavaş gezinir, tonları yavaşça kayar. Nokta yok. */
 .ambient::before {
   content: '';
   position: fixed;
-  inset: 0;
+  inset: -25%;
   z-index: -1;
   pointer-events: none;
   background:
-    radial-gradient(520px 320px at 12% 8%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 70%),
-    radial-gradient(460px 300px at 88% 30%, color-mix(in srgb, var(--peer) 9%, transparent), transparent 70%),
-    radial-gradient(circle, var(--line) 1px, transparent 1.4px) 0 0 / 24px 24px;
-  mask-image: linear-gradient(#000 0, #000 55%, transparent 100%);
-  animation: drift 26s ease-in-out infinite alternate;
+    radial-gradient(40% 35% at 20% 15%, color-mix(in srgb, var(--accent) 14%, transparent), transparent 70%),
+    radial-gradient(38% 34% at 80% 30%, color-mix(in srgb, var(--peer) 12%, transparent), transparent 70%),
+    radial-gradient(45% 38% at 50% 80%, color-mix(in srgb, var(--accent) 8%, color-mix(in srgb, var(--peer) 8%, transparent)), transparent 70%);
+  animation:
+    drift 90s ease-in-out infinite alternate,
+    tint 120s linear infinite;
+  will-change: transform;
 }
 @keyframes drift {
-  to {
-    background-position: 60px 30px, -50px 40px, 12px 12px;
+  0% {
+    transform: translate3d(0, 0, 0) rotate(0deg);
+  }
+  50% {
+    transform: translate3d(4%, 3%, 0) rotate(8deg);
+  }
+  100% {
+    transform: translate3d(-3%, 5%, 0) rotate(-6deg);
+  }
+}
+@keyframes tint {
+  0%,
+  100% {
+    filter: hue-rotate(0deg);
+  }
+  50% {
+    filter: hue-rotate(60deg);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ambient::before {
+    animation: none;
   }
 }
 
@@ -651,14 +673,13 @@
   transform: translateY(2px);
 }
 
-/* Explore: ızgara arka planı ve boş alan davetleri */
+/* Explore: renkli arka plan ve boş alan davetleri */
 .exStage {
   position: relative;
   padding: var(--space-6);
   border: 1px solid var(--line);
   border-radius: var(--radius-lg);
   background:
-    radial-gradient(circle, var(--line) 1px, transparent 1.4px) 0 0 / 22px 22px,
     linear-gradient(180deg, color-mix(in srgb, var(--accent) 4%, var(--bg-2)), var(--bg-2));
   animation: rise var(--duration-slow) var(--ease-out) backwards;
   animation-delay: 160ms;
