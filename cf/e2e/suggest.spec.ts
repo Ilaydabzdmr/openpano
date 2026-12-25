@@ -220,7 +220,7 @@ test('arayuz: Rework oneren kisiye gider, dalda not gorunur, tekrar gonderince s
   await owner.goto(`/pano/${pid}?dal=${br}`);
   await owner.getByRole('button', { name: 'Rework' }).click();
   await owner.getByLabel('What should change?').fill('rengi degistir');
-  await owner.screenshot({ path: '/tmp/claude-1000/s/416400708549/scratchpad/sahip-ust-cubuk.png' });
+  await owner.screenshot({ path: '/tmp/claude-1000/s/275160609562/scratchpad/rework-diyalog.png' });
   await owner.getByRole('button', { name: 'Send back' }).click();
   await expect(owner).not.toHaveURL(/dal=/);
   await expect(owner.getByText('Sent back for rework.')).toBeVisible();
@@ -233,7 +233,7 @@ test('arayuz: Rework oneren kisiye gider, dalda not gorunur, tekrar gonderince s
   await expect(guest).toHaveURL(new RegExp(`dal=${br}`));
   await expect(guest.getByTestId('rework-note')).toContainText('rengi degistir');
   await expect(guest.getByText('ilkhal')).toBeVisible();
-  await guest.screenshot({ path: '/tmp/claude-1000/s/416400708549/scratchpad/onerenin-dali-not.png' });
+  await guest.screenshot({ path: '/tmp/claude-1000/s/275160609562/scratchpad/rework-onerenin-dali.png' });
 
   // Dalda duzenler, tekrar gonderir; sahip yeni bildirim alir ve birlestirebilir.
   expect(await rawSendTo(guest, pid, br, [note('g2', 'ikinci')])).toBe('commit');

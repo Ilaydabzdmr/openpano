@@ -3447,3 +3447,50 @@ input.cardTitle,
   opacity: 0.5;
   cursor: default;
 }
+
+/* Öneren kişinin dalında: "değişiklik istendi" kartı */
+.reworkCard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-3) var(--space-4) 0;
+  padding: var(--space-4);
+  background: var(--card);
+  color: var(--text);
+  border: 1px solid var(--line-2);
+  border-left: 4px solid var(--amber);
+  border-radius: var(--radius-md);
+}
+
+.reworkTag {
+  align-self: flex-start;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-full);
+  background: color-mix(in srgb, var(--amber) 18%, transparent);
+  color: var(--amber);
+  font-size: 12px;
+  font-weight: 700;
+}
+
+.reworkBy {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.reworkQuote {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  background: var(--bg);
+  border-radius: var(--radius-btn);
+  font-size: 15px;
+  line-height: 1.45;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.reworkNext {
+  margin: 0;
+  color: var(--muted);
+  font-size: 13px;
+}

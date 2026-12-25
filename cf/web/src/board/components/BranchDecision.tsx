@@ -73,19 +73,39 @@ export const BranchDecision = ({ boardId, projectId, branch }: Props) => {
         Merge
       </button>
       {view.can.review ? (
-        <span style={{ position: 'relative' }}>
-          <button type="button" className={styles.textButton} disabled={busy} aria-expanded={reworking} onClick={() => setReworking((o) => !o)}>
-            Rework
-          </button>
-          {reworking ? (
-            <span style={{ position: 'absolute', right: 0, top: '100%', zIndex: 30, display: 'flex', flexDirection: 'column', gap: 6, padding: 10, width: 260, background: 'var(--surface, #1a1f2b)', border: '1px solid var(--border, #333)', borderRadius: 8 }}>
-              <textarea aria-label="What should change?" placeholder="What should change? (optional)" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
-              <button type="button" className={styles.historyPrimary} disabled={busy} onClick={rework}>
+        <button type="button" className={styles.textButton} disabled={busy} aria-haspopup="dialog" onClick={() => setReworking(true)}>
+          Rework
+        </button>
+      ) : null}
+      {reworking ? (
+        <div className={styles.decisionScrim} onMouseDown={(e) => e.target === e.currentTarget && setReworking(false)}>
+          <form
+            className={styles.decisionDialog}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="rework-title"
+            data-testid="rework-dialog"
+            onKeyDown={(e) => e.key === 'Escape' && setReworking(false)}
+            onSubmit={(e) => {
+              e.preventDefault();
+              void rework();
+            }}
+          >
+            <h2 id="rework-title" className={styles.decisionTitle}>
+              Send back for rework
+            </h2>
+            <p className={styles.decisionHint}>The author gets a notification with your note and fixes it on their own branch.</p>
+            <textarea className={styles.decisionText} aria-label="What should change?" placeholder="What should change? (optional)" rows={4} maxLength={500} autoFocus value={note} onChange={(e) => setNote(e.target.value)} />
+            <div className={styles.decisionActions}>
+              <button type="button" className={styles.textButton} onClick={() => setReworking(false)}>
+                Cancel
+              </button>
+              <button type="submit" className={styles.historyPrimary} disabled={busy}>
                 Send back
               </button>
-            </span>
-          ) : null}
-        </span>
+            </div>
+          </form>
+        </div>
       ) : null}
       {view.can.close ? (
         <button type="button" className={styles.textButton} disabled={busy} aria-haspopup="dialog" onClick={() => setRejecting(true)}>

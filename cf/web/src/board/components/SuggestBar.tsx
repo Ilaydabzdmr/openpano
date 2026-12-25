@@ -87,13 +87,17 @@ export const SuggestBar = ({ boardId, projectId, branch, mode }: Props) => {
     );
   }
   return (
+    <>
+    {rework ? (
+      <aside className={styles.reworkCard} data-testid="rework-note" aria-label="Requested changes">
+        <span className={styles.reworkTag}>Changes requested</span>
+        <p className={styles.reworkBy}>{rework.by} sent this back to you</p>
+        <blockquote className={styles.reworkQuote}>{rework.note}</blockquote>
+        <p className={styles.reworkNext}>Edit the board below, then send it for review again.</p>
+      </aside>
+    ) : null}
     <div className={styles.branchBanner} role="status" aria-label="Suggestion">
       <span>
-        {rework ? (
-          <span data-testid="rework-note" style={{ marginRight: 12 }}>
-            <strong>{rework.by} asked for changes:</strong> {rework.note}{' '}
-          </span>
-        ) : null}
         You are suggesting changes on <strong>{branch}</strong>. Main stays as it is until the owner approves.
       </span>
       <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
@@ -107,5 +111,6 @@ export const SuggestBar = ({ boardId, projectId, branch, mode }: Props) => {
         {msg ? <span role="alert">{msg}</span> : null}
       </span>
     </div>
+    </>
   );
 };
