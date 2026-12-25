@@ -7,6 +7,12 @@ export const open = async (browser: Browser, name: string, path = '/pano'): Prom
   await page.goto(path);
   await page.getByLabel('Your name').fill(name);
   await page.getByRole('button', { name: /Enter/ }).click();
+  if (path === '/pano') {
+    // Ana pano artık kendiliğinden kurulmaz: testler için açıkça kurulur.
+    await expect(page.getByLabel('Your name')).toHaveCount(0);
+    await homeId(page);
+    await page.goto('/pano');
+  }
   await expect(page.getByLabel('Add card')).toBeVisible();
   return page;
 };

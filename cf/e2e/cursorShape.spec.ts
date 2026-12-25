@@ -9,9 +9,9 @@ test('uzak imlec sekli: kartin ustunde el, bosta ok; yerel imlec ok', async ({ b
   await a.getByRole('button', { name: 'Note' }).click();
   await expect(a.locator('.react-flow__node').first()).toBeVisible();
 
-  // Boşlukta yerel imleç renkli ok (data URL).
+  // Boşlukta yerel imleç renkli ok (PNG data URL).
   const paneCursor = await a.evaluate(() => getComputedStyle(document.querySelector('.react-flow__pane')!, '::before').cursor);
-  expect(paneCursor).toContain('data:image/svg+xml');
+  expect(paneCursor).toContain('data:image/png');
 
   const box = (await a.locator('.react-flow__node').first().boundingBox())!;
   const shape = () => b.locator('svg[data-kind]').first().getAttribute('data-kind');

@@ -30,10 +30,41 @@ export const shapeBody = (kind: CursorKind, color: string): string => {
   }
 };
 
-/** CSS cursor değeri: renkli ok, ucu hotspot; yedek `default`. */
+const cursorCache = new Map<string, string>();
+
+/**
+ * CSS cursor değeri: renkli ok, ucu hotspot; yedek `default`. Renk başına bir kez, canvas ile PNG'ye çizilir
+ * (SVG imleç her değişiminde yeniden çözülür, bazı sistemlerde takılma yapar); canvas yoksa SVG'ye düşer.
+ */
 export const arrowCursorCss = (color: string) => {
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="20" viewBox="0 0 18 20">${shapeBody('arrow', color)}</svg>`;
-  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") 1 1, default`;
+  const hit = cursorCache.get(color);
+  if (hit) return hit;
+  let url = '';
+  try {
+    const canvas = document.createElement('canvas');
+    canvas.width = 18;
+    canvas.height = 20;
+    const ctx = canvas.getContext('2d');
+    if (ctx) {
+      const path = new Path2D(ARROW_PATH);
+      ctx.lineJoin = 'round';
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = '#fff';
+      ctx.fillStyle = color;
+      ctx.stroke(path);
+      ctx.fill(path);
+      url = canvas.toDataURL('image/png');
+    }
+  } catch {
+    url = '';
+  }
+  if (!url) {
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="18" height="20" viewBox="0 0 18 20">${shapeBody('arrow', color)}</svg>`;
+    url = `data:image/svg+xml,${encodeURIComponent(svg)}`;
+  }
+  const css = `url("${url}") 1 1, default`;
+  cursorCache.set(color, css);
+  return css;
 };
 
 /** Fare tuşu basılı değilken imlecin şekli; event.target'tan ucuz hesaplanır. */

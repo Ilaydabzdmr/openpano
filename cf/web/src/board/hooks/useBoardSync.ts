@@ -83,6 +83,9 @@ export const useBoardSync = ({ initial, nodes, edges, setNodes, setEdges, me, on
     return () => window.clearTimeout(t);
   }, [nodes, edges, flush]);
 
+  /** Panoda başka biri var mı: yoksa imleç bilgisini hesaplamaya bile gerek yok. */
+  const hasOthers = useCallback(() => othersHere.current, []);
+
   /** İmleci kısıtlı hızla yayınlar. Panoda başka kimse yoksa hiç göndermez. */
   const sendCursor = useCallback((x: number | null, y: number | null, k?: CursorKind) => {
     if (!othersHere.current || !client.current) return;
@@ -242,7 +245,7 @@ export const useBoardSync = ({ initial, nodes, edges, setNodes, setEdges, me, on
 
   const canSeedY = useCallback((id: string) => client.current?.canSeed(id) ?? false, []);
 
-  return { role, revoked, saveState, peers, connected, cursors, sendCursor, inks, sendInk, getYDoc, canSeedY, yEpoch };
+  return { role, revoked, saveState, peers, connected, cursors, sendCursor, hasOthers, inks, sendInk, getYDoc, canSeedY, yEpoch };
 };
 
 const edgeKey = (e: BoardEdge) => ({ s: e.source, t: e.target, sh: e.sourceHandle ?? null, th: e.targetHandle ?? null, l: e.label ?? null, st: e.data?.style ?? null });

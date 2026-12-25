@@ -198,6 +198,12 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
   const [trashHot, setTrashHot] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
   const pressedRef = useRef(false);
+  // Yalnız panoda başka biri varken hesaplanır; screenToFlowPosition yerleşim okuduğu için fare hareketinde ucuz tutulur.
+  const arrowStyle = useMemo(() => ({ '--cursor-arrow': arrowCursorCss(cursorColor(me.key)) }) as CSSProperties, [me.key]);
+  const emitCursor = (e: { clientX: number; clientY: number; target: EventTarget | null }, pressed: boolean) => {
+    const p = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+    sendCursor(Math.round(p.x), Math.round(p.y), cursorKindAt(e.target, { drawMode, pressed }));
+  };
   const trashRef = useRef<HTMLButtonElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -210,7 +216,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
   const [shareOpen, setShareOpen] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [vcEvent, setVcEvent] = useState<{ n: number; event: VcEvent } | null>(null);
-  const { role, revoked, saveState, peers, connected, cursors, sendCursor, inks, sendInk, getYDoc, canSeedY, yEpoch } = useBoardSync({
+  const { role, revoked, saveState, peers, connected, cursors, sendCursor, hasOthers, inks, sendInk, getYDoc, canSeedY, yEpoch } = useBoardSync({
     branch,
     onVc: (event) => setVcEvent((cur) => ({ n: (cur?.n ?? 0) + 1, event })),
     initial: content,
@@ -711,6 +717,20 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
   const onConnectEnd = (event: MouseEvent | TouchEvent, state: FinalConnectionState) => {
     if (guest || state.isValid || !state.fromNode) return;
     const target = event.target as HTMLElement | null;
+    // Çizgi başka bir kartın GÖVDESİNE bırakıldı (nokta üstüne değil): karta, kaynağa bakan kenarından bağlanır.
+    const overNode = target?.closest<HTMLElement>('.react-flow__node');
+    const overId = overNode?.dataset.id;
+    if (overNode && overId && overId !== state.fromNode.id) {
+      const from = document.querySelector<HTMLElement>(`.react-flow__node[data-id="${CSS.escape(state.fromNode.id)}"]`);
+      if (!from || !nodesRef.current.some((n) => n.id === overId && n.data.kind !== 'drawing')) return;
+      const a = from.getBoundingClientRect();
+      const b = overNode.getBoundingClientRect();
+      const dx = b.left + b.width / 2 - (a.left + a.width / 2);
+      const dy = b.top + b.height / 2 - (a.top + a.height / 2);
+      const facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? Position.Left : Position.Right) : dy > 0 ? Position.Top : Position.Bottom;
+      onConnect({ source: state.fromNode.id, sourceHandle: (state.fromHandle?.id as string | null) ?? null, target: overId, targetHandle: facing });
+      return;
+    }
     if (!target?.classList.contains('react-flow__pane')) return;
     const point = 'changedTouches' in event ? event.changedTouches[0] : event;
     if (!point) return;
@@ -1008,7 +1028,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
         <div
           ref={wrapperRef}
           className={styles.canvas}
-          style={{ '--cursor-arrow': arrowCursorCss(cursorColor(me.key)) } as CSSProperties}
+          style={arrowStyle}
           onDragOver={(e) => {
             if (e.dataTransfer.types.includes(DRAG_MIME) || e.dataTransfer.types.includes('Files')) {
               e.preventDefault();
@@ -1023,8 +1043,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
           }}
           onPointerDownCapture={(e) => {
             pressedRef.current = true;
-            const p = screenToFlowPosition({ x: e.clientX, y: e.clientY });
-            sendCursor(Math.round(p.x), Math.round(p.y), cursorKindAt(e.target, { drawMode, pressed: true }));
+            if (hasOthers()) emitCursor(e, true);
             // Basılıyken harita/video iframe'leri fareyi yutmasın: bırakma (pointerup) iframe'e
             // düşerse React Flow sürüklemenin bittiğini duymaz ve kart elde kalır.
             const el = wrapperRef.current;
@@ -1043,13 +1062,11 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
           }}
           onPointerMove={(e) => {
             if (e.pointerType === 'touch') return;
-            const p = screenToFlowPosition({ x: e.clientX, y: e.clientY });
-            sendCursor(Math.round(p.x), Math.round(p.y), cursorKindAt(e.target, { drawMode, pressed: pressedRef.current }));
+            if (hasOthers()) emitCursor(e, pressedRef.current);
           }}
           onPointerUp={(e) => {
             if (e.pointerType === 'touch') return;
-            const p = screenToFlowPosition({ x: e.clientX, y: e.clientY });
-            sendCursor(Math.round(p.x), Math.round(p.y), cursorKindAt(e.target, { drawMode, pressed: false }));
+            if (hasOthers()) emitCursor(e, false);
           }}
           onPointerLeave={() => sendCursor(null, null)}
           onDoubleClick={(e) => {
@@ -1100,7 +1117,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
             connectionMode={ConnectionMode.Loose}
             deleteKeyCode={null}
             nodesDraggable={!guest}
-            nodesConnectable={!guest}
+            nodesConnectable={!guest && role !== 'viewer' && role !== 'commenter'}
             zoomOnDoubleClick={false}
             elevateNodesOnSelect={false}
             minZoom={0.2}

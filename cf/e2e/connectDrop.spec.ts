@@ -23,7 +23,8 @@ test('kenar noktasindan bosluga cekilen cizgi yeni not acar ve ona baglanir', as
 
   await expect(page.locator('.react-flow__node')).toHaveCount(before + 1);
   await expect(page.locator('.react-flow__edge')).toHaveCount(1);
-  // Yeni not hemen yazmaya açık.
+  // Yeni not hemen yazmaya açık (düzenleyici odağı alınca yazılır).
+  await expect(page.locator('[contenteditable="true"]').last()).toBeFocused();
   await page.keyboard.type('yeni fikir');
   await expect(page.locator('.react-flow__node').last()).toContainText('yeni fikir');
 });
