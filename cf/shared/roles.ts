@@ -36,3 +36,11 @@ export const canRemove = (actor: ProjectRole, target: ProjectRole) => {
   if (actor === 'owner') return true;
   return actor === 'maintainer' && RANK[target] < RANK.maintainer;
 };
+
+/**
+ * Açık projede üye olmayanın öneri dalının adı: kişiye özel ve belli. Sunucu yalnız bu adı, yalnız onun
+ * kendisine yazdırır; ana dala (main) üye olmayan hiçbir yoldan yazamaz. Dal adı kuralı: en çok 40 karakter.
+ */
+export const suggestBranch = (userId: string) => `s-${userId.replace(/[^A-Za-z0-9_-]/g, '')}`.slice(0, 40);
+/** Üyelik gerektirmeyen öneri dalı mı (ad biçimi). */
+export const isSuggestBranch = (name: string) => /^s-[A-Za-z0-9_-]{1,38}$/.test(name);

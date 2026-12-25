@@ -1,0 +1,93 @@
+import { expect, test } from '@playwright/test';
+
+import { api, open, rawSendTo, stamp } from './login';
+
+const note = (id: string, text: string) => ({ type: 'card.create', id, kind: 'note', fields: { pos: { x: 10, y: 10 }, size: { w: 240 }, 'd.text': text }, stamp: stamp(0) });
+
+/** Açık projede üye olmayan ziyaretçi: ana dala yazamaz, kendi öneri dalına yazar, öneriyi sahip birleştirir. */
+test('uye olmayan ziyaretci kendi dalina yazar, sahip birlestirir', async ({ browser }) => {
+  const tag = Date.now().toString(36);
+  const owner = await open(browser, `Sahip${tag}`);
+  const guest = await open(browser, `Misafir${tag}`);
+  const other = await open(browser, `Baska${tag}`);
+  const made = await api<{ id: string }>(owner, 'POST', '/api/projects', { name: `Acik${tag}`, description: 'x', visibility: 'public' });
+  const pid = made.body.id;
+  await rawSendTo(owner, pid, 'main', [note('k1', 'taban')]);
+  await api(owner, 'POST', `/api/boards/${pid}/vc/commit`, { message: 'taban' });
+
+  // Ana dala yazamaz.
+  expect(await rawSendTo(guest, pid, 'main', [note('x1', 'sizma')])).toMatch(/^reject|^error/);
+  // Dal acmadan baska dala da yazamaz; baskasinin kendi dali yok.
+  const s = await api<{ branch: string; created: boolean }>(guest, 'POST', `/api/boards/${pid}/suggest`);
+  expect(s.status).toBe(200);
+  expect(s.body.branch).toMatch(/^s-/);
+  const br = s.body.branch;
+  // Kendi dalina yazar.
+  expect(await rawSendTo(guest, pid, br, [note('g1', 'oneri')])).toBe('commit');
+  // Baskasi o dala yazamaz; ana dal degismedi.
+  expect(await rawSendTo(other, pid, br, [note('y1', 'baskasi')])).toMatch(/^reject|^error/);
+  const main = await api<{ cards: Record<string, unknown> | { id: string }[] }>(owner, 'GET', `/api/boards/${pid}`);
+  expect(JSON.stringify(main.body)).not.toContain('sizma');
+  expect(JSON.stringify(main.body)).not.toContain('oneri');
+  // Uye olmayan vc ile ana dali commit/dal acamaz, oneri dalini disaridan acamaz.
+  expect((await api(guest, 'POST', `/api/boards/${pid}/vc/commit`, { message: 'x' })).status).toBe(403);
+  expect((await api(guest, 'POST', `/api/p/${pid}/proposals`, { title: 'x', branch: br })).status).toBe(403);
+  // Girissiz ziyaretci /suggest ve /suggestions kullanamaz.
+  expect((await api(owner, 'POST', `/api/boards/${pid}/suggest`)).status).toBe(403); // uye
+  expect((await api(owner, 'POST', `/api/p/${pid}/suggestions`, { title: 'x' })).status).toBe(403);
+
+  // Gonder: oneri acilir, sahibe bildirim gider.
+  const sent = await api<{ proposal: { id: number; branch: string; state: string }; updated: boolean }>(guest, 'POST', `/api/p/${pid}/suggestions`, { title: 'Yeni kart', body: 'ekledim' });
+  expect(sent.status).toBe(201);
+  expect(sent.body.proposal.branch).toBe(br);
+  const feed = (await api<{ items: { text: string }[] }>(owner, 'GET', '/api/notifications')).body;
+  expect(feed.items.some((i) => i.text.includes('suggested changes'))).toBe(true);
+  // Yeniden gonderince ikinci oneri acilmaz.
+  const again = await api<{ updated: boolean }>(guest, 'POST', `/api/p/${pid}/suggestions`, { title: 'Yeni kart' });
+  expect(again.status).toBe(200);
+  expect(again.body.updated).toBe(true);
+
+  // Sahip birlestirir (ana dal korumasiz).
+  const list = (await api<{ proposals: { id: number }[] }>(owner, 'GET', `/api/p/${pid}/proposals?state=open`)).body.proposals;
+  expect(list).toHaveLength(1);
+  const n = list[0].id;
+  const view = (await api<{ head: string }>(owner, 'GET', `/api/p/${pid}/proposals/${n}`)).body;
+  const merged = await api(owner, 'POST', `/api/p/${pid}/proposals/${n}/merge`, { head: view.head, picks: [] });
+  expect(merged.status).toBe(200);
+  expect(JSON.stringify((await api(owner, 'GET', `/api/boards/${pid}`)).body)).toContain('oneri');
+  // Birlesmis oneriden sonra dal ana daldan yeniden baslar.
+  const fresh = await api<{ created: boolean }>(guest, 'POST', `/api/boards/${pid}/suggest`);
+  expect(fresh.body.created).toBe(true);
+});
+
+test('girissiz ziyaretci oneri dali acamaz', async ({ browser }) => {
+  const tag = Date.now().toString(36);
+  const owner = await open(browser, `Sahip2${tag}`);
+  const made = await api<{ id: string }>(owner, 'POST', '/api/projects', { name: `Acik2${tag}`, description: 'x', visibility: 'public' });
+  const anon = await (await browser.newContext()).newPage();
+  await anon.goto('/');
+  const r = await anon.evaluate(async (id) => (await fetch(`/api/boards/${id}/suggest`, { method: 'POST' })).status, made.body.id);
+  expect(r).toBe(401);
+});
+
+test('arayuz: Suggest changes dala gecirir, Send for review sahibe oneri acar', async ({ browser }) => {
+  const tag = Date.now().toString(36);
+  const owner = await open(browser, `Sahip3${tag}`);
+  const made = await api<{ id: string }>(owner, 'POST', '/api/projects', { name: `Acik3${tag}`, description: 'x', visibility: 'public' });
+  const pid = made.body.id;
+  await rawSendTo(owner, pid, 'main', [note('k1', 'taban')]);
+  await api(owner, 'POST', `/api/boards/${pid}/vc/commit`, { message: 'taban' });
+  const guest = await open(browser, `Misafir3${tag}`);
+  await guest.goto(`/pano/${pid}`);
+  await expect(guest.getByText('You can only read this board. Want to change something?')).toBeVisible();
+  await guest.getByRole('button', { name: 'Suggest changes' }).click();
+  await expect(guest).toHaveURL(/dal=s-/);
+  await expect(guest.getByLabel('Suggestion title')).toBeVisible();
+  const br = new URL(guest.url()).searchParams.get('dal')!;
+  expect(await rawSendTo(guest, pid, br, [note('g1', 'oneri')])).toBe('commit');
+  await guest.getByLabel('Suggestion title').fill('Benim onerim');
+  await guest.getByRole('button', { name: 'Send for review' }).click();
+  await expect(guest.getByText('Sent. The owner will review your suggestion.')).toBeVisible();
+  const open_ = (await api<{ proposals: { title: string; authorName: string }[] }>(owner, 'GET', `/api/p/${pid}/proposals?state=open`)).body.proposals;
+  expect(open_.map((p) => p.title)).toEqual(['Benim onerim']);
+});

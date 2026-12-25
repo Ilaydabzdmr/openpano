@@ -2,7 +2,7 @@
 // istemcinin söylediği rol/kimliğe güvenilmez. Proje yoksa (M8 öncesi pano) ilk erişimde tembel kurulur:
 // proje kimliği = kök panonun kimliği, sahip = kök panonun sahibi. Eski BoardDO verisine dokunulmaz.
 
-import { canEdit, canManage, type ProjectRole } from '../shared/roles';
+import { canEdit, canManage, suggestBranch, type ProjectRole } from '../shared/roles';
 import type { BoardMeta } from '../shared/protocol';
 import { checkLimit } from './limits';
 import type { Env } from './index';
@@ -43,11 +43,11 @@ export const projectAccess = async (env: Env, projectId: string, user: User | nu
 };
 
 /** Panonun varlığı + projedeki rol. */
-export const boardAccess = async (env: Env, id: string, user: User | null): Promise<{ meta: BoardMeta; role: ProjectRole } | Response> => {
+export const boardAccess = async (env: Env, id: string, user: User | null): Promise<{ meta: BoardMeta; role: ProjectRole; member: boolean } | Response> => {
   const meta = await boardStub(env, id).getMeta();
   if (!meta) return fail(404, 'no such board');
   const acc = await projectAccess(env, meta.rootId, user, meta.id === meta.rootId ? meta : undefined);
-  return acc instanceof Response ? acc : { meta, role: acc.role };
+  return acc instanceof Response ? acc : { meta, role: acc.role, member: acc.member };
 };
 
 const readJson = async (req: Request): Promise<Record<string, unknown>> => {
@@ -81,7 +81,7 @@ export const handleProjectRoute = async (req: Request, env: Env, user: User | nu
     return json(r);
   }
 
-  const m = /^\/api\/p\/([A-Za-z0-9_-]{1,64})(?:\/(members|invites|invite-emails|join-requests|tree|files|raw|proposals)(?:\/([A-Za-z0-9_-]{1,64}))?(?:\/(approve|reject|diff|comments|reviews|merge|close|reopen))?)?$/.exec(path);
+  const m = /^\/api\/p\/([A-Za-z0-9_-]{1,64})(?:\/(members|invites|invite-emails|join-requests|tree|files|raw|proposals|suggestions)(?:\/([A-Za-z0-9_-]{1,64}))?(?:\/(approve|reject|diff|comments|reviews|merge|close|reopen))?)?$/.exec(path);
   if (!m) return null;
   const [, pid, sub, arg, action] = m;
   const acc = await projectAccess(env, pid, user);
@@ -153,6 +153,30 @@ export const handleProjectRoute = async (req: Request, env: Env, user: User | nu
     return serveRaw(await root.fileBody(arg ?? ''), arg ?? '', url.searchParams.get('name'));
   }
 
+  // Açık projede üye olmayan girişli ziyaretçinin önerisi: kendi dalını gönderir (ana dala yazmaz); sahip /proposals'tan inceler.
+  if (sub === 'suggestions') {
+    if (arg || action) return fail(404, 'not found');
+    if (!user) return fail(401, 'sign in required');
+    if (acc.member) return fail(403, 'members open a proposal from their own branch');
+    const root = boardStub(env, pid);
+    const branch = suggestBranch(user.id);
+    if (method !== 'POST') return fail(405, 'method not allowed');
+    const over = await checkLimit(env, 'review', user.id);
+    if (over) return over;
+    const b = await readJson(req);
+    const r = await root.propSuggest({ title: b.title, body: b.body, branch }, { id: user.id, name: user.name });
+    return isPErr(r) ? json({ error: r.error, code: r.code }, r.status) : json(r, r.updated ? 200 : 201);
+  }
+
+  // Açık projede girişli herkes sahibi ve katkıcıları (yalnız ad + rol) görür; kapalı projede üye olmayan zaten 404 alır.
+  if (sub === 'members' && !arg && method === 'GET' && user && !acc.member) {
+    const merged = await boardStub(env, pid).propList('merged');
+    const seen = new Set<string>();
+    const contributors = isPErr(merged) ? [] : merged.proposals.filter((q) => (seen.has(q.authorId) ? false : (seen.add(q.authorId), true))).map((q) => ({ userId: q.authorId, name: q.authorName, role: 'contributor' }));
+    const members = (await p.members()).map((m) => ({ userId: m.userId, name: m.name, role: m.role }));
+    return json({ me: user.id, role: null, members: [...members, ...contributors.filter((c) => !members.some((m) => m.userId === c.userId))] });
+  }
+
   // Geri kalanı yalnız üyeler içindir.
   if (!user || !acc.member) return fail(403, 'forbidden');
 
@@ -186,7 +210,8 @@ export const handleProjectRoute = async (req: Request, env: Env, user: User | nu
   }
 
   if (sub === 'members') {
-    if (!arg) return method === 'GET' ? (!acc.member ? fail(403, 'members only') : json({ me: user.id, role: acc.role, members: await p.members(), ...(canManage(acc.role) ? { pendingRequests: await p.pendingRequests() } : {}) })) : fail(405, 'method not allowed');
+    if (!arg && method === 'GET') return json({ me: user.id, role: acc.role, members: await p.members(), ...(canManage(acc.role) ? { pendingRequests: await p.pendingRequests() } : {}) });
+    if (!arg) return fail(405, 'method not allowed');
     if (!USER.test(arg)) return fail(400, 'bad user');
     if (method === 'PATCH') {
       const r = await p.setRole(user.id, arg, (await readJson(req)).role);

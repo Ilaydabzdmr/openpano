@@ -14,7 +14,7 @@ import { contentOf, emptyContent, diffContent, merge3, nextServerStamp, reconcil
 import { Doc, type Commit, type DocJSON, type Op, type Touch } from '../shared/doc';
 import { validInk } from '../shared/ink';
 import { CURSOR_KINDS, PROTOCOL_VERSION, type BoardMeta, type CursorKind, type ClientMsg, type Peer, type ServerMsg, type VcEvent } from '../shared/protocol';
-import { canEdit, isRole, type ProjectRole } from '../shared/roles';
+import { canEdit, isRole, isSuggestBranch, type ProjectRole } from '../shared/roles';
 import { LIMITS } from '../shared/specs';
 import { Bucket } from '../shared/bucket';
 import { NODE_ID, makeStamp, parseStamp } from '../shared/stamp';
@@ -29,7 +29,7 @@ import { BOARD_PATH, defaultDiffers, type DiffResult, type Side } from '../share
 import { latestByReviewer, mergeVerdict, canCommentProposal, canOpenProposal, canReviewProposal, type Verdict } from '../shared/proposalRules';
 import { ProposalStore, type Comment, type PErr, type Proposal, type PState, type Review } from './proposals';
 
-type Session = { client: string; user: string; name: string; avatar?: string; hello: boolean; br: string; role?: ProjectRole; gone?: boolean };
+type Session = { client: string; user: string; name: string; avatar?: string; hello: boolean; br: string; role?: ProjectRole; gone?: boolean; suggest?: boolean };
 type StoredMeta = { title: string; parentId: string | null; rootId: string; ownerId: string | null; ownerName: string | null };
 type Entry = { doc: Doc; seq: number };
 export type VcErr = { error: string; status: number };
@@ -39,7 +39,8 @@ const err = (error: string, status = 400): VcErr => ({ error, status });
 const MAX_DELTA = 2000;
 const CLIENT_TTL_MS = 24 * 3600 * 1000;
 export const MAIN = 'main';
-export const MAX_BRANCHES = 20;
+export const MAX_SUGGEST_BRANCHES = 10;
+const MAX_BRANCHES = 20;
 export const BRANCH_NAME = /^[A-Za-z0-9][A-Za-z0-9_.-]{0,39}$/;
 const HASH = /^[0-9a-f]{64}$/;
 /** Dal kurulurken satırların `created` damgası: her gerçek damgadan küçük. */
@@ -478,6 +479,54 @@ export class BoardDO extends DurableObject<Env> {
     return { proposals: this.props.list(s).map((p) => ({ ...p, head: p.state === 'merged' ? p.headHash : this.headOf(p.branch), comments: this.props.commentCount(p.id) })) };
   }
 
+  // ---- açık projede üye olmayanın önerileri (yalnız kök pano; kendi dalı, ana dal korunur) ----
+
+  /** Kişinin öneri dalını hazırlar: yoksa ana daldan açar; önerisi birleştiyse yeniden ana daldan başlatır. */
+  async vcSuggest(name: string, author: string): Promise<{ branch: string; created: boolean; proposal: Proposal | null } | VcErr> {
+    const g = this.propGate();
+    if (g) return err('suggestions work on the project root board', 409);
+    if (!isSuggestBranch(name)) return err('bad branch name');
+    let created = false;
+    if (this.branchExists(name) && !this.props.openFor(name)) {
+      const head = this.headOf(name);
+      if (head && this.props.list('merged').some((p) => p.branch === name && p.headHash === head)) {
+        const del = await this.vcDeleteBranch(name, author);
+        if ('error' in del) return del;
+      }
+    }
+    if (!this.branchExists(name)) {
+      const n = this.sql.exec<{ n: number }>(`SELECT COUNT(*) AS n FROM branches WHERE name LIKE 's-%'`).one().n ?? 0;
+      if (n >= MAX_SUGGEST_BRANCHES) return err('too many open suggestions on this board', 409);
+      const r = await this.vcBranch(name, MAIN, author);
+      if ('error' in r) return r;
+      created = true;
+    }
+    return { branch: name, created, proposal: this.props.openFor(name) };
+  }
+
+  /** Öneriyi gönderir: dalı commit'ler, açık öneri yoksa açar (varsa yeni uçla günceller) ve sahibe bildirir. */
+  async propSuggest(input: { title: unknown; body: unknown; branch: string }, who: { id: string; name: string }): Promise<{ proposal: Proposal; updated: boolean } | PErr> {
+    const g = this.propGate();
+    if (g) return g;
+    const branch = input.branch;
+    if (!isSuggestBranch(branch) || !this.branchExists(branch)) return this.pe(404, 'no_branch', 'open Suggest changes first');
+    const c = await this.vcCommit(branch, 'Suggested changes', who.name);
+    if ('error' in c) return this.pe(c.status, 'commit_failed', c.error);
+    const head = this.headOf(branch);
+    const main = this.headOf(MAIN);
+    if (!head || !main) return this.pe(409, 'no_commit', 'both branches need at least one version');
+    if (this.repo.mergeBase(main, head) === head) return this.pe(409, 'up_to_date', 'you have not changed anything yet');
+    const open = this.props.openFor(branch);
+    if (open) return { proposal: open, updated: true };
+    const r = this.props.open({ title: input.title, body: input.body, branch }, who, Date.now());
+    if ('error' in r) return r;
+    const owner = this.meta?.ownerId;
+    if (owner && owner !== who.id) {
+      await deliver(this.env, owner, { actorId: who.id, actorName: who.name, boardId: this.id, boardTitle: this.meta!.title, text: `suggested changes: ${r.title}`, at: Date.now() }).catch(() => undefined);
+    }
+    return { proposal: r, updated: false };
+  }
+
   async propOpen(input: { title: unknown; body: unknown; branch: unknown }, who: { id: string; name: string; role: ProjectRole }): Promise<Proposal | PErr> {
     const g = this.propGate();
     if (g) return g;
@@ -703,7 +752,7 @@ export class BoardDO extends DurableObject<Env> {
     const dec = (h: string) => decodeURIComponent(req.headers.get(h) ?? '');
     const role = dec('X-Pano-Role');
     if (!isRole(role)) return new Response('forbidden', { status: 403 }); // Worker rolü ProjectDO'dan okuyup ekler; yoksa bağlantı kurulmaz
-    const session: Session = { client: '', user: dec('X-Pano-User'), name: dec('X-Pano-Name'), avatar: dec('X-Pano-Avatar') || undefined, hello: false, br, role };
+    const session: Session = { client: '', user: dec('X-Pano-User'), name: dec('X-Pano-Name'), avatar: dec('X-Pano-Avatar') || undefined, hello: false, br, role, suggest: req.headers.get('X-Pano-Suggest') === '1' && isSuggestBranch(br) };
     const pair = new WebSocketPair();
     this.ctx.acceptWebSocket(pair[1]);
     pair[1].serializeAttachment(session);
@@ -807,7 +856,7 @@ export class BoardDO extends DurableObject<Env> {
         return;
       }
       case 'rename':
-        if (typeof msg.title === 'string' && canEdit(session.role)) await this.rename(msg.title);
+        if (typeof msg.title === 'string' && canEdit(session.role) && !session.suggest) await this.rename(msg.title);
         return;
       default:
         return; // knock/admit/... M7 parça 3'te (kapı)
@@ -845,7 +894,7 @@ export class BoardDO extends DurableObject<Env> {
     session.hello = true;
     ws.serializeAttachment(session);
     // Geçmişte kimliği ada çevirmek için: yazabilen herkesin son görünen adı.
-    if (canEdit(session.role) && session.user)
+    if (canEdit(session.role) && session.user && !session.suggest)
       this.sql.exec(`INSERT OR REPLACE INTO people (user, name, avatar, at) VALUES (?, ?, ?, ?)`, session.user, session.name || 'Someone', session.avatar ?? null, Date.now());
     const since = typeof msg.since === 'number' ? msg.since : null;
     const base = { v: PROTOCOL_VERSION, seq: e.seq, you: session.user, role: session.role ?? 'viewer', board: this.boardMeta() };
@@ -888,7 +937,7 @@ export class BoardDO extends DurableObject<Env> {
     });
     e.seq = commit.seq;
     this.broadcast({ t: 'commit', commit }, undefined, session.br);
-    void this.noteWrite(session.user, session.name, undefined, now);
+    if (!session.suggest) void this.noteWrite(session.user, session.name, undefined, now); // öneri dalı sahibe ziyaret bildirimi açmaz; öneri gönderilince bildirim gider
   }
 
   // ---- ziyaretler: bir kişinin bir panodaki yazma serisi tek bildirim olur ----

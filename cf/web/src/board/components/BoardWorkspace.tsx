@@ -44,6 +44,8 @@ import {
 import { BoardActionsContext, targetKey, type BoardActions, type Target } from '../context';
 import type { VcEvent } from '../../../../shared/protocol';
 import { HistoryPanel } from './HistoryPanel';
+import { SuggestBar } from './SuggestBar';
+import { suggestBranch } from '../../../../shared/roles';
 import { SharePanel } from './SharePanel';
 import { useBoardSync, type SaveState } from '../hooks/useBoardSync';
 import { useHistory } from '../hooks/useHistory';
@@ -236,6 +238,20 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
   });
   const projectId = path[0]?.id ?? content.meta.id;
   const canManage = role === 'owner' || role === 'maintainer';
+  // Açık projede üye olmayan girişli ziyaretçi mi? (üyelik proje sayfasından: üye değilse role null)
+  const [visitor, setVisitor] = useState(false);
+  useEffect(() => {
+    if (guest || role !== 'viewer' || branch !== 'main') return;
+    let live = true;
+    authedFetch(`/api/p/${encodeURIComponent(projectId)}`)
+      .then((r) => (r.ok ? (r.json() as Promise<{ role: string | null }>) : null))
+      .then((d) => live && setVisitor(d?.role === null))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [guest, role, branch, projectId]);
+  const suggesting = !guest && branch === suggestBranch(me.key);
   useEffect(() => {
     if (!canManage || guest) return;
     let live = true;
@@ -967,7 +983,8 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
         }
       />
 
-      {branch !== 'main' ? (
+      {suggesting && path[0]?.id === boardId ? <SuggestBar boardId={boardId} projectId={projectId} branch={branch} mode="send" /> : null}
+      {branch !== 'main' && !suggesting ? (
         <div className={styles.branchBanner} role="status">
           <span>
             You are on branch <strong>{branch}</strong>. Changes here do not affect Main.
@@ -1162,6 +1179,8 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
           You are viewing this project read-only.{' '}
           <Link to={`/p/${path[0]?.id ?? boardId}`}>Project page</Link>
         </p>
+      ) : visitor && role === 'viewer' && branch === 'main' && path[0]?.id === boardId ? (
+        <SuggestBar boardId={boardId} projectId={projectId} branch={branch} mode="start" />
       ) : role === 'viewer' || role === 'commenter' ? (
         <p className={styles.historyNote} role="status" style={{ position: 'fixed', left: 12, bottom: 12, zIndex: 20 }}>
           You can only read this board ({role === 'viewer' ? 'viewer' : 'commenter'}).

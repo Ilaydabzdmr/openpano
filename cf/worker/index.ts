@@ -12,7 +12,7 @@ import { ProjectDO } from './project';
 import { DirectoryDO } from './directory';
 import { explore, projects } from './home';
 import { boardAccess, handleProjectRoute, project, projectAccess } from './projects';
-import { canEdit } from '../shared/roles';
+import { canEdit, suggestBranch } from '../shared/roles';
 import { checkLimit, type LimitEnv } from './limits';
 import { handlePreview } from './preview';
 import { parsePicks } from './picks';
@@ -166,14 +166,14 @@ export default {
     if (user && path === '/api/boards/summary' && req.method === 'POST') return summaries(req, env, user);
     if (user && path === '/api/boards' && req.method === 'POST') return createBoard(req, env, user);
 
-    const m = /^\/api\/boards\/([^/]+)(?:\/(path|ws|vc\/[a-z]+|history\/[A-Za-z0-9_-]{1,64}))?$/.exec(path);
+    const m = /^\/api\/boards\/([^/]+)(?:\/(path|ws|suggest|vc\/[a-z]+|history\/[A-Za-z0-9_-]{1,64}))?$/.exec(path);
     if (!m || !ID.test(m[1])) return fail(404, 'not found');
     const [, id, sub] = m;
     const stub = board(env, id);
     // Yetki: panonun projesindeki rol ProjectDO'dan okunur (eski panolar için proje tembel kurulur).
     const acc = await boardAccess(env, id, user);
     if (acc instanceof Response) return acc;
-    const { meta: boardMeta, role } = acc;
+    const { meta: boardMeta, role, member } = acc;
     const writing = req.method !== 'GET';
     // Girişsiz yalnız açık projeyi okur (yukarıdaki süzgeç yazmayı zaten 401'ler); kimlik gerektiren yerlerde misafir.
     const actor: User = user ?? { id: `anon-${crypto.randomUUID().slice(0, 8)}`, name: 'Guest', email: null };
@@ -187,8 +187,12 @@ export default {
       headers.set('X-Pano-User', encodeURIComponent(actor.id));
       headers.set('X-Pano-Name', encodeURIComponent(actor.name));
       headers.set('X-Pano-Avatar', encodeURIComponent(actor.avatarUrl ?? ''));
-      headers.set('X-Pano-Branch', url.searchParams.get('branch') ?? MAIN);
-      headers.set('X-Pano-Role', role); // istemcinin gönderdiği X-Pano-* başlıkları burada ezilir
+      const wsBranch = url.searchParams.get('branch') ?? MAIN;
+      // Açık projede üye olmayan YALNIZ kendi öneri dalına yazabilir (o bağlantıda editor); ana dalda hep viewer kalır.
+      const own = !!user && !member && role === 'viewer' && wsBranch === suggestBranch(user.id);
+      headers.set('X-Pano-Branch', wsBranch);
+      headers.set('X-Pano-Role', own ? 'editor' : role); // istemcinin gönderdiği X-Pano-* başlıkları burada ezilir
+      headers.set('X-Pano-Suggest', own ? '1' : '');
       await project(env, boardMeta.rootId).addBoard(id, boardMeta.parentId, boardMeta.title); // açık WS'leri kapatabilmek için pano projeye kayıtlı olsun
       return stub.fetch(new Request(req, { headers }));
     }
@@ -210,6 +214,14 @@ export default {
       const missing = [h.created, h.edited, h.moved, ...h.events].some((e) => e && !e.srv && !h.names[e.user]);
       if (missing) for (const m of await project(env, boardMeta.rootId).members()) h.names[m.userId] ??= { name: m.name };
       return json(h);
+    }
+    // Açık projede üye olmayanın öneri dalını açar (yoksa ana panodan kurar). Yalnız girişli, yalnız üye olmayan.
+    if (sub === 'suggest') {
+      if (req.method !== 'POST') return fail(405, 'method not allowed');
+      if (!user) return fail(401, 'sign in required');
+      if (member) return fail(403, 'members edit the board or open a proposal');
+      const r = await stub.vcSuggest(suggestBranch(user.id), user.name);
+      return 'error' in r ? fail(r.status, r.error) : json(r);
     }
     if (sub?.startsWith('vc/')) {
       if (writing && !canEdit(role)) return fail(403, 'read only');
