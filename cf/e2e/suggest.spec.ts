@@ -80,7 +80,7 @@ test('arayuz: Suggest changes dala gecirir, Send for review sahibe oneri acar', 
   const guest = await open(browser, `Misafir3${tag}`);
   await guest.goto(`/pano/${pid}`);
   await expect(guest.getByText('You can only read this board. Want to change something?')).toBeVisible();
-  await guest.getByRole('button', { name: 'Suggest changes' }).click();
+  await guest.getByRole('status').getByRole('button', { name: 'Suggest changes' }).click();
   await expect(guest).toHaveURL(/dal=s-/);
   await expect(guest.getByLabel('Suggestion title')).toBeVisible();
   const br = new URL(guest.url()).searchParams.get('dal')!;
@@ -90,4 +90,22 @@ test('arayuz: Suggest changes dala gecirir, Send for review sahibe oneri acar', 
   await expect(guest.getByText('Sent. The owner will review your suggestion.')).toBeVisible();
   const open_ = (await api<{ proposals: { title: string; authorName: string }[] }>(owner, 'GET', `/api/p/${pid}/proposals?state=open`)).body.proposals;
   expect(open_.map((p) => p.title)).toEqual(['Benim onerim']);
+});
+
+test('arayuz: sag ustteki Suggest changes de dala gecirir, uyede ve dalda gorunmez', async ({ browser }) => {
+  const tag = Date.now().toString(36);
+  const owner = await open(browser, `Sahip4${tag}`);
+  const made = await api<{ id: string }>(owner, 'POST', '/api/projects', { name: `Acik4${tag}`, description: 'x', visibility: 'public' });
+  const pid = made.body.id;
+  await rawSendTo(owner, pid, 'main', [note('k1', 'taban')]);
+  await owner.goto(`/pano/${pid}`);
+  await expect(owner.getByText('taban')).toBeVisible();
+  await expect(owner.getByRole('button', { name: 'Suggest changes' })).toHaveCount(0);
+  const guest = await open(browser, `Misafir4${tag}`);
+  await guest.goto(`/pano/${pid}`);
+  const top = guest.locator('header').getByRole('button', { name: 'Suggest changes' });
+  await expect(top).toBeVisible();
+  await top.click();
+  await expect(guest).toHaveURL(/dal=s-/);
+  await expect(guest.getByRole('button', { name: 'Suggest changes' })).toHaveCount(0);
 });

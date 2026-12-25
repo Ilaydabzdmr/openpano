@@ -961,6 +961,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
                 <AvatarStack people={others.map((p) => ({ name: p.name, src: p.avatarUrl }))} max={4} moreLabel={(n) => `+${n}`} />
               </div>
             ) : null}
+            {visitor && role === 'viewer' && branch === 'main' && path[0]?.id === boardId ? <SuggestBar boardId={boardId} projectId={projectId} branch={branch} mode="top" /> : null}
             {guest ? null : <NotificationBell />}
             <button type="button" className={styles.textButton} onClick={() => setHistoryOpen((o) => !o)} aria-pressed={historyOpen} title="Version history and branches">
               History{branch !== 'main' ? ` · ${branch}` : ''}

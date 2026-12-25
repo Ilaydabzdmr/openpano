@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { authedFetch } from '../../auth';
 import styles from './Board.module.css';
 
-type Props = { boardId: string; projectId: string; branch: string; mode: 'start' | 'send' };
+type Props = { boardId: string; projectId: string; branch: string; mode: 'start' | 'send' | 'top' };
 
 const post = async (path: string, body?: unknown): Promise<{ ok: boolean; status: number; data: Record<string, any> | null }> => {
   const res = await authedFetch(path, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
@@ -37,6 +37,16 @@ export const SuggestBar = ({ boardId, projectId, branch, mode }: Props) => {
     else setMsg(r.data?.code === 'up_to_date' ? 'Change something first, then send it.' : String(r.data?.error ?? 'Could not send.'));
   };
 
+  if (mode === 'top') {
+    return (
+      <>
+        <button type="button" className={styles.historyPrimary} disabled={busy} onClick={start} title="Start your own suggestion branch">
+          Suggest changes
+        </button>
+        {msg ? <span role="alert">{msg}</span> : null}
+      </>
+    );
+  }
   if (mode === 'start') {
     return (
       <p className={styles.historyNote} role="status" style={{ position: 'fixed', left: 12, bottom: 12, zIndex: 20 }}>
