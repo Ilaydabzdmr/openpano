@@ -525,6 +525,9 @@
 .menuItem[data-danger]:focus-visible {
   background: var(--tint-bad);
 }
+.menuPeople { padding: 6px 12px; min-width: 200px; max-height: 220px; overflow: auto; font-size: 12px; }
+.menuHead { font-weight: 600; padding: 2px 0; }
+.menuPerson { display: flex; justify-content: space-between; gap: 16px; padding: 2px 0; opacity: 0.85; }
 .menuSep {
   height: 1px;
   margin: var(--space-1) 0;

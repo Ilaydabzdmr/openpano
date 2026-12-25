@@ -180,12 +180,14 @@ test('sag tik menusu: sahip yeniden adlandirir, aciklama degistirir, adini yazip
   const inv = await invitePath(owner, id, 'editor');
   expect((await api(member, 'POST', `/api/invites/${inv.replace('/join/', '')}/accept`)).status).toBeLessThan(300);
 
-  // uye: kart var ama sag tik tarayicinin kendi menusune kalir, bizim menu acilmaz
+  // uye: kendi menumuz acilir ama Rename/Delete yok (ayrintisi contextMenu.spec.ts'te)
   await member.reload();
   const mcard = member.getByTestId('project-card').filter({ hasText: `Menu${tag}` });
   await expect(mcard).toHaveCount(1);
   await mcard.click({ button: 'right' });
-  await expect(member.getByRole('menu')).toHaveCount(0);
+  await expect(member.getByRole('menu')).toHaveCount(1);
+  await expect(member.getByRole('menuitem', { name: 'Rename' })).toHaveCount(0);
+  await member.keyboard.press('Escape');
   expect((await api(member, 'PATCH', `/api/p/${id}`, { name: 'olmaz' })).status).toBe(403);
   expect((await api(member, 'DELETE', `/api/p/${id}`)).status).toBe(403);
 

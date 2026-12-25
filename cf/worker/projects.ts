@@ -186,7 +186,7 @@ export const handleProjectRoute = async (req: Request, env: Env, user: User | nu
   }
 
   if (sub === 'members') {
-    if (!arg) return method === 'GET' ? json({ me: user.id, role: acc.role, members: await p.members(), ...(canManage(acc.role) ? { pendingRequests: await p.pendingRequests() } : {}) }) : fail(405, 'method not allowed');
+    if (!arg) return method === 'GET' ? (!acc.member ? fail(403, 'members only') : json({ me: user.id, role: acc.role, members: await p.members(), ...(canManage(acc.role) ? { pendingRequests: await p.pendingRequests() } : {}) })) : fail(405, 'method not allowed');
     if (!USER.test(arg)) return fail(400, 'bad user');
     if (method === 'PATCH') {
       const r = await p.setRole(user.id, arg, (await readJson(req)).role);

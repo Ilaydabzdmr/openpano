@@ -1,11 +1,11 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { ApiError, deleteProject, updateProject, type Project } from './api';
+import { ApiError, deleteProject, leaveProject, projectMembers, ROLE_LABEL, updateProject, type PersonRow, type Project } from './api';
 import homeStyles from './Home.module.css';
 import styles from './Project.module.css';
 
-/* Sağ tık menüsü: yalnız projenin sahibine açılır (sunucu da PATCH/DELETE'i yalnız owner'a verir). */
+/* Sağ tık menüsü: herkese kendi menüsünü açar. Sahip ve üyeler görünür; Rename/Delete yalnız owner'a (sunucu da PATCH/DELETE'i yalnız owner'a verir). */
 
 export type MenuAt = { project: Project; x: number; y: number };
 type Mode = 'rename' | 'describe' | 'delete' | null;
@@ -16,6 +16,33 @@ const useEscape = (onClose: () => void) =>
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+
+/** Sahip ve üyeler: yalnız üyeye görünür (sunucu üye olmayana 403 verir, o zaman liste boş kalır). */
+export const People = ({ projectId, owner }: { projectId: string; owner?: string }) => {
+  const [rows, setRows] = useState<PersonRow[] | null>(null);
+  useEffect(() => {
+    let live = true;
+    projectMembers(projectId).then(
+      (r) => live && setRows(r.members),
+      () => live && setRows([]),
+    );
+    return () => {
+      live = false;
+    };
+  }, [projectId]);
+  return (
+    <div className={homeStyles.menuPeople} data-testid="menu-people">
+      <div className={homeStyles.menuHead}>Owner: {owner ?? rows?.find((m) => m.role === 'owner')?.name ?? '...'}</div>
+      {rows === null ? <div className={homeStyles.menuHead}>Loading members...</div> : null}
+      {rows?.filter((m) => m.role !== 'owner').map((m) => (
+        <div key={m.userId} className={homeStyles.menuPerson}>
+          <span>{m.name}</span>
+          <span>{ROLE_LABEL[m.role] ?? m.role}</span>
+        </div>
+      ))}
+    </div>
+  );
+};
 
 export const ProjectMenu = ({
   at,
@@ -68,6 +95,16 @@ export const ProjectMenu = ({
   }, [mode, onClose]);
 
   const p = at.project;
+  const isOwner = p.myRole === 'owner';
+  const leave = async () => {
+    try {
+      const m = await projectMembers(p.id);
+      await leaveProject(p.id, m.me);
+      onDeleted(p.id);
+    } finally {
+      onClose();
+    }
+  };
   if (mode === 'rename' || mode === 'describe')
     return <EditDialog project={p} focus={mode} onClose={onClose} onSaved={(patch) => (onChanged(p.id, patch), onClose())} />;
   if (mode === 'delete') return <DeleteDialog project={p} onClose={onClose} onDeleted={() => (onDeleted(p.id), onClose())} />;
@@ -80,10 +117,12 @@ export const ProjectMenu = ({
   return (
     <div ref={box} className={homeStyles.menu} role="menu" aria-label={`${p.name} actions`} style={pos} onContextMenu={(e) => e.preventDefault()}>
       {item('Open', () => navigate(`/p/${p.id}`))}
-      {item('Rename', () => setMode('rename'))}
-      {item('Edit description', () => setMode('describe'))}
+      {isOwner ? item('Rename', () => setMode('rename')) : null}
+      {isOwner ? item('Edit description', () => setMode('describe')) : null}
       <div className={homeStyles.menuSep} role="separator" />
-      {item('Delete project', () => setMode('delete'), true)}
+      <People projectId={p.id} owner={p.owner?.name} />
+      <div className={homeStyles.menuSep} role="separator" />
+      {isOwner ? item('Delete project', () => setMode('delete'), true) : p.myRole ? item('Leave project', () => void leave(), true) : null}
     </div>
   );
 };

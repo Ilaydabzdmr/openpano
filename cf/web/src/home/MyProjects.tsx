@@ -65,7 +65,7 @@ export const MyProjects = () => {
       ) : (
         <div className={styles.grid}>
           {shown.map((p) => (
-            <ProjectCard key={p.id} project={p} variant="mine" onMenu={p.myRole === 'owner' ? (x, y) => setMenu({ project: p, x, y }) : undefined} />
+            <ProjectCard key={p.id} project={p} variant="mine" onMenu={(x, y) => setMenu({ project: p, x, y })} />
           ))}
           <Link to="/yeni" className={styles.newCard}>
             + New project
