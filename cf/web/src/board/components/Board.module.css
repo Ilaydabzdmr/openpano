@@ -3114,3 +3114,151 @@ input.cardTitle,
   background: var(--accent);
   vertical-align: middle;
 }
+
+/* Başkasının çizmekte olduğu çizgi: tıklamayı engellemez. */
+.remoteInk {
+  position: absolute;
+  left: 0;
+  top: 0;
+  overflow: visible;
+  pointer-events: none;
+  opacity: 0.85;
+}
+
+/* Kalem: tam renk seçici */
+.penCustom {
+  padding: 0;
+  border: 0;
+}
+
+.penCustomWrap {
+  position: relative;
+}
+
+.fullColor {
+  position: absolute;
+  z-index: 40;
+  left: calc(100% + 14px);
+  top: -8px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  width: 220px;
+  padding: 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--card);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.16);
+}
+
+.fullColorArea {
+  position: relative;
+  height: 140px;
+  border-radius: 6px;
+  cursor: crosshair;
+  touch-action: none;
+}
+
+.fullColorArea::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent);
+}
+
+.fullColorThumb {
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.3);
+  transform: translate(-50%, -50%);
+  pointer-events: none;
+}
+
+.fullColorHue {
+  width: 100%;
+  height: 12px;
+  margin: 0;
+  border-radius: 6px;
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+  appearance: none;
+  cursor: pointer;
+}
+
+.fullColorHue::-webkit-slider-thumb {
+  width: 14px;
+  height: 14px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+  appearance: none;
+}
+
+.fullColorHue::-moz-range-thumb {
+  width: 10px;
+  height: 10px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: transparent;
+  box-shadow: 0 0 0 1px rgb(0 0 0 / 0.35);
+}
+
+.fullColorRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.fullColorPreview {
+  flex-shrink: 0;
+  width: 26px;
+  height: 26px;
+  border-radius: 6px;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+}
+
+.fullColorHex {
+  flex: 1;
+  min-width: 0;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card-2);
+  color: var(--text);
+  font: inherit;
+  font-family: ui-monospace, monospace;
+  font-size: 13px;
+  text-transform: uppercase;
+}
+
+.fullColorDrop {
+  display: grid;
+  place-items: center;
+  width: 28px;
+  height: 28px;
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  background: var(--card-2);
+  color: var(--text);
+  cursor: pointer;
+}
+
+.fullColorRecent {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.fullColorRecent button {
+  width: 18px;
+  height: 18px;
+  border: 0;
+  border-radius: 50%;
+  box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.15);
+  cursor: pointer;
+}

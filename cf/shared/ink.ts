@@ -1,0 +1,24 @@
+// Canlı çizgi (ink) mesajının sunucu tarafı doğrulaması. Ayrıntı: protocol.ts
+
+import type { InkStroke } from './protocol';
+
+const INK_COLOR = /^#[0-9a-fA-F]{3,8}$/;
+
+/** Canlı çizgi mesajını süzer: en çok 200 çizgi, toplam 20 bin nokta, sonlu sayılar. */
+export function validInk(scope: unknown, strokes: unknown): InkStroke[] | null {
+  if (typeof scope !== 'string' || !scope || scope.length > 64 || !Array.isArray(strokes) || strokes.length > 200) return null;
+  let total = 0;
+  const out: InkStroke[] = [];
+  for (const s of strokes as unknown[]) {
+    if (!s || typeof s !== 'object') return null;
+    const { color, size, points } = s as Record<string, unknown>;
+    if (typeof color !== 'string' || !INK_COLOR.test(color)) return null;
+    if (typeof size !== 'number' || !Number.isFinite(size) || size <= 0 || size > 64) return null;
+    if (!Array.isArray(points) || points.length % 2) return null;
+    total += points.length;
+    if (total > 40000) return null;
+    for (const v of points) if (typeof v !== 'number' || !Number.isFinite(v)) return null;
+    out.push({ color, size, points: points as number[] });
+  }
+  return out;
+}

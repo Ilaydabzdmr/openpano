@@ -5,7 +5,7 @@
 import * as Y from 'yjs';
 
 import { Doc, type Commit, type Op } from '../../../shared/doc';
-import { PROTOCOL_VERSION, SUBPROTOCOL, type BoardMeta, type ClientMsg, type Peer, type ServerMsg, type VcEvent } from '../../../shared/protocol';
+import { PROTOCOL_VERSION, SUBPROTOCOL, type BoardMeta, type ClientMsg, type InkStroke, type Peer, type ServerMsg, type VcEvent } from '../../../shared/protocol';
 import { LIMITS } from '../../../shared/specs';
 import { Clock } from '../../../shared/stamp';
 
@@ -19,6 +19,8 @@ export type ClientEvents = {
   onPending: (count: number) => void;
   onPeers: (peers: Peer[]) => void;
   onCursor: (c: { key: string; name: string; x: number | null; y: number | null }) => void;
+  /** Başkasının çizilmekte olan çizgileri (geçici; boş liste = bitti). */
+  onInk?: (i: { key: string; name: string; scope: string; strokes: InkStroke[] }) => void;
   onMeta: (meta: BoardMeta | null) => void;
   onReject: (reason: string) => void;
   /** Sunucunun bildirdiği rol (el sıkışmada ve rol değişince). */
@@ -226,6 +228,10 @@ export class BoardClient {
     this.send({ t: 'cursor', x, y });
   }
 
+  sendInk(scope: string, strokes: InkStroke[]) {
+    this.send({ t: 'ink', scope, strokes });
+  }
+
   rename(title: string) {
     this.send({ t: 'rename', title });
   }
@@ -335,6 +341,9 @@ export class BoardClient {
         return;
       case 'cursor':
         this.ev.onCursor(m);
+        return;
+      case 'ink':
+        this.ev.onInk?.(m);
         return;
       case 'meta':
         this.ev.onMeta(m.board);

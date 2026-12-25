@@ -4,11 +4,12 @@ import type { Editor } from '@tiptap/react';
 import { newId } from '../api';
 import { targetKey, useBoardActions, type Target } from '../context';
 import { HIGHLIGHTS, LABEL_COLORS, TEXT_COLORS, resolveColor } from '../palette';
-import { PEN_COLORS, PEN_SIZES, setPen, usePen } from '../pen';
+import { PEN_COLORS, PEN_SIZES, getPenHistory, setPen, usePen } from '../pen';
 import type { BoardEdge, BoardLinkData, BoardNode, CardData, CardKind, CellType, EdgeStyle, LineData, MapData, TableData, TodoData } from '../types';
 import { BoardIconPicker } from './BoardIconPicker';
 import { CommentThread, Icon, MapSearch, timeAgo } from './CardBody';
 import { ColorPicker, DuePicker, EmojiPicker, PeoplePicker } from './Pickers';
+import { FullColorPicker } from './FullColor';
 import styles from './Board.module.css';
 
 export const DRAG_MIME = 'application/x-pano-board-kind';
@@ -73,6 +74,7 @@ const P = {
   zoomOut: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4M8 11h6',
   eraser: 'M8 20l-4-4 10-10 6 6-10 8zM8 20h12',
   undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
+  redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
   check: 'M5 12l5 5 9-10',
   doc: 'M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8zM14 3v5h5M8.5 13h7M8.5 16.5h5',
 };
@@ -151,7 +153,6 @@ type Props = {
   setMenu: (menu: string | null) => void;
   drawMode: boolean;
   setDrawMode: (on: boolean) => void;
-  drawUndo: () => void;
   ops: SidebarOps;
   trashRef: React.RefObject<HTMLButtonElement | null>;
   trashHot: boolean;
@@ -791,8 +792,10 @@ const LinePanel = ({ style, label, onStyle, onLabel, onRemove, menu, setMenu }: 
   );
 };
 
-const PenPanel = ({ onUndo, onDone, doneLabel = 'Done' }: { onUndo: () => void; onDone: () => void; doneLabel?: string }) => {
+const PenPanel = ({ onDone, doneLabel = 'Done' }: { onDone: () => void; doneLabel?: string }) => {
   const pen = usePen();
+  const [full, setFull] = useState(false);
+  const custom = !PEN_COLORS.includes(pen.color);
   return (
     <div className={styles.penPanel}>
       <div className={styles.penColors}>
@@ -806,18 +809,19 @@ const PenPanel = ({ onUndo, onDone, doneLabel = 'Done' }: { onUndo: () => void; 
             onClick={() => setPen({ color: c, eraser: false })}
           />
         ))}
-        <label
-          className={`${styles.penCustom} ${!PEN_COLORS.includes(pen.color) && !pen.eraser ? styles.penOn : ''}`}
-          title="Custom color"
-        >
-          {!PEN_COLORS.includes(pen.color) ? <span style={{ background: pen.color }} /> : null}
-          <input
-            type="color"
-            aria-label="Custom pen color"
-            value={/^#[0-9a-f]{6}$/i.test(pen.color) ? pen.color : '#4C7CF5'}
-            onChange={(e) => setPen({ color: e.target.value.toUpperCase(), eraser: false })}
-          />
-        </label>
+        <div className={styles.penCustomWrap}>
+          <button
+            type="button"
+            className={`${styles.penCustom} ${custom && !pen.eraser ? styles.penOn : ''}`}
+            title="Any color"
+            aria-label="Any color"
+            aria-expanded={full}
+            onClick={() => setFull((v) => !v)}
+          >
+            {custom ? <span style={{ background: pen.color }} /> : null}
+          </button>
+          {full ? <FullColorPicker value={pen.color} onPick={(c) => setPen({ color: c, eraser: false })} onClose={() => setFull(false)} /> : null}
+        </div>
       </div>
       <div className={styles.penSizes}>
         {PEN_SIZES.map((s) => (
@@ -827,7 +831,8 @@ const PenPanel = ({ onUndo, onDone, doneLabel = 'Done' }: { onUndo: () => void; 
         ))}
       </div>
       <SideButton icon={<Icon d={P.eraser} />} label="Eraser" active={pen.eraser} onClick={() => setPen({ eraser: !pen.eraser })} />
-      <SideButton icon={<Icon d={P.undo} />} label="Undo" onClick={onUndo} />
+      <SideButton icon={<Icon d={P.undo} />} label="Undo" ariaLabel="Undo (Ctrl+Z)" onClick={() => getPenHistory()?.undo()} />
+      <SideButton icon={<Icon d={P.redo} />} label="Redo" ariaLabel="Redo (Ctrl+Shift+Z)" onClick={() => getPenHistory()?.redo()} />
       <SideButton icon={<Icon d={P.check} />} label={doneLabel} onClick={onDone} />
     </div>
   );
@@ -904,7 +909,7 @@ const CardPanel = ({ selection, ops, menu, setMenu }: { selection: Extract<Selec
         </>
       );
     case 'sketch':
-      if (editing === key) return <PenPanel onUndo={() => patch(target, (d) => ({ strokes: (d as { strokes: unknown[] }).strokes.slice(0, -1) } as Partial<CardData>))} onDone={() => setEditing(null)} />;
+      if (editing === key) return <PenPanel onDone={() => setEditing(null)} />;
       return (
         <>
           <SideButton icon={<Icon d={P.draw} />} label="Draw" onClick={() => setEditing(key)} />
@@ -1011,7 +1016,7 @@ const CardPanel = ({ selection, ops, menu, setMenu }: { selection: Extract<Selec
 
 /* ---------- Sol çubuk ---------- */
 
-export const Sidebar = ({ selection, menu, setMenu, drawMode, setDrawMode, drawUndo, ops, trashRef, trashHot }: Props) => {
+export const Sidebar = ({ selection, menu, setMenu, drawMode, setDrawMode, ops, trashRef, trashHot }: Props) => {
   const rootRef = useRef<HTMLElement>(null);
 
   // Dışarı tıklayınca ya da Esc ile menü kapanır.
@@ -1114,7 +1119,7 @@ export const Sidebar = ({ selection, menu, setMenu, drawMode, setDrawMode, drawU
             <Icon d={P.back} size={16} />
           </button>
           {drawMode ? (
-            <PenPanel onUndo={drawUndo} onDone={() => setDrawMode(false)} />
+            <PenPanel onDone={() => setDrawMode(false)} />
           ) : selection.type === 'card' ? (
             <CardPanel selection={selection} ops={ops} menu={menu} setMenu={setMenu} />
           ) : selection.type === 'edge' ? (

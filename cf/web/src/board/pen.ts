@@ -22,6 +22,18 @@ export const usePen = () =>
     () => pen,
   );
 
+/** Şu an çizilen yerin (pano çizim modu ya da açık eskiz kartı) geri al / yinele işleyicisi. Ctrl+Z buna gider. */
+export type PenHistory = { undo: () => void; redo: () => void };
+let penHistory: PenHistory | null = null;
+export const setPenHistory = (h: PenHistory | null) => {
+  penHistory = h;
+};
+/** Yalnız kaydeden temizler (başka bir yer devralmışsa dokunmaz). */
+export const clearPenHistory = (h: PenHistory) => {
+  if (penHistory === h) penHistory = null;
+};
+export const getPenHistory = () => penHistory;
+
 export const PEN_COLORS = ['#1E1E1E', '#8A8A8A', '#F0504F', '#FF8A3D', '#FFC93C', '#5CC94B', '#3FB3F0', '#4C7CF5', '#A06CF5', '#F25CB8', '#FFFFFF'];
 export const PEN_SIZES = [2, 3, 6, 12];
 

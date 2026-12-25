@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
-import type { VcEvent } from '../../../../shared/protocol';
+import type { InkStroke, VcEvent } from '../../../../shared/protocol';
 import type { Op } from '../../../../shared/doc';
 import { getToken } from '../../auth';
 import { BoardClient } from '../../sync/client';
@@ -13,6 +13,10 @@ const CURSOR_INTERVAL_MS = 120;
 const CURSOR_IDLE_MS = 30_000;
 
 type RemoteCursor = BoardCursor & { x: number; y: number; at: number };
+/** Canlı çizgi en fazla bu aralıkla gönderilir (~20/sn). */
+const INK_INTERVAL_MS = 50;
+/** Başkasının çizilmekte olan çizgileri: kişi + yer (pano ya da eskiz kartı). */
+export type RemoteInk = { key: string; name: string; scope: string; strokes: InkStroke[]; at: number };
 
 export type SaveState = 'saved' | 'saving' | 'error';
 
@@ -45,6 +49,10 @@ export const useBoardSync = ({ initial, nodes, edges, setNodes, setEdges, me, on
   const [role, setRole] = useState<string>(me.key === 'guest' ? 'viewer' : 'editor');
   const [revoked, setRevoked] = useState(false);
   const [cursors, setCursors] = useState<RemoteCursor[]>([]);
+  const [inks, setInks] = useState<RemoteInk[]>([]);
+  const inkPending = useRef(new Map<string, InkStroke[]>());
+  const inkTimer = useRef<number | null>(null);
+  const inkLast = useRef(0);
   const othersHere = useRef(false);
   const pending = useRef<{ x: number | null; y: number | null } | null>(null);
   const lastSent = useRef<{ at: number; x: number | null; y: number | null }>({ at: 0, x: null, y: null });
@@ -94,6 +102,32 @@ export const useBoardSync = ({ initial, nodes, edges, setNodes, setEdges, me, on
     timer.current = window.setTimeout(fire, wait);
   }, []);
 
+  /** Çizilmekte olan çizgileri kısıtlı hızla yayınlar; boş liste "bitti" demektir. Yerin son hâli gider. */
+  const sendInk = useCallback((scope: string, strokes: InkStroke[]) => {
+    if (!othersHere.current || !client.current) return;
+    inkPending.current.set(scope, strokes);
+    if (inkTimer.current !== null) return;
+    const fire = () => {
+      inkTimer.current = null;
+      inkLast.current = Date.now();
+      const all = [...inkPending.current];
+      inkPending.current.clear();
+      for (const [sc, st] of all) client.current?.sendInk(sc, st);
+    };
+    const wait = Math.max(0, INK_INTERVAL_MS - (Date.now() - inkLast.current));
+    inkTimer.current = window.setTimeout(fire, wait);
+  }, []);
+
+  // Yarım kalan (kopan, takılan) canlı çizgileri bir süre sonra kaldır.
+  useEffect(() => {
+    if (!inks.length) return;
+    const t = window.setInterval(() => {
+      const now = Date.now();
+      setInks((cur) => (cur.some((c) => now - c.at > CURSOR_IDLE_MS) ? cur.filter((c) => now - c.at <= CURSOR_IDLE_MS) : cur));
+    }, 5000);
+    return () => window.clearInterval(t);
+  }, [inks.length]);
+
   // Uzun süre kıpırdamayan imleçleri gizle.
   useEffect(() => {
     if (!cursors.length) return;
@@ -132,11 +166,18 @@ export const useBoardSync = ({ initial, nodes, edges, setNodes, setEdges, me, on
             return cur.x === null || cur.y === null ? rest : [...rest, { ...cur, x: cur.x, y: cur.y, at: Date.now() }];
           });
         },
+        onInk: (ink) => {
+          setInks((list) => {
+            const rest = list.filter((x) => x.key !== ink.key || x.scope !== ink.scope);
+            return ink.strokes.length ? [...rest, { ...ink, at: Date.now() }] : rest;
+          });
+        },
         onPeers: (list) => {
           setPeers(list);
           const keys = new Set(list.map((p) => p.key));
           othersHere.current = list.some((p) => p.key !== me.key);
           setCursors((cur) => (cur.every((x) => keys.has(x.key)) ? cur : cur.filter((x) => keys.has(x.key))));
+          setInks((cur) => (cur.every((x) => keys.has(x.key)) ? cur : cur.filter((x) => keys.has(x.key))));
         },
         onReset: () => {
           setNodes(docNodes(c.doc));
@@ -201,7 +242,7 @@ export const useBoardSync = ({ initial, nodes, edges, setNodes, setEdges, me, on
 
   const canSeedY = useCallback((id: string) => client.current?.canSeed(id) ?? false, []);
 
-  return { role, revoked, saveState, peers, connected, cursors, sendCursor, getYDoc, canSeedY, yEpoch };
+  return { role, revoked, saveState, peers, connected, cursors, sendCursor, inks, sendInk, getYDoc, canSeedY, yEpoch };
 };
 
 const edgeKey = (e: BoardEdge) => ({ s: e.source, t: e.target, sh: e.sourceHandle ?? null, th: e.targetHandle ?? null, l: e.label ?? null, st: e.data?.style ?? null });

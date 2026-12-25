@@ -58,9 +58,11 @@ import {
   type StackableData,
   type Stroke,
 } from '../types';
+import { InkContext } from '../ink';
+import { clearPenHistory, getPenHistory, setPenHistory } from '../pen';
 import { embedUrl } from './CardBody';
 import { CardNode } from './CardNode';
-import { Cursors } from './Cursors';
+import { BoardInk, Cursors } from './Cursors';
 import { DocumentModal, DrawLayer, StyledEdge } from './Extras';
 import { textToDoc } from './RichText';
 import { DRAG_MIME, Sidebar, type Selection, type SidebarOps } from './Sidebar';
@@ -175,6 +177,10 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
   const [menuState, setMenuState] = useState<{ key: string; name: string } | null>(null);
   const [drawMode, setDrawModeState] = useState(false);
   const [drawStrokes, setDrawStrokes] = useState<Stroke[]>([]);
+  // Çizim modunun kendi geri alma geçmişi (her çizgi / silme bir adım).
+  const drawRef = useRef<Stroke[]>([]);
+  const drawPast = useRef<Stroke[][]>([]);
+  const drawFuture = useRef<Stroke[][]>([]);
   const [docTarget, setDocTarget] = useState<Target | null>(null);
   const [members, setMembers] = useState<BoardPeer[]>([]);
   const [trashHot, setTrashHot] = useState(false);
@@ -191,7 +197,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
   const [shareOpen, setShareOpen] = useState(false);
   const [pendingCount, setPendingCount] = useState(0);
   const [vcEvent, setVcEvent] = useState<{ n: number; event: VcEvent } | null>(null);
-  const { role, revoked, saveState, peers, connected, cursors, sendCursor, getYDoc, canSeedY, yEpoch } = useBoardSync({
+  const { role, revoked, saveState, peers, connected, cursors, sendCursor, inks, sendInk, getYDoc, canSeedY, yEpoch } = useBoardSync({
     branch,
     onVc: (event) => setVcEvent((cur) => ({ n: (cur?.n ?? 0) + 1, event })),
     initial: content,
@@ -579,31 +585,74 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
 
   /* ---------- Çizim modu ---------- */
 
+  const resetDraw = useCallback((next: Stroke[]) => {
+    drawRef.current = next;
+    drawPast.current = [];
+    drawFuture.current = [];
+    setDrawStrokes(next);
+  }, []);
+
+  /** Çizim modunda çizgileri değiştirir; değişen her hâl geri alınabilir bir adımdır. */
+  const editDraw = useCallback((fn: (s: Stroke[]) => Stroke[]) => {
+    const prev = drawRef.current;
+    const next = fn(prev);
+    if (next.length === prev.length && next.every((st, i) => st === prev[i])) return;
+    drawPast.current.push(prev);
+    drawFuture.current = [];
+    drawRef.current = next;
+    setDrawStrokes(next);
+  }, []);
+
+  const drawHistory = useMemo(
+    () => ({
+      undo: () => {
+        const prev = drawPast.current.pop();
+        if (!prev) return;
+        drawFuture.current.push(drawRef.current);
+        drawRef.current = prev;
+        setDrawStrokes(prev);
+      },
+      redo: () => {
+        const next = drawFuture.current.pop();
+        if (!next) return;
+        drawPast.current.push(drawRef.current);
+        drawRef.current = next;
+        setDrawStrokes(next);
+      },
+    }),
+    [],
+  );
+
+  useEffect(() => {
+    if (!drawMode) return;
+    setPenHistory(drawHistory);
+    return () => clearPenHistory(drawHistory);
+  }, [drawHistory, drawMode]);
+
   const setDrawMode = useCallback(
     (on: boolean) => {
       if (on) {
         deselect();
-        setDrawStrokes([]);
+        resetDraw([]);
         setDrawModeState(true);
         return;
       }
       setDrawModeState(false);
-      setDrawStrokes((strokes) => {
-        if (strokes.length) {
-          const xs = strokes.flatMap((s) => s.points.filter((_, i) => i % 2 === 0));
-          const ys = strokes.flatMap((s) => s.points.filter((_, i) => i % 2 === 1));
-          const pad = 12;
-          const minX = Math.min(...xs) - pad;
-          const minY = Math.min(...ys) - pad;
-          const width = Math.max(40, Math.max(...xs) + pad - minX);
-          const height = Math.max(40, Math.max(...ys) + pad - minY);
-          const local = strokes.map((s) => ({ ...s, points: s.points.map((v, i) => Math.round((v - (i % 2 === 0 ? minX : minY)) * 10) / 10) }));
-          placeNode('drawing', { kind: 'drawing', color: 'transparent', strokes: local }, { x: minX + width / 2, y: minY + height / 2 }, newId(), { width, height });
-        }
-        return [];
-      });
+      const strokes = drawRef.current;
+      resetDraw([]);
+      if (strokes.length) {
+        const xs = strokes.flatMap((s) => s.points.filter((_, i) => i % 2 === 0));
+        const ys = strokes.flatMap((s) => s.points.filter((_, i) => i % 2 === 1));
+        const pad = 12;
+        const minX = Math.min(...xs) - pad;
+        const minY = Math.min(...ys) - pad;
+        const width = Math.max(40, Math.max(...xs) + pad - minX);
+        const height = Math.max(40, Math.max(...ys) + pad - minY);
+        const local = strokes.map((s) => ({ ...s, points: s.points.map((v, i) => Math.round((v - (i % 2 === 0 ? minX : minY)) * 10) / 10) }));
+        placeNode('drawing', { kind: 'drawing', color: 'transparent', strokes: local }, { x: minX + width / 2, y: minY + height / 2 }, newId(), { width, height });
+      }
     },
-    [deselect, placeNode],
+    [deselect, placeNode, resetDraw],
   );
 
   /* ---------- Sürükle-bırak ---------- */
@@ -721,12 +770,16 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
       }
       if (!(event.ctrlKey || event.metaKey)) return;
       const key = event.key.toLowerCase();
+      // Çizim modu ya da açık eskiz kartı varsa Ctrl+Z çizgiyi geri alır.
+      const pen = getPenHistory();
       if (key === 'z' && !event.shiftKey) {
         event.preventDefault();
-        undo();
+        if (pen) pen.undo();
+        else undo();
       } else if ((key === 'z' && event.shiftKey) || key === 'y') {
         event.preventDefault();
-        redo();
+        if (pen) pen.redo();
+        else redo();
       } else if (key === 'd' && s.selectedNodes.length === 1) {
         event.preventDefault();
         s.duplicate(s.focusedItem ?? { nodeId: s.selectedNodes[0].id });
@@ -741,6 +794,8 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
   }, [addFiles, deleteElements, placeNode, redo, undo, viewportCenter]);
 
   /* ---------- Bağlam ---------- */
+
+  const inkApi = useMemo(() => ({ inks, sendInk }), [inks, sendInk]);
 
   const actions = useMemo<BoardActions>(
     () => ({
@@ -797,6 +852,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
 
   return (
     <BoardActionsContext.Provider value={actions}>
+    <InkContext.Provider value={inkApi}>
       <TopBar
         path={path}
         onRename={(title) => {
@@ -882,7 +938,6 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
           setMenu={setMenu}
           drawMode={drawMode}
           setDrawMode={setDrawMode}
-          drawUndo={() => setDrawStrokes((s) => s.slice(0, -1))}
           ops={ops}
           trashRef={trashRef}
           trashHot={trashHot}
@@ -993,8 +1048,9 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
             <Background variant={BackgroundVariant.Dots} gap={20} size={1.2} className={styles.dots} />
             <Controls showInteractive={false} position="bottom-right" className={styles.controls} />
             <Cursors cursors={cursors} />
+            <BoardInk inks={inks} />
           </ReactFlow>
-          {drawMode ? <DrawLayer strokes={drawStrokes} setStrokes={setDrawStrokes} /> : null}
+          {drawMode ? <DrawLayer strokes={drawStrokes} setStrokes={editDraw} onInk={(st) => sendInk('board', st)} /> : null}
           {nodes.length === 0 && !drawMode ? (
             <p className={styles.emptyHint}>Drag a card from the left, double-click an empty spot, paste something or drop a file.</p>
           ) : null}
@@ -1038,6 +1094,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
           onSwitch={(name) => navigate(name === 'main' ? `/pano/${boardId}` : `/pano/${boardId}?dal=${encodeURIComponent(name)}`)}
         />
       ) : null}
+    </InkContext.Provider>
     </BoardActionsContext.Provider>
   );
 };

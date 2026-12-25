@@ -1,11 +1,12 @@
-import { useEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent as ReactPointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 
 import { fetchLinkPreview, newId } from '../api';
 import { targetKey, useBoardActions, type Target } from '../context';
 import { colName, evaluateTable } from '../formula';
 import { hexToRgb, isDark, nearestColorName } from '../palette';
-import { eraseAt, getPen, strokePath, usePen } from '../pen';
+import { inksAt, useInk } from '../ink';
+import { clearPenHistory, eraseAt, getPen, setPenHistory, strokePath, usePen } from '../pen';
 import type {
   AudioData,
   CommentData,
@@ -705,19 +706,113 @@ export const StrokesSvg = ({ strokes, width, height }: { strokes: Stroke[]; widt
   </svg>
 );
 
-/** Kart içinde çizim: düzenleme modunda kalemle çizer. */
+/** Çizginin değer imzası (eşitlemeden sonra nesne kimliği değişir, değer aynı kalır). */
+const strokeSig = (s: Stroke) => `${s.color}|${s.size}|${s.points.join(',')}`;
+
+/** İmzası eşleşen çizgileri listeden birer kez çıkarır. */
+const withoutStrokes = (list: Stroke[], gone: Stroke[]) => {
+  const left = new Map<string, number>();
+  for (const g of gone) left.set(strokeSig(g), (left.get(strokeSig(g)) ?? 0) + 1);
+  return list.filter((s) => {
+    const n = left.get(strokeSig(s)) ?? 0;
+    if (!n) return true;
+    left.set(strokeSig(s), n - 1);
+    return false;
+  });
+};
+
+type SketchOp = { add: Stroke } | { remove: Stroke[] };
+
+/** Kart içinde çizim: düzenleme modunda kalemle çizer. Geri alma yalnız kendi çizgilerine dokunur. */
 const SketchBody = ({ data, target, onChange }: BodyProps<SketchData>) => {
   const { editing } = useBoardActions();
-  const isEditing = editing === targetKey(target);
+  const scope = targetKey(target);
+  const isEditing = editing === scope;
   const pen = usePen();
+  const { inks, sendInk } = useInk();
   const boxRef = useRef<HTMLDivElement>(null);
   const [live, setLive] = useState<Stroke | null>(null);
+  const strokesRef = useRef(data.strokes);
+  const changeRef = useRef(onChange);
+  useLayoutEffect(() => {
+    strokesRef.current = data.strokes;
+    changeRef.current = onChange;
+  });
+  const past = useRef<SketchOp[]>([]);
+  const future = useRef<SketchOp[]>([]);
+
+  const commit = (next: Stroke[], op: SketchOp) => {
+    strokesRef.current = next;
+    changeRef.current({ strokes: next });
+    past.current.push(op);
+    future.current = [];
+  };
+  const erase = (x: number, y: number) => {
+    const cur = strokesRef.current;
+    const next = eraseAt(cur, x, y, 10);
+    if (next.length === cur.length) return;
+    const kept = new Set(next);
+    commit(next, { remove: cur.filter((s) => !kept.has(s)) });
+  };
+
+  const history = useMemo(() => {
+    const apply = (op: SketchOp, forward: boolean) => {
+      const cur = strokesRef.current;
+      const adds = 'add' in op ? [op.add] : op.remove;
+      const isAdd = 'add' in op === forward;
+      const next = isAdd ? [...cur, ...adds] : withoutStrokes(cur, adds);
+      strokesRef.current = next;
+      changeRef.current({ strokes: next });
+    };
+    return {
+      undo: () => {
+        const op = past.current.pop();
+        if (!op) return;
+        apply(op, false);
+        future.current.push(op);
+      },
+      redo: () => {
+        const op = future.current.pop();
+        if (!op) return;
+        apply(op, true);
+        past.current.push(op);
+      },
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!isEditing) return;
+    setPenHistory(history);
+    return () => clearPenHistory(history);
+  }, [history, isEditing]);
+
+  // Çizilmekte olan çizgi başkalarına canlı gider. Bitince bir süre bekleyip silinir: kalıcı çizgi
+  // eşitlemeyle gelene kadar karşı tarafta boşluk olmasın (gelince aynı çizgi zaten gizlenir).
+  const inkSent = useRef(false);
+  useEffect(() => {
+    if (live) {
+      inkSent.current = true;
+      sendInk(scope, [live]);
+      return;
+    }
+    if (!inkSent.current) return;
+    const t = window.setTimeout(() => {
+      inkSent.current = false;
+      sendInk(scope, []);
+    }, 1500);
+    return () => window.clearTimeout(t);
+  }, [live, scope, sendInk]);
+
+  const have = useMemo(() => new Set(data.strokes.map(strokeSig)), [data.strokes]);
+  const remote = inksAt(inks, scope).flatMap((i) => i.strokes.filter((st) => !have.has(strokeSig(st))));
 
   const point = (e: ReactPointerEvent) => {
     const box = boxRef.current!.getBoundingClientRect();
     const scale = box.width / boxRef.current!.offsetWidth || 1;
     return [Math.round(((e.clientX - box.left) / scale) * 10) / 10, Math.round(((e.clientY - box.top) / scale) * 10) / 10];
   };
+
+  const shown = [...data.strokes, ...remote, ...(live ? [live] : [])];
 
   return (
     <div
@@ -729,7 +824,7 @@ const SketchBody = ({ data, target, onChange }: BodyProps<SketchData>) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         const [x, y] = point(e);
         if (getPen().eraser) {
-          onChange({ strokes: eraseAt(data.strokes, x, y, 10) });
+          erase(x, y);
           return;
         }
         setLive({ color: pen.color, size: pen.size, points: [x, y] });
@@ -738,18 +833,18 @@ const SketchBody = ({ data, target, onChange }: BodyProps<SketchData>) => {
         if (!isEditing || e.buttons !== 1) return;
         const [x, y] = point(e);
         if (getPen().eraser) {
-          onChange({ strokes: eraseAt(data.strokes, x, y, 10) });
+          erase(x, y);
           return;
         }
         setLive((s) => (s ? { ...s, points: [...s.points, x, y] } : s));
       }}
       onPointerUp={() => {
-        if (live) onChange({ strokes: [...data.strokes, live] });
+        if (live) commit([...strokesRef.current, live], { add: live });
         setLive(null);
       }}
     >
-      <StrokesSvg strokes={live ? [...data.strokes, live] : data.strokes} />
-      {data.strokes.length === 0 && !live ? <span className={styles.sketchHint}>{isEditing ? 'Draw' : 'Double-click to draw'}</span> : null}
+      <StrokesSvg strokes={shown} />
+      {shown.length === 0 ? <span className={styles.sketchHint}>{isEditing ? 'Draw' : 'Double-click to draw'}</span> : null}
     </div>
   );
 };

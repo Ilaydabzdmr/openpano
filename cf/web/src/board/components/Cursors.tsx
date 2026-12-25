@@ -1,5 +1,7 @@
 import { ViewportPortal, useViewport } from '@xyflow/react';
 
+import { strokePath } from '../pen';
+import type { RemoteInk } from '../hooks/useBoardSync';
 import type { BoardCursor } from '../types';
 import styles from './Board.module.css';
 
@@ -42,6 +44,23 @@ export const Cursors = ({ cursors }: Props) => {
           </div>
         );
       })}
+    </ViewportPortal>
+  );
+};
+
+/** Başkalarının pano çizim modunda çizmekte olduğu çizgiler (tuval koordinatında). */
+export const BoardInk = ({ inks }: { inks: RemoteInk[] }) => {
+  const list = inks.filter((i) => i.scope === 'board');
+  if (!list.length) return null;
+  return (
+    <ViewportPortal>
+      <svg className={styles.remoteInk} width="1" height="1" aria-hidden="true">
+        {list.flatMap((ink) =>
+          ink.strokes.map((s, i) => (
+            <path key={`${ink.key}:${i}`} d={strokePath(s.points)} stroke={s.color} strokeWidth={s.size} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          )),
+        )}
+      </svg>
     </ViewportPortal>
   );
 };

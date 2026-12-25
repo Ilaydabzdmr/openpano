@@ -112,13 +112,30 @@ export const DocumentModal = ({ data, onChange, onClose }: { data: DocumentData;
 /* ---------- Serbest çizim (Draw aracı) ---------- */
 
 /** Tuvalin üstüne serilen çizim katmanı. Çizgiler tuval koordinatında tutulur. */
-export const DrawLayer = ({ strokes, setStrokes }: { strokes: Stroke[]; setStrokes: (fn: (s: Stroke[]) => Stroke[]) => void }) => {
+export const DrawLayer = ({
+  strokes,
+  setStrokes,
+  onInk,
+}: {
+  strokes: Stroke[];
+  setStrokes: (fn: (s: Stroke[]) => Stroke[]) => void;
+  /** Bekleyen çizgiler + çizilmekte olan, her değişimde (başkaları canlı görsün diye). Kapanınca boş liste. */
+  onInk?: (strokes: Stroke[]) => void;
+}) => {
   const { screenToFlowPosition, getViewport } = useReactFlow();
   const [live, setLive] = useState<Stroke | null>(null);
   const liveRef = useRef<Stroke | null>(null);
   useLayoutEffect(() => {
     liveRef.current = live;
   }, [live]);
+  const inkRef = useRef(onInk);
+  useLayoutEffect(() => {
+    inkRef.current = onInk;
+  });
+  useEffect(() => {
+    inkRef.current?.(live ? [...strokes, live] : strokes);
+  }, [strokes, live]);
+  useEffect(() => () => inkRef.current?.([]), []);
   const vp = getViewport();
 
   const at = (e: ReactPointerEvent) => {

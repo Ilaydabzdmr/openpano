@@ -14,10 +14,14 @@ export type BoardMeta = { id: string; title: string; parentId: string | null; ro
 export type Peer = { key: string; name: string; avatarUrl?: string };
 export type Knock = { user: string; name: string; at: number };
 
+/** Canlı çizgi: çizilirken başkalarına giden geçici kalem izi (kaydedilmez). */
+export type InkStroke = { color: string; size: number; points: number[] };
+
 export type ClientMsg =
   | { t: 'hello'; v: number; client: string; since: number | null }
   | { t: 'txn'; cs: number; ops: Op[] }
   | { t: 'cursor'; x: number | null; y: number | null }
+  | { t: 'ink'; scope: string; strokes: InkStroke[] }
   | { t: 'knock' }
   | { t: 'cancel' }
   | { t: 'admit'; user: string; role?: 'member' | 'guest' }
@@ -39,6 +43,7 @@ export type ServerMsg =
   | { t: 'ack'; cs: number; dup: true }
   | { t: 'presence'; peers: Peer[] }
   | { t: 'cursor'; key: string; name: string; x: number | null; y: number | null }
+  | { t: 'ink'; key: string; name: string; scope: string; strokes: InkStroke[] }
   | { t: 'door'; state: DoorState; board: { id: string; title: string; ownerName: string | null }; limited?: number }
   | { t: 'knocks'; list: Knock[] }
   | { t: 'vc'; event: VcEvent }

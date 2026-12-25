@@ -12,6 +12,7 @@ import { DurableObject } from 'cloudflare:workers';
 
 import { contentOf, emptyContent, diffContent, merge3, nextServerStamp, reconcile, type Conflict, type Content, type DiffEntry, type Pick, type Strategy } from '../shared/content';
 import { Doc, type Commit, type DocJSON, type Op, type Touch } from '../shared/doc';
+import { validInk } from '../shared/ink';
 import { PROTOCOL_VERSION, type BoardMeta, type ClientMsg, type Peer, type ServerMsg, type VcEvent } from '../shared/protocol';
 import { canEdit, isRole, type ProjectRole } from '../shared/roles';
 import { LIMITS } from '../shared/specs';
@@ -752,6 +753,13 @@ export class BoardDO extends DurableObject<Env> {
         if (msg.x === null || msg.y === null || (Number.isFinite(msg.x) && Number.isFinite(msg.y)))
           this.broadcast({ t: 'cursor', key: session.user, name: session.name, x: msg.x, y: msg.y }, ws, session.br);
         return;
+      case 'ink': {
+        // Geçici kalem izi: doğrulanır, aynı daldakilere yayılır, saklanmaz.
+        if (!canEdit(session.role)) return;
+        const strokes = validInk(msg.scope, msg.strokes);
+        if (strokes) this.broadcast({ t: 'ink', key: session.user, name: session.name, scope: msg.scope, strokes }, ws, session.br);
+        return;
+      }
       case 'rename':
         if (typeof msg.title === 'string' && canEdit(session.role)) await this.rename(msg.title);
         return;
