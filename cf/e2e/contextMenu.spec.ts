@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 
-import { api, homeId, joinAs, open } from './login';
+import { api, homeId, joinAs, open, rawSendTo, stamp } from './login';
 
 const uid = () => Math.random().toString(36).slice(2, 7);
 
@@ -104,4 +104,42 @@ test('proje sayfasinda alt pano kartinda sag tik: Delete board panoyu siler', as
   await a.getByRole('alertdialog').getByRole('button', { name: 'Delete board' }).click();
   await expect(a.getByTestId('board-card').filter({ hasText: 'Silinecek' })).toHaveCount(0, { timeout: 10_000 });
   expect((await api(a, 'GET', `/api/boards/${child}`)).status).toBe(404);
+});
+
+test('panodaki karta sag tik: Edit, cift tikla ayni duzenleme kipini acar; izleyicide Edit yok', async ({ browser }) => {
+  const tag = Math.random().toString(36).slice(2, 7);
+  const owner = await open(browser, `Edit${tag}`);
+  const id = await homeId(owner);
+  const mk = (cid: string, kind: string, x: number, off: number, fields: Record<string, unknown> = {}) => ({
+    type: 'card.create', id: cid, kind, fields: { pos: { x, y: 200 }, size: { w: 200 }, ...fields }, stamp: stamp(off),
+  });
+  expect(await rawSendTo(owner, id, 'main', [mk(`n${tag}`, 'note', 100, 0, { 'd.text': 'merhaba' }), mk(`h${tag}`, 'heading', 400, 1, { 'd.text': 'baslik' }), mk(`s${tag}`, 'swatch', 700, 2, { 'd.hex': '#ff0000', 'd.name': 'kirmizi' })])).toBe('commit');
+  const card = owner.locator(`[data-id="n${tag}"]`);
+  await expect(card).toBeVisible();
+  await card.click({ button: 'right' });
+  await owner.getByRole('menuitem', { name: 'Edit' }).click();
+  await expect(card.locator('[contenteditable="true"]')).toBeVisible();
+  await owner.keyboard.type('yazildi');
+  await owner.keyboard.press('Escape');
+  await expect(card.locator('[contenteditable="true"]')).toHaveCount(0);
+  // her tur kartta menude Edit var
+  for (const k of ['h', 's']) {
+    await owner.locator(`[data-id="${k}${tag}"]`).click({ button: 'right' });
+    await expect(owner.getByRole('menuitem', { name: 'Edit' })).toBeVisible();
+    await owner.keyboard.press('Escape');
+  }
+  const heading = owner.locator(`[data-id="h${tag}"]`);
+  await heading.click({ button: 'right' });
+  await owner.getByRole('menuitem', { name: 'Edit' }).click();
+  await expect(heading.locator('[contenteditable="true"]')).toBeVisible();
+  await owner.keyboard.type('yazildi');
+
+  // izleyici: menu acilir (kart bilgisi) ama Edit yok
+  const viewer = await joinAs(browser, `Izle${tag}`, owner, id, 'viewer');
+  await viewer.goto(`/pano/${id}`);
+  const vc = viewer.locator(`[data-id="n${tag}"]`);
+  await expect(vc).toBeVisible();
+  await vc.click({ button: 'right' });
+  await expect(viewer.getByRole('dialog', { name: 'Card details' })).toBeVisible();
+  await expect(viewer.getByRole('menuitem', { name: 'Edit' })).toHaveCount(0);
 });

@@ -59,7 +59,7 @@ const Person = ({ h, e, label }: { h: CardHistory; e: HistoryEntry; label: strin
   );
 };
 
-export const CardInfo = ({ at, boardId, branch, onClose }: { at: InfoAt; boardId: string; branch: string; onClose: () => void }) => {
+export const CardInfo = ({ at, boardId, branch, onClose, onEdit }: { at: InfoAt; boardId: string; branch: string; onClose: () => void; onEdit?: () => void }) => {
   const box = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<CardHistory | null>(null);
   const [error, setError] = useState('');
@@ -117,6 +117,22 @@ export const CardInfo = ({ at, boardId, branch, onClose }: { at: InfoAt; boardId
       style={{ position: 'fixed', left: pos.left, top: pos.top }}
       onContextMenu={(e) => e.preventDefault()}
     >
+      {onEdit ? (
+        <div className={styles.menuList} role="menu" aria-label="Card menu">
+          <button
+            type="button"
+            role="menuitem"
+            className={styles.menuItem}
+            onClick={() => {
+              onEdit();
+              onClose();
+            }}
+          >
+            Edit
+          </button>
+          <div className={styles.menuDivider} />
+        </div>
+      ) : null}
       {error ? (
         <p className={styles.infoMuted} role="alert">
           {error}

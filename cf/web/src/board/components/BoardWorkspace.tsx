@@ -182,6 +182,15 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
   const [editing, setEditingState] = useState<string | null>(null);
   const [info, setInfo] = useState<InfoAt | null>(null);
   const closeInfo = useCallback(() => setInfo(null), []);
+  /** Sağ tık > Edit: çift tıkla aynı yol. Pano kartı panoyu açar, belge kartı belgeyi; öbürleri düzenleme kipine girer. */
+  const editCard = (id: string) => {
+    const node = nodesRef.current.find((n) => n.id === id);
+    if (!node) return;
+    setNodes((list) => list.map((n) => ({ ...n, selected: n.id === id })));
+    if (node.data.kind === 'board') navigate(`/pano/${node.data.boardId}`);
+    else if (node.data.kind === 'document') setDocTarget({ nodeId: id });
+    else setEditing(id);
+  };
   const [canvasMenu, setCanvasMenu] = useState<CanvasMenuAt | null>(null);
   const closeCanvasMenu = useCallback(() => setCanvasMenu(null), []);
   const [activeEditor, setActiveEditor] = useState<Editor | null>(null);
@@ -1150,7 +1159,13 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
             <BoardInk inks={inks} />
           </ReactFlow>
           {drawMode ? <DrawLayer strokes={drawStrokes} setStrokes={editDraw} onInk={(st) => sendInk('board', st)} /> : null}
-          {info ? <CardInfo at={info} boardId={boardId} branch={branch} onClose={closeInfo} /> : null}
+          {info ? <CardInfo
+              at={info}
+              boardId={boardId}
+              branch={branch}
+              onClose={closeInfo}
+              onEdit={guest || role === 'viewer' || role === 'commenter' ? undefined : () => editCard(info.cardId)}
+            /> : null}
           {canvasMenu ? (
             <CanvasMenu
               at={canvasMenu}
