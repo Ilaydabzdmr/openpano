@@ -61,6 +61,18 @@ export const NotificationBell = () => {
     setFeed((f) => ({ ...f, unread: 0 }));
   };
 
+  const removeOne = async (id: number) => {
+    const res = await authedFetch(`/api/notifications/${id}`, { method: 'DELETE' }).catch(() => null);
+    if (res?.ok) setFeed((f) => ({ ...f, items: f.items.filter((n) => n.id !== id) }));
+    void load();
+  };
+
+  const clearAll = async () => {
+    const res = await authedFetch('/api/notifications', { method: 'DELETE' }).catch(() => null);
+    if (res?.ok) setFeed((f) => ({ ...f, items: [], unread: 0 }));
+    void load();
+  };
+
   const setMail = async (on: boolean) => {
     setFeed((f) => ({ ...f, mail: on }));
     const res = await authedFetch('/api/notifications/mail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on }) }).catch(() => null);
@@ -97,7 +109,14 @@ export const NotificationBell = () => {
       </button>
       {open ? (
         <div className={styles.panel} role="dialog" aria-label="Notifications" tabIndex={-1} ref={panel}>
-          <h2 className={styles.title}>Notifications</h2>
+          <div className={styles.head}>
+            <h2 className={styles.title}>Notifications</h2>
+            {feed.items.length > 0 ? (
+              <button type="button" className={styles.testBtn} onClick={() => void clearAll()} data-testid="bell-clear-all">
+                Clear all
+              </button>
+            ) : null}
+          </div>
           <div className={styles.mailRow}>
             <label className={styles.mailToggle}>
               <input type="checkbox" checked={feed.mail !== false} onChange={(e) => void setMail(e.target.checked)} />
@@ -123,7 +142,12 @@ export const NotificationBell = () => {
                     <Link to={n.branch ? `/pano/${n.boardId}?dal=${encodeURIComponent(n.branch)}` : `/pano/${n.boardId}`} onClick={() => setOpen(false)}>
                       {n.branch ? 'Open suggestion' : 'Open board'}
                     </Link>
-                    <span>{ago(n.at)}</span>
+                    <span className={styles.when}>
+                      {ago(n.at)}
+                      <button type="button" className={styles.del} aria-label="Delete notification" onClick={() => void removeOne(n.id)} data-testid="bell-delete">
+                        Delete
+                      </button>
+                    </span>
                   </div>
                 </li>
               ))}

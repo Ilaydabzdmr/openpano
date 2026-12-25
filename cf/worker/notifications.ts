@@ -112,6 +112,16 @@ export class NotifyDO extends DurableObject<Env> {
     return { items, unread, mail: this.mailOn() };
   }
 
+  /** Tek bildirimi siler (yalnız bu kutunun kendi satırı). */
+  async remove(id: number): Promise<void> {
+    this.sql.exec(`DELETE FROM notes WHERE id = ?`, id);
+  }
+
+  /** Hepsini siler. */
+  async clearAll(): Promise<void> {
+    this.sql.exec(`DELETE FROM notes`);
+  }
+
   async markAllRead(): Promise<void> {
     this.sql.exec(`UPDATE notes SET read = 1 WHERE read = 0`);
   }

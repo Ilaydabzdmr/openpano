@@ -161,6 +161,15 @@ export default {
       await env.NOTIFY.get(env.NOTIFY.idFromName(user.id)).markAllRead();
       return json({ ok: true });
     }
+    if (user && path === '/api/notifications' && req.method === 'DELETE') {
+      await env.NOTIFY.get(env.NOTIFY.idFromName(user.id)).clearAll();
+      return json({ ok: true });
+    }
+    const nd = user && req.method === 'DELETE' ? /^\/api\/notifications\/(\d{1,12})$/.exec(path) : null;
+    if (user && nd) {
+      await env.NOTIFY.get(env.NOTIFY.idFromName(user.id)).remove(Number(nd[1]));
+      return json({ ok: true });
+    }
     if (user && path === '/api/home' && req.method === 'POST') return home(env, user, url.searchParams.get('create') === '1');
     if (user && path === '/api/files' && req.method === 'PUT') return uploadFile(req, env, user, url);
     if (user && path === '/api/boards/summary' && req.method === 'POST') return summaries(req, env, user);

@@ -57,3 +57,37 @@ test('uye sahibin panosunu duzenler, cikar; sahip tek ozet bildirim gorur', asyn
   await expect(owner.getByRole('button', { name: 'Notifications' })).toBeFocused();
   expect((await api(owner, 'GET', '/api/notifications')).body.unread).toBe(0);
 });
+
+const nt = (id: string, text: string) => ({ type: 'card.create', id, kind: 'note', fields: { pos: { x: 10, y: 10 }, size: { w: 240 }, 'd.text': text }, stamp: stamp(0) });
+
+test('zil: tek bildirim silinir, Clear all hepsini siler (sunucuda gercekten)', async ({ browser }) => {
+  const tag = Date.now().toString(36);
+  const owner = await open(browser, `SahipZ${tag}`);
+  const made = await api<{ id: string }>(owner, 'POST', '/api/projects', { name: `AcikZ${tag}`, description: 'x', visibility: 'public' });
+  const pid = made.body.id;
+  await rawSendTo(owner, pid, 'main', [nt('k1', 'taban')]);
+  await api(owner, 'POST', `/api/boards/${pid}/vc/commit`, { message: 'taban' });
+  // Iki ayri oneri bildirimi uret: iki misafir birer oneri acar.
+  for (const who of ['A', 'B']) {
+    const g = await open(browser, `Misafir${who}${tag}`);
+    const br = (await api<{ branch: string }>(g, 'POST', `/api/boards/${pid}/suggest`)).body.branch;
+    await rawSendTo(g, pid, br, [nt(`g${who}`, `o${who}`)]);
+    expect((await api(g, 'POST', `/api/p/${pid}/suggestions`, { title: `Oneri ${who}` })).status).toBe(201);
+  }
+  const feed = async () => (await api<{ items: { id: number; text: string }[] }>(owner, 'GET', '/api/notifications')).body.items;
+  expect((await feed()).length).toBeGreaterThanOrEqual(2);
+
+  await owner.goto(`/pano/${pid}`);
+  await owner.getByRole('button', { name: /^Notifications/ }).click();
+  const before = (await feed()).length;
+  await owner.getByTestId('bell-delete').first().click();
+  await expect(owner.getByTestId('bell-delete')).toHaveCount(before - 1);
+  expect(await feed()).toHaveLength(before - 1); // sunucuda da gitti
+  await owner.screenshot({ path: '/tmp/claude-1000/s/275160609562/scratchpad/zil-silme.png' });
+
+  await owner.getByTestId('bell-clear-all').click();
+  await expect(owner.getByTestId('bell-delete')).toHaveCount(0);
+  expect(await feed()).toHaveLength(0);
+  // Olmayan id sessizce gecer.
+  expect((await api(owner, 'DELETE', '/api/notifications/999999')).status).toBe(200);
+});
