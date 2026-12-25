@@ -6,7 +6,7 @@ import { ago } from '../home/api';
 import styles from './NotificationBell.module.css';
 
 type Item = { id: number; at: number; actorName: string; boardId: string; boardTitle: string; text: string; read: boolean };
-type Feed = { items: Item[]; unread: number };
+type Feed = { items: Item[]; unread: number; mail?: boolean };
 
 const POLL_MS = 45_000;
 
@@ -14,6 +14,7 @@ const POLL_MS = 45_000;
 export const NotificationBell = () => {
   const [feed, setFeed] = useState<Feed>({ items: [], unread: 0 });
   const [open, setOpen] = useState(false);
+  const [test, setTest] = useState<string | null>(null);
   const root = useRef<HTMLDivElement>(null);
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
@@ -60,6 +61,19 @@ export const NotificationBell = () => {
     setFeed((f) => ({ ...f, unread: 0 }));
   };
 
+  const setMail = async (on: boolean) => {
+    setFeed((f) => ({ ...f, mail: on }));
+    const res = await authedFetch('/api/notifications/mail', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ on }) }).catch(() => null);
+    if (!res?.ok) setFeed((f) => ({ ...f, mail: !on }));
+  };
+
+  const sendTest = async () => {
+    setTest('Sending…');
+    const res = await authedFetch('/api/notifications/test-mail', { method: 'POST' }).catch(() => null);
+    const body = res ? ((await res.json().catch(() => null)) as { result?: string; reason?: string } | null) : null;
+    setTest(body?.result === 'sent' ? 'Sent. Check your inbox.' : body?.reason ? `Not sent: ${body.reason}.` : 'Could not send. Try again later.');
+  };
+
   return (
     <div className={styles.root} ref={root}>
       <button
@@ -84,6 +98,20 @@ export const NotificationBell = () => {
       {open ? (
         <div className={styles.panel} role="dialog" aria-label="Notifications" tabIndex={-1} ref={panel}>
           <h2 className={styles.title}>Notifications</h2>
+          <div className={styles.mailRow}>
+            <label className={styles.mailToggle}>
+              <input type="checkbox" checked={feed.mail !== false} onChange={(e) => void setMail(e.target.checked)} />
+              Email me these summaries
+            </label>
+            <button type="button" className={styles.testBtn} onClick={() => void sendTest()}>
+              Send a test email
+            </button>
+          </div>
+          {test ? (
+            <p className={styles.testMsg} role="status">
+              {test}
+            </p>
+          ) : null}
           {feed.items.length === 0 ? (
             <p className={styles.empty}>Nothing yet. When someone changes one of your boards, a summary shows up here.</p>
           ) : (

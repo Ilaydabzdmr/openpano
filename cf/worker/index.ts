@@ -37,6 +37,11 @@ export interface Env extends LimitEnv {
   /** Supabase proje adresi (açık değer) ve istemci anahtarı (publishable; istemcide olabilir). */
   SUPABASE_URL?: string;
   SUPABASE_PUBLISHABLE_KEY?: string;
+  /** Bildirim e-postası: Gmail uygulama şifresi (secret). Yoksa e-posta kanalı sessizce kapalıdır. */
+  SMTP_PASS?: string;
+  SMTP_USER?: string;
+  /** E-postadaki bağlantıların kökü. */
+  APP_URL?: string;
   /** "1" ise /api/dev/login açıktır (yalnız yerel geliştirme). */
   DEV_AUTH?: string;
 }
@@ -134,7 +139,22 @@ export default {
     if (!user && !path.startsWith('/api/boards/')) return fail(401, 'sign in required');
     if (user && path === '/api/me') return json({ id: user.id, name: user.name, email: user.email, avatarUrl: user.avatarUrl, owner: isOwner(user.email, env.OWNER_EMAIL) });
     if (user && path === '/api/me/prefs') return prefsRoute(req, env, user);
-    if (user && path === '/api/notifications' && req.method === 'GET') return json(await env.NOTIFY.get(env.NOTIFY.idFromName(user.id)).list());
+    if (user && path === '/api/notifications' && req.method === 'GET') {
+      const stub = env.NOTIFY.get(env.NOTIFY.idFromName(user.id));
+      await stub.setEmail(user.email);
+      return json(await stub.list());
+    }
+    if (user && path === '/api/notifications/mail' && req.method === 'POST') {
+      const body = (await req.json().catch(() => null)) as { on?: unknown } | null;
+      if (typeof body?.on !== 'boolean') return fail(400, 'on must be a boolean');
+      return json({ mail: await env.NOTIFY.get(env.NOTIFY.idFromName(user.id)).setMail(body.on) });
+    }
+    if (user && path === '/api/notifications/test-mail' && req.method === 'POST') {
+      const stub = env.NOTIFY.get(env.NOTIFY.idFromName(user.id));
+      await stub.setEmail(user.email);
+      const r = await stub.testMail().catch((e: unknown) => ({ result: 'failed' as const, error: String(e).slice(0, 200) }));
+      return json(r, r.result === 'failed' ? 502 : 200);
+    }
     if (user && path === '/api/notifications/read' && req.method === 'POST') {
       await env.NOTIFY.get(env.NOTIFY.idFromName(user.id)).markAllRead();
       return json({ ok: true });
