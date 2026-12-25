@@ -5,6 +5,7 @@ import { myProjects, type Project } from './api';
 import { Problem, Skeletons } from './Bits';
 import styles from './Home.module.css';
 import { ProjectCard } from './ProjectCard';
+import { ProjectMenu, type MenuAt } from './ProjectMenu';
 
 type Filter = 'all' | 'owner' | 'member';
 const FILTERS: [Filter, string][] = [
@@ -17,6 +18,8 @@ export const MyProjects = () => {
   const [list, setList] = useState<Project[] | null>(null);
   const [failed, setFailed] = useState(false);
   const [filter, setFilter] = useState<Filter>('all');
+  const [menu, setMenu] = useState<MenuAt | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
   const load = useCallback(() => {
     setFailed(false);
     setList(null);
@@ -61,13 +64,21 @@ export const MyProjects = () => {
       ) : (
         <div className={styles.grid}>
           {shown.map((p) => (
-            <ProjectCard key={p.id} project={p} variant="mine" />
+            <ProjectCard key={p.id} project={p} variant="mine" onMenu={p.myRole === 'owner' ? (x, y) => setMenu({ project: p, x, y }) : undefined} />
           ))}
           <Link to="/yeni" className={styles.newCard}>
             + New project
           </Link>
         </div>
       )}
+      {menu ? (
+        <ProjectMenu
+          at={menu}
+          onClose={closeMenu}
+          onChanged={(id, patch) => setList((l) => l && l.map((x) => (x.id === id ? { ...x, ...patch } : x)))}
+          onDeleted={(id) => setList((l) => l && l.filter((x) => x.id !== id))}
+        />
+      ) : null}
     </section>
   );
 };

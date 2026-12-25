@@ -51,6 +51,11 @@ export const explore = (q: string, sort: Sort, cursor: string | null) => {
 export const createProject = (body: { name: string; description: string; visibility: Visibility }) =>
   json<Project>('/api/projects', { method: 'POST', body: JSON.stringify(body) });
 
+export const updateProject = (id: string, patch: { name?: string; description?: string }) =>
+  json<{ name: string; description: string }>(`/api/p/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(patch) });
+
+export const deleteProject = (id: string) => send(`/api/p/${encodeURIComponent(id)}`, { method: 'DELETE' });
+
 export const projectDetail = (id: string) => json<ProjectDetail>(`/api/p/${encodeURIComponent(id)}`);
 
 export const requestJoin = (id: string, note: string) => send(`/api/p/${encodeURIComponent(id)}/join-requests`, { method: 'POST', body: JSON.stringify({ note }) });

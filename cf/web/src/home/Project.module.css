@@ -162,7 +162,8 @@
   gap: var(--space-3);
 }
 .primary,
-.secondary {
+.secondary,
+.danger {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -185,12 +186,19 @@
   color: var(--text);
   border: 1px solid var(--line);
 }
-.primary:disabled {
+.danger {
+  background: var(--tint-bad);
+  color: var(--danger);
+  border: 1px solid var(--danger);
+}
+.primary:disabled,
+.danger:disabled {
   opacity: 0.6;
   cursor: default;
 }
 .primary:focus-visible,
-.secondary:focus-visible {
+.secondary:focus-visible,
+.danger:focus-visible {
   outline: 2px solid var(--focus-color);
   outline-offset: 2px;
 }

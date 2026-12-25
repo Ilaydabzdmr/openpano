@@ -1,6 +1,6 @@
 import { expect, test, type Browser, type Page } from '@playwright/test';
 
-import { api, stamp } from './login';
+import { api, invitePath, stamp } from './login';
 
 const uid = () => Math.random().toString(36).slice(2, 7);
 const card = (id: string, text: string) => ({ type: 'card.create', id, kind: 'note', fields: { pos: { x: 100, y: 100 }, size: { w: 240 }, 'd.text': text }, stamp: stamp(0) });
@@ -170,4 +170,58 @@ test('yeni proje formu: varsayilan Gizli, olusturunca proje sayfasi; ayni ad 409
   await expect(p).toHaveURL(/\/p\/[0-9a-f-]+$/);
   await expect(p.getByRole('heading', { level: 1, name: `Form${tag}` })).toBeVisible();
   expect((await api(p, 'POST', '/api/projects', { name: `Form${tag}`, visibility: 'private' })).status).toBe(409);
+});
+
+test('sag tik menusu: sahip yeniden adlandirir, aciklama degistirir, adini yazip siler; uye menu gormez', async ({ browser }) => {
+  const tag = uid();
+  const owner = await signIn(browser, `Sahip${tag}`, '/');
+  const id = await create(owner, `Menu${tag}`, 'private');
+  const member = await signIn(browser, `Uye${tag}`, '/');
+  const inv = await invitePath(owner, id, 'editor');
+  expect((await api(member, 'POST', `/api/invites/${inv.replace('/join/', '')}/accept`)).status).toBeLessThan(300);
+
+  // uye: kart var ama sag tik tarayicinin kendi menusune kalir, bizim menu acilmaz
+  await member.reload();
+  const mcard = member.getByTestId('project-card').filter({ hasText: `Menu${tag}` });
+  await expect(mcard).toHaveCount(1);
+  await mcard.click({ button: 'right' });
+  await expect(member.getByRole('menu')).toHaveCount(0);
+  expect((await api(member, 'PATCH', `/api/p/${id}`, { name: 'olmaz' })).status).toBe(403);
+  expect((await api(member, 'DELETE', `/api/p/${id}`)).status).toBe(403);
+
+  await owner.reload();
+  const card = () => owner.getByTestId('project-card').filter({ hasText: `Yeni${tag}` });
+  const first = owner.getByTestId('project-card').filter({ hasText: `Menu${tag}` });
+  await first.click({ button: 'right' });
+  const menu = owner.getByRole('menu', { name: `Menu${tag} actions` });
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('menuitem', { name: 'Open' })).toBeFocused();
+  await owner.keyboard.press('Escape');
+  await expect(menu).toHaveCount(0);
+
+  await first.click({ button: 'right' });
+  await menu.getByRole('menuitem', { name: 'Rename' }).click();
+  const name = owner.getByRole('dialog').getByLabel('Name');
+  await expect(name).toBeFocused();
+  await name.fill(`Yeni${tag}`);
+  await owner.getByRole('button', { name: 'Save' }).click();
+  await expect(card()).toHaveCount(1);
+
+  await card().click({ button: 'right' });
+  await owner.getByRole('menuitem', { name: 'Edit description' }).click();
+  await owner.getByRole('dialog').getByLabel('Description').fill('degisen aciklama');
+  await owner.getByRole('button', { name: 'Save' }).click();
+  await expect(card()).toContainText('degisen aciklama');
+  expect((await api<{ name: string; description: string }>(owner, 'GET', `/api/p/${id}`)).body).toMatchObject({ name: `Yeni${tag}`, description: 'degisen aciklama' });
+
+  await card().click({ button: 'right' });
+  await owner.getByRole('menuitem', { name: 'Delete project' }).click();
+  const confirm = owner.getByRole('alertdialog').getByRole('button', { name: 'Delete project' });
+  await expect(confirm).toBeDisabled();
+  await owner.getByLabel('Type the project name to confirm').fill('yanlis');
+  await expect(confirm).toBeDisabled();
+  await owner.getByLabel('Type the project name to confirm').fill(`Yeni${tag}`);
+  await confirm.click();
+  await expect(card()).toHaveCount(0);
+  expect((await api(owner, 'GET', `/api/p/${id}`)).status).toBe(404);
 });
