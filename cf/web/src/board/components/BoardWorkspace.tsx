@@ -6,6 +6,8 @@ import {
   Background,
   BackgroundVariant,
   ConnectionMode,
+  Position,
+  type FinalConnectionState,
   Controls,
   ReactFlow,
   ReactFlowProvider,
@@ -74,6 +76,8 @@ const edgeTypes = { styled: StyledEdge };
 const IMAGE_URL = /\.(png|jpe?g|gif|webp|avif)(\?.*)?$/i;
 const UPLOADABLE_IMAGE = ['image/png', 'image/jpeg', 'image/webp'];
 const ALL_KINDS: CardKind[] = ['note', 'heading', 'todo', 'link', 'image', 'column', 'board', 'comment', 'table', 'line', 'sketch', 'swatch', 'document', 'audio', 'map', 'video', 'file'];
+
+const OPPOSITE: Record<Position, Position> = { top: Position.Bottom, bottom: Position.Top, left: Position.Right, right: Position.Left } as Record<Position, Position>;
 
 export const GUEST_KEY = 'guest';
 const boardUrl = (meta: { id: string; parentId: string | null }) => (meta.parentId === null ? '/pano' : `/pano/${meta.id}`);
@@ -697,6 +701,20 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
 
   const onConnect = (connection: Connection) => setEdges((current) => addEdge({ ...connection, id: newId(), type: 'styled', data: { style: { endArrow: true } } }, current));
 
+  // Kenardaki noktadan çekilen çizgi boşluğa bırakılınca orada yeni bir not açılır ve ona bağlanır.
+  const onConnectEnd = (event: MouseEvent | TouchEvent, state: FinalConnectionState) => {
+    if (guest || state.isValid || !state.fromNode) return;
+    const target = event.target as HTMLElement | null;
+    if (!target?.classList.contains('react-flow__pane')) return;
+    const point = 'changedTouches' in event ? event.changedTouches[0] : event;
+    if (!point) return;
+    const side = (state.fromHandle?.id ?? state.fromHandle?.position ?? Position.Right) as Position;
+    const id = placeNode('note', defaultData('note'), screenToFlowPosition({ x: point.clientX, y: point.clientY }));
+    setEdges((current) =>
+      addEdge({ source: state.fromNode!.id, sourceHandle: side, target: id, targetHandle: OPPOSITE[side], id: newId(), type: 'styled', data: { style: { endArrow: true } } }, current),
+    );
+  };
+
   const onNodesDelete = (deleted: BoardNode[]) => {
     for (const node of deleted) if (node.data.kind === 'board') pendingBoardDeletes.current.add(node.data.boardId);
   };
@@ -1027,6 +1045,8 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
             onNodesChange={onNodesChange}
             onEdgesChange={onEdgesChange}
             onConnect={onConnect}
+            onConnectEnd={onConnectEnd}
+            connectionRadius={36}
             onNodeDrag={onNodeDrag}
             onNodeDragStop={onNodeDragStop}
             onNodesDelete={onNodesDelete}

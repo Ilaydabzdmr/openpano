@@ -2353,12 +2353,24 @@ input.cardTitle,
 
 /* ---------- Bağlantı noktaları ve boyutlandırma ---------- */
 .handle {
-  width: 9px;
-  height: 9px;
+  width: 11px;
+  height: 11px;
   background: var(--card);
   border: 1.5px solid var(--accent);
   opacity: 0;
-  transition: opacity var(--duration-fast) var(--ease-out);
+  transition: opacity var(--duration-fast) var(--ease-out), transform var(--duration-fast) var(--ease-out);
+}
+
+/* Görünen nokta küçük kalır, tutulan alan geniştir: touchpad'de de kolay yakalanır. */
+.handle::before {
+  content: '';
+  position: absolute;
+  inset: -10px;
+  border-radius: 50%;
+}
+
+.handle:hover {
+  transform: translate(-50%, -50%) scale(1.35);
 }
 
 :global(.react-flow__node):hover .handle,
