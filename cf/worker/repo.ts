@@ -142,6 +142,24 @@ export class Repo {
     return common.find((h) => !hasCommonChild.has(h)) ?? null;
   }
 
+  /**
+   * Birleştirme tabanı. Dal, ana dalın o anki KAYITLI ucundan çıkar ama içeriği canlı hâlinden alır; kayıtsız
+   * değişiklik varsa ortak ata (ana dalın eski ucu) dalın gerçek çıkış içeriğinden geridir ve sahte çakışma çıkarır.
+   * Dalın kök commit'i ortak atanın çocuğuysa gerçek taban odur.
+   */
+  forkBase(main: string, head: string): string | null {
+    const mb = this.mergeBase(main, head);
+    if (!mb || mb === head) return mb;
+    // Dalın ilk commit'i: ilk ebeveynleri izleyip ebeveyni ortak ata olanı bul.
+    for (let h = head, i = 0; i < 5000; i++) {
+      const c = this.commit(h);
+      if (!c || !c.parents.length) break;
+      if (c.parents[0] === mb) return h;
+      h = c.parents[0];
+    }
+    return mb;
+  }
+
   /** Zamana göre yeniden eskiye. */
   log(head: string, limit: number): { hash: string; c: CommitObj }[] {
     const out: { hash: string; c: CommitObj }[] = [];

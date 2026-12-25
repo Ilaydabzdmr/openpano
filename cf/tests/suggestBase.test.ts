@@ -55,4 +55,19 @@ describe('ana dal boşken öneri tabanı', () => {
     const head = commit(repo, withCard(base, 'added'), [init], 'Suggested changes');
     expect(repo.mergeBase(init, head)).toBe(init);
   });
+
+  it('forkBase: dal ana dalın eski kayıtlı ucundan çıkmışsa gerçek taban dalın kök commit\'idir', () => {
+    const repo = mk();
+    const saved = withCard(emptyContent(), 'old');
+    const m1 = commit(repo, saved, [], 'Initial version');
+    repo.cas('heads/main', null, m1);
+    // Ana dalın canlı hâli kayıtsız bir kart daha taşıyordu; dal o içerikle, ebeveyni m1 olarak açıldı.
+    const live = withCard(saved, 'unsaved');
+    const root = commit(repo, live, [m1], 'Branch: s-1');
+    const head = commit(repo, withCard(live, 'added'), [root], 'Suggested changes');
+    expect(repo.mergeBase(m1, head)).toBe(m1); // eski davranış: bayat taban
+    expect(repo.forkBase(m1, head)).toBe(root);
+    // dalda hiç değişiklik yoksa taban dalın ucudur (up_to_date)
+    expect(repo.forkBase(m1, root)).toBe(root);
+  });
 });

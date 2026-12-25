@@ -418,7 +418,7 @@ export class BoardDO extends DurableObject<Env> {
     const headO = this.headOf(into);
     const headT = this.headOf(from);
     if (!headO || !headT) return err('both branches need a commit', 409);
-    const baseHash = this.repo.mergeBase(headO, headT);
+    const baseHash = this.repo.forkBase(headO, headT);
     if (baseHash === headT) return { applied: false, upToDate: true };
     const baseTree = baseHash ? this.repo.commit(baseHash)!.tree : null;
     const base = baseTree ? this.repo.content(baseTree) : { cards: {}, edges: {}, dead: { cards: {}, edges: {} } };
@@ -488,9 +488,23 @@ export class BoardDO extends DurableObject<Env> {
     if (!isSuggestBranch(name)) return err('bad branch name');
     let created = false;
     this.ensureMainBase(author);
+    // Dal ana dalın KAYITLI ucundan çıkar; kayıtsız (canlı) içeriği taban sayılsın diye önce ana dalı kaydet.
+    const mainE = this.entry(MAIN);
+    if (mainE && this.headOf(MAIN)) {
+      const saved = this.ctx.storage.transactionSync(() => this.snapshot(MAIN, mainE, 'Saved for suggestion', author, Date.now()));
+      if (!saved.unchanged) this.announce('commit', MAIN, saved.hash, author, 'Saved for suggestion');
+    }
     if (this.branchExists(name) && !this.props.openFor(name)) {
+      // Açık önerisi olmayan dal, ya birleşmiş/reddedilmiş ucu kalmışsa ya da hiç dokunulmamışsa bayattır: ana daldan yeniden aç.
       const head = this.headOf(name);
-      if (head && this.props.list('merged').some((p) => p.branch === name && p.headHash === head)) {
+      const hc = head ? this.repo.commit(head) : null;
+      const e = this.entry(name);
+      // Canlı hâl son commit'le aynı mı (kaydedilmemiş yeni iş yok)?
+      const clean = !!hc && !!e && hc.tree === this.repo.putContent(contentOf(e.doc), this.repo.tree(hc.tree), this.files.list(name));
+      const props = this.props.list().filter((p) => p.branch === name);
+      const done = clean && props.some((p) => p.state === 'closed' || (p.state === 'merged' && p.headHash === head));
+      const pristine = clean && hc!.message === `Branch: ${name}`;
+      if (done || pristine) {
         const del = await this.vcDeleteBranch(name, author);
         if ('error' in del) return del;
       }
@@ -609,7 +623,7 @@ export class BoardDO extends DurableObject<Env> {
     } else {
       headH = this.headOf(p.branch);
       const main = this.headOf(MAIN);
-      baseH = headH && main ? this.repo.mergeBase(main, headH) : null;
+      baseH = headH && main ? this.repo.forkBase(main, headH) : null;
     }
     const headC = headH ? this.repo.commit(headH) : null;
     if (!headC) return { base: baseH, head: headH, files: [], truncated: false, branchGone: true };
