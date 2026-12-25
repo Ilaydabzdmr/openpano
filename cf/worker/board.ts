@@ -688,7 +688,7 @@ export class BoardDO extends DurableObject<Env> {
     return { title: p.title, rework: r ? { by: r.reviewerName, note: r.body } : null };
   }
 
-  async propSetState(id: number, who: { id: string; role: ProjectRole }, to: 'closed' | 'open'): Promise<Proposal | PErr> {
+  async propSetState(id: number, who: { id: string; name?: string; role: ProjectRole }, to: 'closed' | 'open', reason?: unknown): Promise<Proposal | PErr> {
     const g = this.propGate();
     if (g) return g;
     const p = this.props.get(id);
@@ -701,8 +701,14 @@ export class BoardDO extends DurableObject<Env> {
       if (!this.branchExists(p.branch)) return this.pe(409, 'no_branch', 'branch was deleted');
       if (this.props.openFor(p.branch)) return this.pe(409, 'exists', 'there is already an open proposal for this branch');
     }
-    this.props.setState(id, to, Date.now());
-    return this.props.get(id)!;
+    this.props.setState(id, to, Date.now(), reason);
+    const out = this.props.get(id)!;
+    if (to === 'closed' && p.authorId !== who.id && this.meta) {
+      // Reddedildi: öneriyi yapana zil; gerekçe varsa metinde.
+      const why = out.closeReason ? ` Reason: ${out.closeReason.length > 140 ? `${out.closeReason.slice(0, 137)}...` : out.closeReason}` : '';
+      await deliver(this.env, p.authorId, { actorId: who.id, actorName: who.name ?? 'Someone', boardId: this.id, boardTitle: this.meta.title, text: `rejected your suggestion: ${p.title}.${why}`, at: Date.now() }).catch(() => undefined);
+    }
+    return out;
   }
 
   /**

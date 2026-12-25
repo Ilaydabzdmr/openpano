@@ -5,7 +5,7 @@ import { authedFetch } from '../auth';
 /* Öneri (proposal) çağrıları: worker/projects.ts altındaki /api/p/:id/proposals rotaları. */
 
 export type PState = 'open' | 'merged' | 'closed';
-export type Proposal = { id: number; title: string; body: string; branch: string; authorId: string; authorName: string; state: PState; created: number; updated: number; mergedBy?: string | null; mergedAt?: number | null };
+export type Proposal = { id: number; title: string; body: string; branch: string; authorId: string; authorName: string; state: PState; created: number; updated: number; mergedBy?: string | null; mergedAt?: number | null; closeReason?: string | null };
 export type ProposalRow = Proposal & { head: string | null; comments: number };
 export type Review = { id: number; reviewerId: string; reviewerName: string; state: 'approved' | 'changes_requested'; head: string; body: string; at: number };
 export type Comment = { id: number; authorId: string; authorName: string; anchor: Anchor | null; body: string; head: string; at: number };
@@ -45,7 +45,7 @@ export const getProposal = (pid: string, n: number) => call<ProposalView>(`${bas
 export const proposalDiff = (pid: string, n: number) => call<ProposalDiff>(`${base(pid)}/${n}/diff`);
 export const commentOn = (pid: string, n: number, anchor: Anchor | null, body: string) => call<Comment>(`${base(pid)}/${n}/comments`, 'POST', { anchor, body });
 export const reviewOn = (pid: string, n: number, state: Review['state'], head: string, body: string) => call<Review>(`${base(pid)}/${n}/reviews`, 'POST', { state, head, body });
-export const setProposalState = (pid: string, n: number, action: 'close' | 'reopen') => call<Proposal>(`${base(pid)}/${n}/${action}`, 'POST', {});
+export const setProposalState = (pid: string, n: number, action: 'close' | 'reopen', reason?: string) => call<Proposal>(`${base(pid)}/${n}/${action}`, 'POST', reason ? { reason } : {});
 export const mergeProposal = (pid: string, n: number, head: string, p?: Picks) => call<{ applied: boolean; hash?: string }>(`${base(pid)}/${n}/merge`, 'POST', { head, ...(p ?? {}) });
 export const branchesOf = async (pid: string): Promise<string[]> => {
   const res = await authedFetch(`/api/boards/${encodeURIComponent(pid)}/vc/branches`);

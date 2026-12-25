@@ -162,6 +162,12 @@ for (const action of ['Merge', 'Reject'] as const) {
     const bar = owner.locator('header').getByTestId('branch-decision');
     await expect(bar.getByRole('button', { name: 'Merge' })).toBeVisible();
     await bar.getByRole('button', { name: action }).click();
+    if (action === 'Reject') {
+      // Gerekce istege bagli: dialog acilir, yazilir, onaylanir.
+      await owner.getByLabel('Reason (optional)').fill('kapsam disi');
+      await owner.screenshot({ path: '/tmp/claude-1000/s/275160609562/scratchpad/reject-gerekce.png' });
+      await owner.getByTestId('reject-confirm').click();
+    }
     await expect(owner).not.toHaveURL(/dal=/);
     await expect(owner.getByText(action === 'Merge' ? 'Merged into Main.' : 'Suggestion rejected.')).toBeVisible();
     const main = JSON.stringify((await api(owner, 'GET', `/api/boards/${pid}`)).body);
@@ -169,9 +175,34 @@ for (const action of ['Merge', 'Reject'] as const) {
     else {
       expect(main).not.toContain('onerimetni');
       expect((await api<{ proposals: unknown[] }>(owner, 'GET', `/api/p/${pid}/proposals?state=open`)).body.proposals).toHaveLength(0);
+      // Gerekce oneride ve onerenin bildiriminde gorunur.
+      const pv = await api<{ proposal: { state: string; closeReason: string } }>(owner, 'GET', `/api/p/${pid}/proposals/1`);
+      expect(pv.body.proposal).toMatchObject({ state: 'closed', closeReason: 'kapsam disi' });
+      const feed = await api<{ items: { text: string }[] }>(guest, 'GET', '/api/notifications');
+      expect(feed.body.items.map((i) => i.text).join('|')).toContain('rejected your suggestion: Yeni kart. Reason: kapsam disi');
+      await owner.goto(`/p/${pid}/oneri/1`);
+      await expect(owner.getByTestId('close-reason')).toContainText('kapsam disi');
     }
   });
 }
+
+test('Reject: gerekce bos birakilabilir', async ({ browser }) => {
+  const tag = Date.now().toString(36);
+  const owner = await open(browser, `Sahip8${tag}`);
+  const made = await api<{ id: string }>(owner, 'POST', '/api/projects', { name: `Acik8${tag}`, description: 'x', visibility: 'public' });
+  const pid = made.body.id;
+  await rawSendTo(owner, pid, 'main', [note('k1', 'taban')]);
+  await api(owner, 'POST', `/api/boards/${pid}/vc/commit`, { message: 'taban' });
+  const guest = await open(browser, `Misafir8${tag}`);
+  const br = (await api<{ branch: string }>(guest, 'POST', `/api/boards/${pid}/suggest`)).body.branch;
+  expect(await rawSendTo(guest, pid, br, [note('g1', 'x')])).toBe('commit');
+  expect((await api(guest, 'POST', `/api/p/${pid}/suggestions`, { title: 'Bos' })).status).toBe(201);
+  expect((await api(owner, 'POST', `/api/p/${pid}/proposals/1/close`, {})).status).toBe(200);
+  const pv = await api<{ proposal: { state: string; closeReason: string | null } }>(owner, 'GET', `/api/p/${pid}/proposals/1`);
+  expect(pv.body.proposal).toMatchObject({ state: 'closed', closeReason: null });
+  const feed = await api<{ items: { text: string }[] }>(guest, 'GET', '/api/notifications');
+  expect(feed.body.items.map((i) => i.text)).toContain('rejected your suggestion: Bos.');
+});
 
 test('arayuz: Rework oneren kisiye gider, dalda not gorunur, tekrar gonderince sahip yeni bildirim alir', async ({ browser }) => {
   const tag = Date.now().toString(36);

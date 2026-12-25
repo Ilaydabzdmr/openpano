@@ -297,6 +297,11 @@ export const ProposalPage = () => {
             {p.authorName} · branch <code>{p.branch}</code> · {ago(p.created)}
           </p>
           {p.body ? <p className={styles.body}>{p.body}</p> : null}
+          {p.state === 'closed' && p.closeReason ? (
+            <p className={styles.body} data-testid="close-reason">
+              <strong>Rejected:</strong> {p.closeReason}
+            </p>
+          ) : null}
           {p.state !== 'merged' ? (
             <p>
               <Link to={`/pano/${id}?dal=${encodeURIComponent(p.branch)}&oneri=${p.id}`} className={homeStyles.secondary} data-testid="open-on-canvas">

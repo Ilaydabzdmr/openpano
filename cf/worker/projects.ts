@@ -277,7 +277,7 @@ const proposals = async (req: Request, env: Env, user: User, role: ProjectRole, 
   const b = await readJson(req);
   if (action === 'comments') return done(await root.propComment(n, who, { anchor: b.anchor, body: b.body }), 201);
   if (action === 'reviews') return done(await root.propReview(n, who, { state: b.state, head: b.head, body: b.body }), 201);
-  if (action === 'close' || action === 'reopen') return done(await root.propSetState(n, who, action === 'close' ? 'closed' : 'open'));
+  if (action === 'close' || action === 'reopen') return done(await root.propSetState(n, who, action === 'close' ? 'closed' : 'open', b.reason));
   if (action === 'merge') {
     const picks = parsePicks(b.picks);
     if (!picks) return fail(400, 'bad picks');

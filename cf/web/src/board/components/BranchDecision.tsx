@@ -17,6 +17,8 @@ export const BranchDecision = ({ boardId, projectId, branch }: Props) => {
   const [msg, setMsg] = useState<string | null>(null);
   const [reworking, setReworking] = useState(false);
   const [note, setNote] = useState('');
+  const [rejecting, setRejecting] = useState(false);
+  const [reason, setReason] = useState('');
 
   useEffect(() => {
     let live = true;
@@ -49,7 +51,7 @@ export const BranchDecision = ({ boardId, projectId, branch }: Props) => {
   };
   const reject = async () => {
     setBusy(true);
-    const r = await setProposalState(projectId, n, 'close');
+    const r = await setProposalState(projectId, n, 'close', reason.trim());
     setBusy(false);
     if (r.ok) done('Suggestion rejected.');
     else setMsg(r.error);
@@ -86,9 +88,39 @@ export const BranchDecision = ({ boardId, projectId, branch }: Props) => {
         </span>
       ) : null}
       {view.can.close ? (
-        <button type="button" className={styles.textButton} disabled={busy} onClick={reject}>
+        <button type="button" className={styles.textButton} disabled={busy} aria-haspopup="dialog" onClick={() => setRejecting(true)}>
           Reject
         </button>
+      ) : null}
+      {rejecting ? (
+        <div className={styles.decisionScrim} onMouseDown={(e) => e.target === e.currentTarget && setRejecting(false)}>
+          <form
+            className={styles.decisionDialog}
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="reject-title"
+            data-testid="reject-dialog"
+            onKeyDown={(e) => e.key === 'Escape' && setRejecting(false)}
+            onSubmit={(e) => {
+              e.preventDefault();
+              void reject();
+            }}
+          >
+            <h2 id="reject-title" className={styles.decisionTitle}>
+              Reject this suggestion?
+            </h2>
+            <p className={styles.decisionHint}>The author is notified. A reason helps them, but you can leave it empty.</p>
+            <textarea className={styles.decisionText} aria-label="Reason (optional)" placeholder="Reason (optional)" rows={4} maxLength={500} autoFocus value={reason} onChange={(e) => setReason(e.target.value)} />
+            <div className={styles.decisionActions}>
+              <button type="button" className={styles.textButton} onClick={() => setRejecting(false)}>
+                Cancel
+              </button>
+              <button type="submit" className={styles.decisionDanger} disabled={busy} data-testid="reject-confirm">
+                Reject
+              </button>
+            </div>
+          </form>
+        </div>
       ) : null}
     </span>
   );

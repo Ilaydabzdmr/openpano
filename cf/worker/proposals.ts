@@ -27,6 +27,8 @@ export type Proposal = {
   /** Birleştirilince dondurulan fark uçları (sonradan dal ilerlese de öneri aynı farkı gösterir). */
   baseHash: string | null;
   headHash: string | null;
+  /** Reddedilirken yazılan isteğe bağlı gerekçe (boşsa null). */
+  closeReason: string | null;
 };
 export type Review = { id: number; proposalId: number; reviewerId: string; reviewerName: string; state: ReviewState; head: string; body: string; at: number };
 export type Comment = { id: number; proposalId: number; authorId: string; authorName: string; anchor: Anchor | null; body: string; head: string; at: number };
@@ -37,6 +39,7 @@ const fail = (status: number, code: string, error: string): PErr => ({ status, c
 export const TITLE_MAX = 120;
 export const BODY_MAX = 5000;
 export const COMMENT_MAX = 2000;
+export const REASON_MAX = 500;
 const MAX_COMMENTS = 500;
 
 const clip = (v: unknown, max: number) => (typeof v === 'string' ? v.trim().slice(0, max) : '');
@@ -58,6 +61,7 @@ export class ProposalStore {
 
   init() {
     this.sql.exec(`CREATE TABLE IF NOT EXISTS proposal (id INTEGER PRIMARY KEY AUTOINCREMENT, title TEXT NOT NULL, body TEXT NOT NULL, branch TEXT NOT NULL, author_id TEXT NOT NULL, author_name TEXT NOT NULL, state TEXT NOT NULL, created INTEGER NOT NULL, updated INTEGER NOT NULL, merged_hash TEXT, merged_by TEXT, merged_at INTEGER, base_hash TEXT, head_hash TEXT)`);
+    if (!this.rows<{ name: string }>(`PRAGMA table_info(proposal)`).some((c) => c.name === 'close_reason')) this.sql.exec(`ALTER TABLE proposal ADD COLUMN close_reason TEXT`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS review (id INTEGER PRIMARY KEY AUTOINCREMENT, pid INTEGER NOT NULL, reviewer_id TEXT NOT NULL, reviewer_name TEXT NOT NULL, state TEXT NOT NULL, head TEXT NOT NULL, body TEXT NOT NULL, at INTEGER NOT NULL)`);
     this.sql.exec(`CREATE TABLE IF NOT EXISTS comment (id INTEGER PRIMARY KEY AUTOINCREMENT, pid INTEGER NOT NULL, author_id TEXT NOT NULL, author_name TEXT NOT NULL, anchor TEXT, body TEXT NOT NULL, head TEXT NOT NULL, at INTEGER NOT NULL)`);
   }
@@ -67,7 +71,7 @@ export class ProposalStore {
   }
 
   private static prop(r: any): Proposal {
-    return { id: r.id, title: r.title, body: r.body, branch: r.branch, authorId: r.author_id, authorName: r.author_name, state: r.state, created: r.created, updated: r.updated, mergedHash: r.merged_hash, mergedBy: r.merged_by, mergedAt: r.merged_at, baseHash: r.base_hash, headHash: r.head_hash };
+    return { id: r.id, title: r.title, body: r.body, branch: r.branch, authorId: r.author_id, authorName: r.author_name, state: r.state, created: r.created, updated: r.updated, mergedHash: r.merged_hash, mergedBy: r.merged_by, mergedAt: r.merged_at, baseHash: r.base_hash, headHash: r.head_hash, closeReason: r.close_reason ?? null };
   }
 
   get(id: number): Proposal | null {
@@ -102,8 +106,10 @@ export class ProposalStore {
     return this.get(row.id)!;
   }
 
-  setState(id: number, state: PState, now: number) {
-    this.sql.exec(`UPDATE proposal SET state = ?, updated = ? WHERE id = ?`, state, now, id);
+  setState(id: number, state: PState, now: number, reason?: unknown) {
+    // Kapatırken gerekçe yazılır; yeniden açılınca silinir.
+    const why = state === 'closed' ? clip(reason, REASON_MAX) || null : null;
+    this.sql.exec(`UPDATE proposal SET state = ?, updated = ?, close_reason = ? WHERE id = ?`, state, now, why, id);
   }
 
   markMerged(id: number, m: { hash: string; by: string; base: string | null; head: string }, now: number) {
