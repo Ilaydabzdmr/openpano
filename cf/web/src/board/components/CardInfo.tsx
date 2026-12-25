@@ -59,7 +59,7 @@ const Person = ({ h, e, label }: { h: CardHistory; e: HistoryEntry; label: strin
   );
 };
 
-export const CardInfo = ({ at, boardId, branch, onClose, onEdit }: { at: InfoAt; boardId: string; branch: string; onClose: () => void; onEdit?: () => void }) => {
+export const CardInfo = ({ at, boardId, branch, onClose, onEdit, onDelete }: { at: InfoAt; boardId: string; branch: string; onClose: () => void; onEdit?: () => void; onDelete?: () => void }) => {
   const box = useRef<HTMLDivElement>(null);
   const [data, setData] = useState<CardHistory | null>(null);
   const [error, setError] = useState('');
@@ -130,6 +130,19 @@ export const CardInfo = ({ at, boardId, branch, onClose, onEdit }: { at: InfoAt;
           >
             Edit
           </button>
+          {onDelete ? (
+            <button
+              type="button"
+              role="menuitem"
+              className={`${styles.menuItem} ${styles.menuDanger}`}
+              onClick={() => {
+                onDelete();
+                onClose();
+              }}
+            >
+              Delete
+            </button>
+          ) : null}
           <div className={styles.menuDivider} />
         </div>
       ) : null}

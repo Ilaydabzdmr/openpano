@@ -106,7 +106,7 @@ test('proje sayfasinda alt pano kartinda sag tik: Delete board panoyu siler', as
   expect((await api(a, 'GET', `/api/boards/${child}`)).status).toBe(404);
 });
 
-test('panodaki karta sag tik: Edit, cift tikla ayni duzenleme kipini acar; izleyicide Edit yok', async ({ browser }) => {
+test('panodaki karta sag tik: Edit ve Delete; izleyicide ikisi de yok', async ({ browser }) => {
   const tag = Math.random().toString(36).slice(2, 7);
   const owner = await open(browser, `Edit${tag}`);
   const id = await homeId(owner);
@@ -142,4 +142,16 @@ test('panodaki karta sag tik: Edit, cift tikla ayni duzenleme kipini acar; izley
   await vc.click({ button: 'right' });
   await expect(viewer.getByRole('dialog', { name: 'Card details' })).toBeVisible();
   await expect(viewer.getByRole('menuitem', { name: 'Edit' })).toHaveCount(0);
+  await expect(viewer.getByRole('menuitem', { name: 'Delete' })).toHaveCount(0);
+  await viewer.keyboard.press('Escape');
+
+  // sahip: sag tik > Delete karti siler; izleyicide de kaybolur, yenileyince geri gelmez
+  await owner.locator(`[data-id="s${tag}"]`).click({ button: 'right' });
+  await owner.getByRole('menuitem', { name: 'Delete' }).click();
+  await expect(owner.locator(`[data-id="s${tag}"]`)).toHaveCount(0);
+  await expect(vc).toHaveCount(0, { timeout: 10_000 });
+  await owner.waitForTimeout(1500);
+  await owner.goto(`/pano/${id}`);
+  await expect(owner.locator(`[data-id="h${tag}"]`)).toBeVisible();
+  await expect(owner.locator(`[data-id="s${tag}"]`)).toHaveCount(0);
 });

@@ -1165,6 +1165,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
               branch={branch}
               onClose={closeInfo}
               onEdit={guest || role === 'viewer' || role === 'commenter' ? undefined : () => editCard(info.cardId)}
+              onDelete={guest || role === 'viewer' || role === 'commenter' ? undefined : () => void deleteElements({ nodes: [{ id: info.cardId }] })}
             /> : null}
           {canvasMenu ? (
             <CanvasMenu
