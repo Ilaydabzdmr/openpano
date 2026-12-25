@@ -40,6 +40,8 @@ export interface Env extends LimitEnv {
   /** Bildirim e-postası: Gmail uygulama şifresi (secret). Yoksa e-posta kanalı sessizce kapalıdır. */
   SMTP_PASS?: string;
   SMTP_USER?: string;
+  /** Pano sahibinin adresini Supabase Auth'tan okumak için (secret; yalnız sunucuda). */
+  SUPABASE_SERVICE_ROLE_KEY?: string;
   /** E-postadaki bağlantıların kökü. */
   APP_URL?: string;
   /** "1" ise /api/dev/login açıktır (yalnız yerel geliştirme). */

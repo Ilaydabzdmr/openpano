@@ -46,6 +46,18 @@ export class NotifyDO extends DurableObject<Env> {
     return this.get('mail') !== '0';
   }
 
+  /** Adres henüz yoksa Supabase Auth'tan çekilir (kayıtlı herkes, site açılmamış olsa da) ve saklanır. */
+  private async lookup(userId: string): Promise<string | null> {
+    const key = this.env.SUPABASE_SERVICE_ROLE_KEY;
+    if (!key || !this.env.SUPABASE_URL || !/^[0-9a-f-]{36}$/i.test(userId)) return null;
+    const res = await fetch(`${this.env.SUPABASE_URL}/auth/v1/admin/users/${userId}`, { headers: { apikey: key, Authorization: `Bearer ${key}` } }).catch(() => null);
+    if (!res?.ok) return null;
+    const email = ((await res.json().catch(() => null)) as { email?: unknown } | null)?.email;
+    if (!validEmail(email)) return null;
+    this.put('email', email);
+    return email;
+  }
+
   /** Kullanıcının kendine deneme e-postası: kapalı olsa da gönderir (adres, şifre ve günlük sınır yine geçerli). */
   async testMail(): Promise<{ result: 'sent' | 'skipped'; reason?: string }> {
     if (!this.get('email')) return { result: 'skipped', reason: 'no email on your account' };
@@ -61,8 +73,8 @@ export class NotifyDO extends DurableObject<Env> {
   }
 
   /** E-posta kanalı: adres yoksa, kapalıysa, günlük sınır dolduysa ya da SMTP şifresi tanımlı değilse sessizce geçer. */
-  async email(s: Summary): Promise<'sent' | 'skipped'> {
-    const to = this.get('email');
+  async email(s: Summary, recipientId?: string): Promise<'sent' | 'skipped'> {
+    const to = this.get('email') ?? (recipientId ? await this.lookup(recipientId) : null);
     const pass = this.env.SMTP_PASS;
     const user = this.env.SMTP_USER ?? 'openpanonotification@gmail.com';
     const sent = (() => {
@@ -106,7 +118,7 @@ export class NotifyDO extends DurableObject<Env> {
 type Channel = (env: Env, recipientId: string, s: Summary) => Promise<void>;
 const inApp: Channel = (env, recipientId, s) => env.NOTIFY.get(env.NOTIFY.idFromName(recipientId)).add(s);
 const email: Channel = async (env, recipientId, s) => {
-  await env.NOTIFY.get(env.NOTIFY.idFromName(recipientId)).email(s);
+  await env.NOTIFY.get(env.NOTIFY.idFromName(recipientId)).email(s, recipientId);
 };
 const CHANNELS: Channel[] = [inApp, email];
 
