@@ -161,7 +161,7 @@ export default {
       await env.NOTIFY.get(env.NOTIFY.idFromName(user.id)).markAllRead();
       return json({ ok: true });
     }
-    if (user && path === '/api/home' && req.method === 'POST') return home(env, user);
+    if (user && path === '/api/home' && req.method === 'POST') return home(env, user, url.searchParams.get('create') === '1');
     if (user && path === '/api/files' && req.method === 'PUT') return uploadFile(req, env, user, url);
     if (user && path === '/api/boards/summary' && req.method === 'POST') return summaries(req, env, user);
     if (user && path === '/api/boards' && req.method === 'POST') return createBoard(req, env, user);
@@ -245,12 +245,22 @@ const prefsRoute = async (req: Request, env: Env, user: User) => {
   return next ? json(await dir.setPrefs(user.id, next)) : fail(400, 'invalid prefs');
 };
 
-/** Kullanıcının ana panosu: ilk girişte kurulur. */
-const home = async (env: Env, user: User) => {
+/**
+ * Kullanıcının ana panosu. Yalnızca VAR OLANI döner: silinen "My board" kendiliğinden geri kurulmaz.
+ * Ana pano yoksa kullanıcının ilk sahip olduğu projenin kök panosuna düşer, hiç projesi yoksa 404.
+ * Boş bir ana pano kurmak yalnız `?create=1` ile olur (testler ve ilk kurulum için; arayüz çağırmaz).
+ */
+const home = async (env: Env, user: User, create: boolean) => {
   const id = `h-${user.id}`.slice(0, 64);
-  const meta = await board(env, id).init(id, { title: 'My board', parentId: null, rootId: id, ownerId: user.id, ownerName: user.name });
-  const acc = await projectAccess(env, id, user, meta); // kullanıcının ilk projesi
-  return acc instanceof Response ? acc : json(meta);
+  let meta = await board(env, id).getMeta();
+  if (!meta && create) meta = await board(env, id).init(id, { title: 'My board', parentId: null, rootId: id, ownerId: user.id, ownerName: user.name });
+  if (meta) {
+    const acc = await projectAccess(env, id, user, meta);
+    if (!(acc instanceof Response)) return json(meta);
+  }
+  const first = (await env.DIRECTORY.get(env.DIRECTORY.idFromName('index')).mine(user.id, 'owner'))[0];
+  const root = first ? await board(env, first.id).getMeta() : null;
+  return root ? json(root) : fail(404, 'no board');
 };
 
 const createBoard = async (req: Request, env: Env, user: User) => {

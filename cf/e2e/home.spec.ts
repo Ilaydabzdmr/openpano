@@ -225,3 +225,17 @@ test('sag tik menusu: sahip yeniden adlandirir, aciklama degistirir, adini yazip
   await expect(card()).toHaveCount(0);
   expect((await api(owner, 'GET', `/api/p/${id}`)).status).toBe(404);
 });
+
+test('silinen ana pano geri gelmez, /api/home kendiliğinden pano kurmaz', async ({ browser }) => {
+  const a = await signIn(browser, `Sil${uid()}`);
+  const proj = await create(a, `Tek${uid()}`, 'private');
+  // "My board" kurulmaz: ana pano uçu mevcut projenin kök panosuna düşer.
+  const home = await api<{ id: string }>(a, 'POST', '/api/home');
+  expect(home.status).toBe(200);
+  expect(home.body.id).toBe(proj);
+  expect((await api(a, 'DELETE', `/api/p/${proj}`)).status).toBe(200);
+  expect((await api(a, 'POST', '/api/home')).status).toBe(404);
+  await a.goto('/pano');
+  await expect(a.getByText('My board')).toHaveCount(0);
+  expect((await api<{ projects: unknown[] }>(a, 'GET', '/api/projects?mine=1')).body.projects).toHaveLength(0);
+});

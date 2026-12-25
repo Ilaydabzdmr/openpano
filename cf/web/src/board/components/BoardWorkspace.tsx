@@ -83,7 +83,7 @@ const ALL_KINDS: CardKind[] = ['note', 'heading', 'todo', 'link', 'image', 'colu
 const OPPOSITE: Record<Position, Position> = { top: Position.Bottom, bottom: Position.Top, left: Position.Right, right: Position.Left } as Record<Position, Position>;
 
 export const GUEST_KEY = 'guest';
-const boardUrl = (meta: { id: string; parentId: string | null }) => (meta.parentId === null ? '/pano' : `/pano/${meta.id}`);
+const boardUrl = (meta: { id: string }) => `/pano/${meta.id}`;
 
 const isTyping = (target: EventTarget | null) =>
   target instanceof HTMLElement && Boolean(target.closest('input, textarea, [contenteditable="true"]'));

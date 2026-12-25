@@ -22,8 +22,13 @@ const call = async <T>(path: string, init: RequestInit = {}): Promise<T> => {
 
 const toMeta = (m: { id: string; title: string; parentId: string | null; ownerId?: string | null }): BoardMeta => ({ id: m.id, title: m.title, parentId: m.parentId, ownerId: m.ownerId ?? null });
 
-/** Kullanıcının ana panosu (yoksa kurulur). */
-export const loadRootBoard = async (): Promise<BoardMeta | null> => toMeta(await call('/api/home', { method: 'POST' }));
+/** Kullanıcının ana panosu; silinmişse yenisi kurulmaz (yoksa null). */
+export const loadRootBoard = async (): Promise<BoardMeta | null> => {
+  const res = await authedFetch('/api/home', { method: 'POST' });
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error(`POST /api/home: ${res.status}`);
+  return toMeta((await res.json()) as Parameters<typeof toMeta>[0]);
+};
 
 export const loadBoardContent = async (id: string, branch = 'main'): Promise<BoardContent> => {
   const q = branch === 'main' ? '' : `?branch=${encodeURIComponent(branch)}`;

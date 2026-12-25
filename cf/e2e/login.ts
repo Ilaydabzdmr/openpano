@@ -23,7 +23,7 @@ export const serverCards = async (page: Page, boardId: string) =>
 
 export const homeId = (page: Page) =>
   page.evaluate(async () => {
-    const res = await fetch('/api/home', { method: 'POST', headers: { Authorization: `Bearer ${localStorage.getItem('pano.token')}` } });
+    const res = await fetch('/api/home?create=1', { method: 'POST', headers: { Authorization: `Bearer ${localStorage.getItem('pano.token')}` } });
     return ((await res.json()) as { id: string }).id;
   });
 
