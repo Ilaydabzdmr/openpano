@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
-import { getProposal, listProposals, mergeProposal, setProposalState, type ProposalView } from '../../home/proposalsApi';
+import { getProposal, listProposals, mergeProposal, reviewOn, setProposalState, type ProposalView } from '../../home/proposalsApi';
 import styles from './Board.module.css';
 
 type Props = { boardId: string; projectId: string; branch: string };
@@ -15,6 +15,8 @@ export const BranchDecision = ({ boardId, projectId, branch }: Props) => {
   const [view, setView] = useState<ProposalView | null>(null);
   const [busy, setBusy] = useState(false);
   const [msg, setMsg] = useState<string | null>(null);
+  const [reworking, setReworking] = useState(false);
+  const [note, setNote] = useState('');
 
   useEffect(() => {
     let live = true;
@@ -31,7 +33,7 @@ export const BranchDecision = ({ boardId, projectId, branch }: Props) => {
     };
   }, [projectId, branch]);
 
-  if (!view || (!view.can.merge.ok && !view.can.close)) return null;
+  if (!view || (!view.can.merge.ok && !view.can.close && !view.can.review)) return null;
   const n = view.proposal.id;
   const done = (text: string) => {
     navigate(`/pano/${boardId}`, { state: { notice: text } });
@@ -53,12 +55,36 @@ export const BranchDecision = ({ boardId, projectId, branch }: Props) => {
     else setMsg(r.error);
   };
 
+  const rework = async () => {
+    if (!view.head) return;
+    setBusy(true);
+    const r = await reviewOn(projectId, n, 'changes_requested', view.head, note.trim() || 'Please rework this.');
+    setBusy(false);
+    if (r.ok) done('Sent back for rework.');
+    else setMsg(r.error);
+  };
+
   return (
     <span style={{ display: 'flex', gap: 8, alignItems: 'center' }} data-testid="branch-decision">
       {msg ? <span role="alert">{msg}</span> : null}
       <button type="button" className={styles.historyPrimary} disabled={busy || !view.can.merge.ok} title={view.can.merge.ok ? 'Merge this suggestion into Main' : view.can.merge.error} onClick={merge}>
         Merge
       </button>
+      {view.can.review ? (
+        <span style={{ position: 'relative' }}>
+          <button type="button" className={styles.textButton} disabled={busy} aria-expanded={reworking} onClick={() => setReworking((o) => !o)}>
+            Rework
+          </button>
+          {reworking ? (
+            <span style={{ position: 'absolute', right: 0, top: '100%', zIndex: 30, display: 'flex', flexDirection: 'column', gap: 6, padding: 10, width: 260, background: 'var(--surface, #1a1f2b)', border: '1px solid var(--border, #333)', borderRadius: 8 }}>
+              <textarea aria-label="What should change?" placeholder="What should change? (optional)" rows={3} maxLength={500} value={note} onChange={(e) => setNote(e.target.value)} />
+              <button type="button" className={styles.historyPrimary} disabled={busy} onClick={rework}>
+                Send back
+              </button>
+            </span>
+          ) : null}
+        </span>
+      ) : null}
       {view.can.close ? (
         <button type="button" className={styles.textButton} disabled={busy} onClick={reject}>
           Reject

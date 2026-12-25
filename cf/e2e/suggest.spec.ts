@@ -172,3 +172,44 @@ for (const action of ['Merge', 'Reject'] as const) {
     }
   });
 }
+
+test('arayuz: Rework oneren kisiye gider, dalda not gorunur, tekrar gonderince sahip yeni bildirim alir', async ({ browser }) => {
+  const tag = Date.now().toString(36);
+  const owner = await open(browser, `Sahip7${tag}`);
+  const made = await api<{ id: string }>(owner, 'POST', '/api/projects', { name: `Acik7${tag}`, description: 'x', visibility: 'public' });
+  const pid = made.body.id;
+  await rawSendTo(owner, pid, 'main', [note('k1', 'taban')]);
+  await api(owner, 'POST', `/api/boards/${pid}/vc/commit`, { message: 'taban' });
+  const guest = await open(browser, `Misafir7${tag}`);
+  const br = (await api<{ branch: string }>(guest, 'POST', `/api/boards/${pid}/suggest`)).body.branch;
+  expect(await rawSendTo(guest, pid, br, [note('g1', 'ilkhal')])).toBe('commit');
+  expect((await api(guest, 'POST', `/api/p/${pid}/suggestions`, { title: 'Yeni kart' })).status).toBe(201);
+
+  // Sahip dala girer, Rework not ile geri yollar.
+  await owner.goto(`/pano/${pid}?dal=${br}`);
+  await owner.getByRole('button', { name: 'Rework' }).click();
+  await owner.getByLabel('What should change?').fill('rengi degistir');
+  await owner.screenshot({ path: '/tmp/claude-1000/s/416400708549/scratchpad/sahip-ust-cubuk.png' });
+  await owner.getByRole('button', { name: 'Send back' }).click();
+  await expect(owner).not.toHaveURL(/dal=/);
+  await expect(owner.getByText('Sent back for rework.')).toBeVisible();
+
+  // Oneren: zilde bildirim, dogrudan kendi dalina.
+  await guest.goto(`/pano/${pid}`);
+  await guest.getByRole('button', { name: /^Notifications/ }).click();
+  await expect(guest.getByText(/requested rework: Yeni kart/)).toBeVisible();
+  await guest.getByRole('link', { name: 'Open suggestion' }).first().click();
+  await expect(guest).toHaveURL(new RegExp(`dal=${br}`));
+  await expect(guest.getByTestId('rework-note')).toContainText('rengi degistir');
+  await expect(guest.getByText('ilkhal')).toBeVisible();
+  await guest.screenshot({ path: '/tmp/claude-1000/s/416400708549/scratchpad/onerenin-dali-not.png' });
+
+  // Dalda duzenler, tekrar gonderir; sahip yeni bildirim alir ve birlestirebilir.
+  expect(await rawSendTo(guest, pid, br, [note('g2', 'ikinci')])).toBe('commit');
+  expect((await api(guest, 'POST', `/api/p/${pid}/suggestions`, { title: 'Yeni kart' })).status).toBe(200);
+  await owner.goto(`/pano/${pid}`);
+  await owner.getByRole('button', { name: /^Notifications/ }).click();
+  await expect(owner.getByText(/updated suggestion: Yeni kart/)).toBeVisible();
+  const view = await api<{ can: { merge: { ok: boolean } } }>(owner, 'GET', `/api/p/${pid}/proposals/1`);
+  expect(view.body.can.merge.ok).toBe(true);
+});

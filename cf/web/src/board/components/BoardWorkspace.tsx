@@ -997,7 +997,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
             ) : null}
             {branch !== 'main' && !suggesting && path[0]?.id === boardId ? <BranchDecision boardId={boardId} projectId={projectId} branch={branch} /> : null}
             <button type="button" className={styles.textButton} onClick={() => setHistoryOpen((o) => !o)} aria-pressed={historyOpen} title="Version history and branches">
-              History{branch !== 'main' ? ` · ${branch}` : ''}
+              History
             </button>
             {guest ? null : (
               <>

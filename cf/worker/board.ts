@@ -533,7 +533,15 @@ export class BoardDO extends DurableObject<Env> {
     if (!head || !main) return this.pe(409, 'no_commit', 'both branches need at least one version');
     if (this.repo.mergeBase(main, head) === head) return this.pe(409, 'up_to_date', 'you have not changed anything yet');
     const open = this.props.openFor(branch);
-    if (open) return { proposal: open, updated: true };
+    if (open) {
+      // Rework sonrası yeniden gönderim: sahibe yeni bildirim.
+      const owner = this.meta?.ownerId;
+      const hadRework = this.props.reviews(open.id).some((r) => r.state === 'changes_requested');
+      if (hadRework && owner && owner !== who.id) {
+        await deliver(this.env, owner, { actorId: who.id, actorName: who.name, boardId: this.id, boardTitle: this.meta!.title, text: `updated suggestion: ${open.title}`, at: Date.now(), branch }).catch(() => undefined);
+      }
+      return { proposal: open, updated: true };
+    }
     const r = this.props.open({ title: input.title, body: input.body, branch }, who, Date.now());
     if ('error' in r) return r;
     const owner = this.meta?.ownerId;
@@ -647,7 +655,23 @@ export class BoardDO extends DurableObject<Env> {
     const head = this.headOf(p.branch);
     if (!head) return this.pe(409, 'no_commit', 'branch has no versions');
     if (input.head !== head) return this.pe(409, 'head_moved', 'the proposal moved while you were looking; refresh');
-    return this.props.addReview(id, who, input.state, head, input.body, Date.now());
+    const rv = this.props.addReview(id, who, input.state, head, input.body, Date.now());
+    if (!('error' in rv) && rv.state === 'changes_requested' && this.meta) {
+      // Rework: öneriyi yapana zil + mail; bağlantı doğrudan kendi öneri dalına gider.
+      const note = rv.body.length > 140 ? `${rv.body.slice(0, 137)}...` : rv.body;
+      await deliver(this.env, p.authorId, { actorId: who.id, actorName: who.name, boardId: this.id, boardTitle: this.meta.title, text: `requested rework: ${p.title}. ${note}`, at: Date.now(), branch: p.branch }).catch(() => undefined);
+    }
+    return rv;
+  }
+
+  /** Öneriyi yapanın kendi dalında göreceği durum: açık öneri ve (henüz yanıtlanmamış) rework notu. */
+  async propMine(branch: string): Promise<{ title: string; rework: { by: string; note: string } | null } | null> {
+    if (this.propGate()) return null;
+    const p = this.props.openFor(branch);
+    if (!p) return null;
+    const head = this.headOf(branch);
+    const r = latestByReviewer(this.props.reviews(p.id)).find((x) => x.state === 'changes_requested' && x.head === head);
+    return { title: p.title, rework: r ? { by: r.reviewerName, note: r.body } : null };
   }
 
   async propSetState(id: number, who: { id: string; role: ProjectRole }, to: 'closed' | 'open'): Promise<Proposal | PErr> {

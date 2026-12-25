@@ -23,6 +23,18 @@ export const SuggestBar = ({ boardId, projectId, branch, mode }: Props) => {
   const [sent, setSent] = useState(false);
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   useEffect(() => () => clearTimeout(timer.current), []);
+  const [rework, setRework] = useState<{ by: string; note: string } | null>(null);
+  useEffect(() => {
+    if (mode !== 'send') return;
+    let live = true;
+    void authedFetch(`/api/p/${encodeURIComponent(projectId)}/suggestions`)
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d: { rework?: { by: string; note: string } | null } | null) => live && setRework(d?.rework ?? null))
+      .catch(() => undefined);
+    return () => {
+      live = false;
+    };
+  }, [mode, projectId, branch]);
 
   const start = async () => {
     setBusy(true);
@@ -77,6 +89,11 @@ export const SuggestBar = ({ boardId, projectId, branch, mode }: Props) => {
   return (
     <div className={styles.branchBanner} role="status" aria-label="Suggestion">
       <span>
+        {rework ? (
+          <span data-testid="rework-note" style={{ marginRight: 12 }}>
+            <strong>{rework.by} asked for changes:</strong> {rework.note}{' '}
+          </span>
+        ) : null}
         You are suggesting changes on <strong>{branch}</strong>. Main stays as it is until the owner approves.
       </span>
       <span style={{ display: 'flex', gap: 8, alignItems: 'center' }}>

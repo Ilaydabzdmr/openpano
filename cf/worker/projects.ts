@@ -160,6 +160,7 @@ export const handleProjectRoute = async (req: Request, env: Env, user: User | nu
     if (acc.member) return fail(403, 'members open a proposal from their own branch');
     const root = boardStub(env, pid);
     const branch = suggestBranch(user.id);
+    if (method === 'GET') return json((await root.propMine(branch)) ?? { title: null, rework: null });
     if (method !== 'POST') return fail(405, 'method not allowed');
     const over = await checkLimit(env, 'review', user.id);
     if (over) return over;

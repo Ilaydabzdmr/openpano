@@ -36,7 +36,7 @@ export const mergeVerdict = (c: MergeCtx): Verdict => {
   if (!canEdit(c.role)) return { ok: false, status: 403, code: 'read_only', error: 'merging needs editor access' };
   if (c.role === 'editor' && c.isAuthor && !c.editorSelfMerge) return { ok: false, status: 403, code: 'self_merge', error: 'you cannot merge your own proposal; the project setting is off' };
   const latest = latestByReviewer(c.reviews);
-  if (latest.some((r) => r.state === 'changes_requested')) return { ok: false, status: 409, code: 'changes_requested', error: 'there is an open request for changes' };
+  if (latest.some((r) => r.state === 'changes_requested' && r.head === c.head)) return { ok: false, status: 409, code: 'changes_requested', error: 'there is an open request for changes' };
   if (c.protectMain && !latest.some((r) => r.state === 'approved' && r.head === c.head)) return { ok: false, status: 409, code: 'needs_approval', error: 'Main is protected: the latest version needs an approval' };
   return { ok: true };
 };

@@ -163,6 +163,7 @@ input.boardHeading:focus {
   padding: 6px var(--space-2);
   border-radius: 4px;
   font-size: var(--text-legal);
+  white-space: nowrap;
 }
 
 .textButton:hover:not(:disabled) {
@@ -2770,6 +2771,7 @@ input.cardTitle,
 }
 
 .ownerBadge {
+  white-space: nowrap;
   display: inline-flex;
   align-items: center;
   gap: 5px;
