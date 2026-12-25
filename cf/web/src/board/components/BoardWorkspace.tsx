@@ -67,6 +67,7 @@ import { embedUrl } from './CardBody';
 import { CardInfo, type InfoAt } from './CardInfo';
 import { CardNode } from './CardNode';
 import { BoardInk, Cursors } from './Cursors';
+import { CanvasMenu, type CanvasMenuAt } from './CanvasMenu';
 import { DocumentModal, DrawLayer, StyledEdge } from './Extras';
 import { textToDoc } from './RichText';
 import { DRAG_MIME, Sidebar, type Selection, type SidebarOps } from './Sidebar';
@@ -178,6 +179,8 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
   const [editing, setEditingState] = useState<string | null>(null);
   const [info, setInfo] = useState<InfoAt | null>(null);
   const closeInfo = useCallback(() => setInfo(null), []);
+  const [canvasMenu, setCanvasMenu] = useState<CanvasMenuAt | null>(null);
+  const closeCanvasMenu = useCallback(() => setCanvasMenu(null), []);
   const [activeEditor, setActiveEditor] = useState<Editor | null>(null);
   const [focusedItem, setFocusedItem] = useState<Target | null>(null);
   const [todoFocus, setTodoFocus] = useState<{ key: string; itemId: string } | null>(null);
@@ -1010,6 +1013,11 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
             }
           }}
           onDrop={onDrop}
+          onContextMenuCapture={(e) => {
+            // Tarayıcının kendi menüsü panoda çıkmasın; yalnız yazı alanlarında (yapıştır vb.) kalsın.
+            if ((e.target as HTMLElement).closest('[contenteditable="true"], input, textarea')) return;
+            e.preventDefault();
+          }}
           onPointerDownCapture={() => {
             // Basılıyken harita/video iframe'leri fareyi yutmasın: bırakma (pointerup) iframe'e
             // düşerse React Flow sürüklemenin bittiğini duymaz ve kart elde kalır.
@@ -1058,7 +1066,19 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
               const t = e.target as HTMLElement;
               if (t.closest('[contenteditable="true"], input, textarea')) return;
               e.preventDefault();
+              setCanvasMenu(null);
               setInfo({ cardId: node.id, x: e.clientX, y: e.clientY });
+            }}
+            onEdgeContextMenu={(e, edge) => {
+              e.preventDefault();
+              setInfo(null);
+              setCanvasMenu({ kind: 'edge', id: edge.id, x: e.clientX, y: e.clientY });
+            }}
+            onPaneContextMenu={(e) => {
+              e.preventDefault();
+              setInfo(null);
+              const ev = e as unknown as MouseEvent;
+              setCanvasMenu({ kind: 'pane', x: ev.clientX, y: ev.clientY, flow: screenToFlowPosition({ x: ev.clientX, y: ev.clientY }) });
             }}
             onPaneClick={() => {
               setEditing(null);
@@ -1084,6 +1104,17 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
           </ReactFlow>
           {drawMode ? <DrawLayer strokes={drawStrokes} setStrokes={editDraw} onInk={(st) => sendInk('board', st)} /> : null}
           {info ? <CardInfo at={info} boardId={boardId} branch={branch} onClose={closeInfo} /> : null}
+          {canvasMenu ? (
+            <CanvasMenu
+              at={canvasMenu}
+              readOnly={guest || role === 'viewer' || role === 'commenter'}
+              edgeStyle={canvasMenu.kind === 'edge' ? (edges.find((x) => x.id === canvasMenu.id)?.data?.style ?? {}) : {}}
+              onClose={closeCanvasMenu}
+              onRemove={() => canvasMenu.kind === 'edge' && ops.removeEdge(canvasMenu.id)}
+              onStyle={(style) => canvasMenu.kind === 'edge' && ops.patchEdge(canvasMenu.id, { style })}
+              onAddNote={() => canvasMenu.kind === 'pane' && void addCard('note', canvasMenu.flow)}
+            />
+          ) : null}
           {nodes.length === 0 && !drawMode ? (
             <p className={styles.emptyHint}>Drag a card from the left, double-click an empty spot, paste something or drop a file.</p>
           ) : null}
