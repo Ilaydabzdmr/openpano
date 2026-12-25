@@ -12,6 +12,35 @@ const SORTS: [Sort, string][] = [
   ['name', 'Name'],
 ];
 
+/* Az proje varken ızgara boş kalmasın: yeni proje daveti ve katılım adımları. */
+const Invite = ({ loggedIn }: { loggedIn: boolean }) => (
+  <>
+    <Link to={loggedIn ? '/yeni' : loginUrl('/yeni')} className={styles.inviteCard} aria-label="Start a public project">
+      <svg className={styles.inviteArt} viewBox="0 0 240 64" aria-hidden="true" focusable="false">
+        <path d="M54 32C90 32 90 16 126 16" fill="none" stroke="currentColor" strokeWidth="1.2" strokeDasharray="4 4" className={styles.inviteLine} />
+        <path d="M54 32C90 32 90 50 126 50" fill="none" stroke="currentColor" strokeWidth="1.2" strokeDasharray="4 4" className={styles.inviteLine} />
+        <rect x="18" y="20" width="36" height="24" rx="4" fill="currentColor" fillOpacity="0.16" stroke="currentColor" />
+        <rect x="126" y="6" width="36" height="20" rx="4" fill="none" stroke="currentColor" strokeDasharray="3 3" className={styles.artFloat} />
+        <rect x="126" y="40" width="36" height="20" rx="4" fill="none" stroke="currentColor" strokeDasharray="3 3" className={styles.artFloat2} />
+        <path d="M36 27v10M31 32h10" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+      <strong>Start a public project</strong>
+      <span className={styles.meta}>Others can find it here and ask to join.</span>
+    </Link>
+    <ol className={styles.steps} aria-label="How joining works">
+      <li>
+        <b>Open</b> a project you like
+      </li>
+      <li>
+        <b>Ask</b> to join with a short note
+      </li>
+      <li>
+        <b>Work</b> together on its boards
+      </li>
+    </ol>
+  </>
+);
+
 export const Explore = ({ loggedIn }: { loggedIn: boolean }) => {
   const [input, setInput] = useState('');
   const [q, setQ] = useState('');
@@ -60,7 +89,7 @@ export const Explore = ({ loggedIn }: { loggedIn: boolean }) => {
   };
 
   return (
-    <section id="explore" aria-labelledby="explore-h" className={styles.section}>
+    <section id="explore" aria-labelledby="explore-h" className={`${styles.section} ${loggedIn ? styles.exStage : ''}`}>
       <div className={styles.exLabel}>Explore</div>
       <h2 id="explore-h" className={styles.h2}>
         Browse public projects
@@ -86,28 +115,20 @@ export const Explore = ({ loggedIn }: { loggedIn: boolean }) => {
         <Problem text="Public projects could not be loaded." action="Try again" onAction={load} />
       ) : list === null ? (
         <Skeletons n={6} />
-      ) : list.length === 0 ? (
-        q.trim() ? (
-          <div className={styles.state}>
-            <p>No public project matches '{q.trim()}'.</p>
-            <button type="button" className={styles.secondary} onClick={() => setInput('')}>
-              Clear search
-            </button>
-          </div>
-        ) : (
-          <div className={styles.state}>
-            <p>No public projects yet. Create the first one.</p>
-            <Link to={loggedIn ? '/yeni' : loginUrl('/yeni')} className={styles.primary}>
-              {loggedIn ? 'Create a public project' : 'Sign up'}
-            </Link>
-          </div>
-        )
+      ) : list.length === 0 && q.trim() ? (
+        <div className={styles.state}>
+          <p>No public project matches '{q.trim()}'.</p>
+          <button type="button" className={styles.secondary} onClick={() => setInput('')}>
+            Clear search
+          </button>
+        </div>
       ) : (
         <>
           <div className={styles.grid}>
             {list.map((p) => (
               <ProjectCard key={p.id} project={p} variant="explore" />
             ))}
+            {!q.trim() && list.length < 3 ? <Invite loggedIn={loggedIn} /> : null}
           </div>
           {moreFailed ? <Problem text="Could not load more." action="Try again" onAction={more} /> : null}
           {cursor && !moreFailed ? (

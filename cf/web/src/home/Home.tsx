@@ -18,7 +18,7 @@ export const Home = () => {
     <div className={styles.page}>
       <TopBar />
       {user ? (
-        <main className={styles.content}>
+        <main className={`${styles.content} ${styles.ambient}`}>
           <MyProjects />
           <Explore loggedIn />
         </main>

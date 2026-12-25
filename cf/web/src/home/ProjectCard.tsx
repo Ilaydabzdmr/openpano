@@ -1,7 +1,9 @@
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
 
 import { ago, type Project } from './api';
 import { RoleTag, VisibilityBadge } from './Bits';
+import { CardArt, hueOf } from './CardArt';
 import styles from './Home.module.css';
 
 export const ProjectCard = ({ project, variant, onMenu }: { project: Project; variant: 'mine' | 'explore'; onMenu?: (x: number, y: number) => void }) => (
@@ -9,6 +11,13 @@ export const ProjectCard = ({ project, variant, onMenu }: { project: Project; va
     to={`/p/${project.id}`}
     className={styles.card}
     data-testid="project-card"
+    style={{ '--hue': hueOf(project.id) } as CSSProperties}
+    onPointerMove={(e) => {
+      // Işık imleci izler (yalnız süs).
+      const r = e.currentTarget.getBoundingClientRect();
+      e.currentTarget.style.setProperty('--mx', `${e.clientX - r.left}px`);
+      e.currentTarget.style.setProperty('--my', `${e.clientY - r.top}px`);
+    }}
     onContextMenu={
       onMenu
         ? (e) => {
@@ -20,6 +29,9 @@ export const ProjectCard = ({ project, variant, onMenu }: { project: Project; va
         : undefined
     }
   >
+    <div className={styles.cardArt}>
+      <CardArt id={project.id} boards={project.boardCount} />
+    </div>
     <div className={styles.cardHead}>
       <h3 className={styles.cardTitle}>{project.name}</h3>
       {variant === 'mine' ? <VisibilityBadge visibility={project.visibility} /> : null}

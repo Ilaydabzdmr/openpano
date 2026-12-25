@@ -33,6 +33,7 @@ export const MyProjects = () => {
       <div className={styles.sectionHead}>
         <h2 id="mine-h" className={styles.h2}>
           My projects
+          {list && list.length > 0 ? <span className={styles.count}>{list.length}</span> : null}
         </h2>
         <div className={styles.segment} role="group" aria-label="Project filter">
           {FILTERS.map(([key, label]) => (

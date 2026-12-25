@@ -535,3 +535,251 @@
     animation: none;
   }
 }
+
+/* ---------- Canlılık: proje başına renk, pano önizlemesi, ışık, ızgara arka planı ---------- */
+
+.ambient {
+  position: relative;
+  isolation: isolate;
+}
+/* İki yumuşak ışık yavaşça gezinir; arkada nokta ızgarası durur. */
+.ambient::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background:
+    radial-gradient(520px 320px at 12% 8%, color-mix(in srgb, var(--accent) 11%, transparent), transparent 70%),
+    radial-gradient(460px 300px at 88% 30%, color-mix(in srgb, var(--peer) 9%, transparent), transparent 70%),
+    radial-gradient(circle, var(--line) 1px, transparent 1.4px) 0 0 / 24px 24px;
+  mask-image: linear-gradient(#000 0, #000 55%, transparent 100%);
+  animation: drift 26s ease-in-out infinite alternate;
+}
+@keyframes drift {
+  to {
+    background-position: 60px 30px, -50px 40px, 12px 12px;
+  }
+}
+
+.count {
+  display: inline-block;
+  margin-left: var(--space-3);
+  padding: 1px var(--space-3);
+  border-radius: var(--radius-full);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 600 var(--text-caption) var(--font-code);
+  vertical-align: middle;
+}
+
+.card {
+  --hue: var(--accent);
+  overflow: hidden;
+  padding-top: 0;
+}
+.card::before {
+  background: var(--hue);
+  left: 0;
+  right: 0;
+  width: 0;
+  transition: width var(--duration-slow) var(--ease-out);
+  z-index: 1;
+}
+.card:hover::before {
+  width: 100%;
+}
+.card:hover {
+  border-color: color-mix(in srgb, var(--hue) 55%, var(--line));
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--hue) 40%, transparent), 0 14px 30px -14px color-mix(in srgb, var(--hue) 45%, transparent);
+}
+.card:hover .cardTitle {
+  color: var(--hue);
+}
+/* İmleci izleyen ışık */
+.card::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(180px circle at var(--mx, 50%) var(--my, 0), color-mix(in srgb, var(--hue) 16%, transparent), transparent 70%);
+  transition: opacity var(--duration-base);
+}
+.card:hover::after {
+  opacity: 1;
+}
+.cardArt {
+  position: relative;
+  height: 64px;
+  margin: 0 calc(var(--space-5) * -1) var(--space-2);
+  color: var(--hue);
+  background:
+    linear-gradient(color-mix(in srgb, var(--hue) 9%, var(--card-2)), color-mix(in srgb, var(--hue) 3%, var(--card)));
+  border-bottom: 1px solid var(--line);
+  overflow: hidden;
+}
+.cardArt::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: radial-gradient(circle, color-mix(in srgb, var(--hue) 35%, transparent) 1px, transparent 1.3px) 0 0 / 14px 14px;
+  opacity: 0.45;
+}
+.artSvg {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+.artNode {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: nodePop var(--duration-slow) var(--ease-spring) backwards;
+  transition: transform var(--duration-base) var(--ease-out);
+}
+@keyframes nodePop {
+  from {
+    opacity: 0;
+    transform: scale(0.6);
+  }
+}
+.card:hover .artNode {
+  transform: translateY(-2px);
+}
+.card:hover .artNode:nth-of-type(even) {
+  transform: translateY(2px);
+}
+
+/* Explore: ızgara arka planı ve boş alan davetleri */
+.exStage {
+  position: relative;
+  padding: var(--space-6);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  background:
+    radial-gradient(circle, var(--line) 1px, transparent 1.4px) 0 0 / 22px 22px,
+    linear-gradient(180deg, color-mix(in srgb, var(--accent) 4%, var(--bg-2)), var(--bg-2));
+  animation: rise var(--duration-slow) var(--ease-out) backwards;
+  animation-delay: 160ms;
+}
+.exStage .search,
+.exStage .select {
+  background: var(--card);
+}
+
+.inviteCard {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: var(--space-1);
+  min-height: 128px;
+  padding: var(--space-5);
+  border: 1px dashed var(--accent-line);
+  border-radius: var(--radius-md);
+  background: var(--accent-soft);
+  color: var(--text);
+  text-decoration: none;
+  animation: rise var(--duration-slow) var(--ease-out) backwards;
+  animation-delay: 200ms;
+  transition: transform var(--duration-base) var(--ease-out), border-color var(--duration-base), box-shadow var(--duration-base);
+}
+.inviteCard:hover {
+  transform: translateY(-3px);
+  border-style: solid;
+  border-color: var(--accent);
+  box-shadow: var(--glow);
+}
+.inviteCard strong {
+  color: var(--accent);
+  font-size: var(--text-title);
+}
+.inviteArt {
+  width: 100%;
+  height: 52px;
+  margin-bottom: var(--space-2);
+  color: var(--accent);
+  overflow: visible;
+}
+.inviteLine {
+  animation: dash 1.6s linear infinite;
+}
+@keyframes dash {
+  to {
+    stroke-dashoffset: -16;
+  }
+}
+.artFloat {
+  animation: bob 3.4s ease-in-out infinite alternate;
+}
+.artFloat2 {
+  animation: bob 3.4s ease-in-out -1.7s infinite alternate;
+}
+@keyframes bob {
+  to {
+    transform: translateY(-3px);
+  }
+}
+.steps {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-3);
+  margin: 0;
+  padding: var(--space-5);
+  list-style: none;
+  counter-reset: step;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-md);
+  background: color-mix(in srgb, var(--card) 70%, transparent);
+  color: var(--muted);
+  font-size: var(--text-label);
+  animation: rise var(--duration-slow) var(--ease-out) backwards;
+  animation-delay: 260ms;
+}
+.steps li {
+  position: relative;
+  padding-left: 34px;
+  counter-increment: step;
+}
+.steps li::before {
+  content: counter(step);
+  position: absolute;
+  left: 0;
+  top: -2px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: var(--radius-full);
+  border: 1px solid var(--accent-line);
+  background: var(--accent-soft);
+  color: var(--accent);
+  font: 600 12px var(--font-code);
+}
+.steps li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  left: 11px;
+  top: 22px;
+  height: calc(var(--space-3) + 2px);
+  border-left: 1px dashed var(--accent-line);
+}
+.steps b {
+  color: var(--text);
+}
+
+@media (max-width: 719px) {
+  .exStage {
+    padding: var(--space-4);
+  }
+}
+.card:hover .cardDesc,
+.card:hover .meta {
+  color: var(--text);
+}
+.card:hover .meta {
+  color: var(--muted);
+}
