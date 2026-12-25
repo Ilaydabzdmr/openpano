@@ -106,6 +106,13 @@ export class ProjectDO extends DurableObject<Env> {
     if (this.store.addBoard(id, parentId, title)) await this.syncEntry();
   }
 
+  /** Silinen pano proje sayfasındaki listeden de düşsün (alt panolarıyla). */
+  async removeBoard(id: string): Promise<string[]> {
+    const gone = this.store.removeBoard(id);
+    if (gone.length) await this.syncEntry();
+    return gone;
+  }
+
   // ---- katılma istekleri ----
   async requestJoin(user: { id: string; name: string }, note: unknown): Promise<Res<{ status: 'pending' }>> {
     const r = this.store.requestJoin(user, note);

@@ -242,6 +242,7 @@ export default {
       if (id === boardMeta.rootId ? role !== 'owner' : !canEdit(role)) return fail(403, 'forbidden');
       await stub.destroy();
       if (id === boardMeta.rootId) await project(env, id).destroy(actor.id);
+      else for (const child of await project(env, boardMeta.rootId).removeBoard(id)) if (child !== id) await board(env, child).destroy();
       return json({ ok: true });
     }
     return fail(405, 'method not allowed');

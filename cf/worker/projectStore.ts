@@ -288,6 +288,19 @@ export class ProjectStore {
     if (added) this.touch();
     return added;
   }
+  /** Panoyu ve altındaki panoları proje listesinden çıkarır; çıkanların kimliklerini döner. */
+  removeBoard(id: string): string[] {
+    const all = this.boards();
+    const gone = new Set([id]);
+    for (let grew = true; grew; ) {
+      grew = false;
+      for (const b of all) if (b.parentId && gone.has(b.parentId) && !gone.has(b.id)) (gone.add(b.id), (grew = true));
+    }
+    const out = [...gone].filter((g) => all.some((b) => b.id === g));
+    for (const g of out) this.sql.exec(`DELETE FROM board WHERE id = ?`, g);
+    if (out.length) this.touch();
+    return out;
+  }
   boards(): BoardRow[] {
     return this.rows<{ id: string; parent_board_id: string | null; title: string }>(`SELECT id, parent_board_id, title FROM board`).map((b) => ({ id: b.id, parentId: b.parent_board_id, title: b.title }));
   }

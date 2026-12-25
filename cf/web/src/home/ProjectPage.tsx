@@ -17,7 +17,56 @@ import { TopBar } from './TopBar';
 type BoardRow = { id: string; title: string; updatedAt: number };
 
 /* Pano kartına sağ tık: sahip ve üyeler görünür; Rename/Delete yalnız projenin sahibine. */
-const BoardMenu = ({ board, project, x, y, onClose, onChanged }: { board: BoardRow; project: ProjectDetail; x: number; y: number; onClose: () => void; onChanged: () => void }) => {
+const DeleteBoardDialog = ({ board, project, onClose, onDone }: { board: BoardRow; project: ProjectDetail; onClose: () => void; onDone: () => void }) => {
+  const navigate = useNavigate();
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+  const isRoot = board.id === project.id;
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [onClose]);
+  const go = async () => {
+    setBusy(true);
+    setError('');
+    try {
+      await deleteBoard(board.id);
+      if (isRoot) navigate('/');
+      else onDone();
+    } catch {
+      setError('The board could not be deleted. Try again.');
+      setBusy(false);
+    }
+  };
+  return (
+    <div className={styles.overlay} onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
+      <div className={styles.dialog} role="alertdialog" aria-modal="true" aria-labelledby="db-h">
+        <h2 id="db-h" className={styles.title}>
+          {isRoot ? 'Delete project' : 'Delete board'}
+        </h2>
+        <p className={styles.muted}>
+          {isRoot ? <>This permanently deletes the whole project <strong>{project.name}</strong>.</> : <>This permanently deletes <strong>{board.title}</strong> with everything on it.</>} It cannot be undone.
+        </p>
+        {error ? (
+          <p className={styles.error} role="alert">
+            {error}
+          </p>
+        ) : null}
+        <div className={styles.footerBar}>
+          <button type="button" className={styles.secondary} onClick={onClose}>
+            Cancel
+          </button>
+          <button type="button" className={styles.danger} disabled={busy} onClick={() => void go()} autoFocus>
+            {busy ? 'Deleting...' : isRoot ? 'Delete project' : 'Delete board'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const BoardMenu = ({ board, project, x, y, onClose, onChanged, onDelete }: { board: BoardRow; project: ProjectDetail; x: number; y: number; onClose: () => void; onChanged: () => void; onDelete: (b: BoardRow) => void }) => {
   const box = useRef<HTMLDivElement>(null);
   const navigate = useNavigate();
   const [pos, setPos] = useState({ left: x, top: y });
@@ -51,10 +100,10 @@ const BoardMenu = ({ board, project, x, y, onClose, onChanged }: { board: BoardR
     onClose();
     if (t && t !== board.title) await renameBoard(board.id, t).then(onChanged, () => undefined);
   };
-  const remove = async () => {
-    const ok = window.confirm(isRoot ? `Delete the whole project "${project.name}"?` : `Delete board "${board.title}"?`);
+  // Tarayıcının confirm() penceresi bazı ortamlarda sessizce kapalı: silme onayı sayfanın kendi penceresinde.
+  const remove = () => {
     onClose();
-    if (ok) await deleteBoard(board.id).then(() => (isRoot ? navigate('/') : onChanged()), () => undefined);
+    onDelete(board);
   };
   return (
     <div ref={box} className={homeStyles.menu} role="menu" aria-label={`${board.title} actions`} style={pos} onContextMenu={(e) => e.preventDefault()} data-testid="board-menu">
@@ -65,7 +114,7 @@ const BoardMenu = ({ board, project, x, y, onClose, onChanged }: { board: BoardR
       {isOwner ? (
         <>
           <div className={homeStyles.menuSep} role="separator" />
-          {item(isRoot ? 'Delete project' : 'Delete board', () => void remove(), true)}
+          {item(isRoot ? 'Delete project' : 'Delete board', remove, true)}
         </>
       ) : null}
     </div>
@@ -79,6 +128,7 @@ export const ProjectPage = () => {
   const [state, setState] = useState<'loading' | 'ok' | 'missing' | 'error'>('loading');
   const [notice, setNotice] = useState('');
   const [bmenu, setBmenu] = useState<{ board: BoardRow; x: number; y: number } | null>(null);
+  const [deleting, setDeleting] = useState<BoardRow | null>(null);
   const closeBmenu = useCallback(() => setBmenu(null), []);
 
   const load = useCallback(() => {
@@ -171,7 +221,8 @@ export const ProjectPage = () => {
                 </div>
               )}
             </section>
-            {bmenu ? <BoardMenu board={bmenu.board} project={data} x={bmenu.x} y={bmenu.y} onClose={closeBmenu} onChanged={load} /> : null}
+            {bmenu ? <BoardMenu board={bmenu.board} project={data} x={bmenu.x} y={bmenu.y} onClose={closeBmenu} onChanged={load} onDelete={setDeleting} /> : null}
+            {deleting ? <DeleteBoardDialog board={deleting} project={data} onClose={() => setDeleting(null)} onDone={() => { setDeleting(null); load(); }} /> : null}
             {data.myRole ? <ProposalsSection projectId={data.id} canOpen={['owner', 'maintainer', 'editor'].includes(data.myRole)} /> : null}
             <FileExplorer projectId={data.id} canWrite={data.myRole === 'owner' || data.myRole === 'maintainer' || data.myRole === 'editor'} />
           </>

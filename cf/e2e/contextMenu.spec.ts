@@ -82,3 +82,26 @@ test('acik proje: yabanci de sahibi ve uyeleri gorur (yalniz ad + rol), kapali p
   await expect(menu.getByRole('menuitem', { name: 'Rename' })).toHaveCount(0);
   await expect(menu.getByRole('menuitem', { name: 'Delete project' })).toHaveCount(0);
 });
+
+test('proje sayfasinda alt pano kartinda sag tik: Delete board panoyu siler', async ({ browser }) => {
+  const a = await open(browser, `Sahip${uid()}`);
+  const id = await homeId(a);
+  const child = `kid${uid()}`;
+  expect((await api(a, 'POST', '/api/boards', { id: child, parentId: id, title: 'Silinecek' })).status).toBeLessThan(300);
+  await a.goto(`/p/${id}`);
+  const card = a.getByTestId('board-card').filter({ hasText: 'Silinecek' });
+  await expect(card).toBeVisible({ timeout: 10_000 });
+  // Tarayici confirm() penceresi bazi ortamlarda sessizce kapali: onay sayfanin kendi penceresinde.
+  a.on('dialog', (d) => void d.dismiss());
+  await card.click({ button: 'right' });
+  await a.getByTestId('board-menu').getByRole('menuitem', { name: 'Delete board' }).click();
+  const confirm = a.getByRole('alertdialog');
+  await expect(confirm).toContainText('Silinecek');
+  await confirm.getByRole('button', { name: 'Cancel' }).click();
+  await expect(card).toBeVisible();
+  await card.click({ button: 'right' });
+  await a.getByTestId('board-menu').getByRole('menuitem', { name: 'Delete board' }).click();
+  await a.getByRole('alertdialog').getByRole('button', { name: 'Delete board' }).click();
+  await expect(a.getByTestId('board-card').filter({ hasText: 'Silinecek' })).toHaveCount(0, { timeout: 10_000 });
+  expect((await api(a, 'GET', `/api/boards/${child}`)).status).toBe(404);
+});
