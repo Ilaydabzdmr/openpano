@@ -87,7 +87,10 @@ test('arayuz: Suggest changes dala gecirir, Send for review sahibe oneri acar', 
   expect(await rawSendTo(guest, pid, br, [note('g1', 'oneri')])).toBe('commit');
   await guest.getByLabel('Suggestion title').fill('Benim onerim');
   await guest.getByRole('button', { name: 'Send for review' }).click();
-  await expect(guest.getByText('Sent. The owner will review your suggestion.')).toBeVisible();
+  await expect(guest.getByText('Sent for review.')).toBeVisible();
+  // Serit kisa sure sonra kapanir, kullanici normal panoya doner.
+  await expect(guest.getByLabel('Suggestion title')).toHaveCount(0, { timeout: 8000 });
+  await expect(guest).not.toHaveURL(/dal=/);
   const open_ = (await api<{ proposals: { title: string; authorName: string }[] }>(owner, 'GET', `/api/p/${pid}/proposals?state=open`)).body.proposals;
   expect(open_.map((p) => p.title)).toEqual(['Benim onerim']);
 });
@@ -108,4 +111,27 @@ test('arayuz: sag ustteki Suggest changes de dala gecirir, uyede ve dalda gorunm
   await top.click();
   await expect(guest).toHaveURL(/dal=s-/);
   await expect(guest.getByRole('button', { name: 'Suggest changes' })).toHaveCount(0);
+});
+
+test('arayuz: ana dalda hic kayitli surum yokken de oneri gonderilir', async ({ browser }) => {
+  const tag = Date.now().toString(36);
+  const owner = await open(browser, `Sahip5${tag}`);
+  const made = await api<{ id: string }>(owner, 'POST', '/api/projects', { name: `Acik5${tag}`, description: 'x', visibility: 'public' });
+  const pid = made.body.id;
+  await rawSendTo(owner, pid, 'main', [note('k1', 'taban')]); // commit YOK
+  const guest = await open(browser, `Misafir5${tag}`);
+  await guest.goto(`/pano/${pid}`);
+  await guest.getByRole('status').getByRole('button', { name: 'Suggest changes' }).click();
+  await expect(guest).toHaveURL(/dal=s-/);
+  const br = new URL(guest.url()).searchParams.get('dal')!;
+  expect(await rawSendTo(guest, pid, br, [note('g1', 'oneri')])).toBe('commit');
+  await guest.getByLabel('Suggestion title').fill('test');
+  await guest.getByRole('button', { name: 'Send for review' }).click();
+  await expect(guest.getByText('Sent for review.')).toBeVisible();
+  await expect(guest.getByLabel('Suggestion title')).toHaveCount(0, { timeout: 8000 });
+  const open_ = (await api<{ proposals: { id: number; title: string }[] }>(owner, 'GET', `/api/p/${pid}/proposals?state=open`)).body.proposals;
+  expect(open_.map((p) => p.title)).toEqual(['test']);
+  const diff = await api<{ files: { result: { entries: unknown[] } }[] }>(owner, 'GET', `/api/p/${pid}/proposals/${open_[0].id}/diff`);
+  expect(JSON.stringify(diff.body)).toContain('oneri');
+  expect(JSON.stringify(diff.body.files[0].result.entries)).not.toContain('taban');
 });

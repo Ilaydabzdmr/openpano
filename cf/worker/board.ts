@@ -487,6 +487,7 @@ export class BoardDO extends DurableObject<Env> {
     if (g) return err('suggestions work on the project root board', 409);
     if (!isSuggestBranch(name)) return err('bad branch name');
     let created = false;
+    this.ensureMainBase(author);
     if (this.branchExists(name) && !this.props.openFor(name)) {
       const head = this.headOf(name);
       if (head && this.props.list('merged').some((p) => p.branch === name && p.headHash === head)) {
@@ -504,6 +505,20 @@ export class BoardDO extends DurableObject<Env> {
     return { branch: name, created, proposal: this.props.openFor(name) };
   }
 
+  /**
+   * Ana dalda hiç kayıtlı sürüm yoksa öneri ile karşılaştıracak taban da yoktur. Burada tabanı kurar:
+   * `branch` verilmişse (eski, ana dal boşken açılmış dal) dalın kök commit'i ana dalın ucu olur; çünkü o commit
+   * dalın açıldığı andaki ana dal içeriğidir. Yoksa ana dalın canlı hâli "Initial version" olarak commit'lenir.
+   */
+  private ensureMainBase(author: string, branch?: string) {
+    if (this.headOf(MAIN)) return;
+    const bh = branch ? this.headOf(branch) : null;
+    const root = bh ? this.repo.rootOf(bh) : null;
+    if (root && this.repo.cas(`heads/${MAIN}`, null, root)) return;
+    const e = this.entry(MAIN);
+    if (e) this.ctx.storage.transactionSync(() => this.snapshot(MAIN, e, 'Initial version', author, Date.now()));
+  }
+
   /** Öneriyi gönderir: dalı commit'ler, açık öneri yoksa açar (varsa yeni uçla günceller) ve sahibe bildirir. */
   async propSuggest(input: { title: unknown; body: unknown; branch: string }, who: { id: string; name: string }): Promise<{ proposal: Proposal; updated: boolean } | PErr> {
     const g = this.propGate();
@@ -512,6 +527,7 @@ export class BoardDO extends DurableObject<Env> {
     if (!isSuggestBranch(branch) || !this.branchExists(branch)) return this.pe(404, 'no_branch', 'open Suggest changes first');
     const c = await this.vcCommit(branch, 'Suggested changes', who.name);
     if ('error' in c) return this.pe(c.status, 'commit_failed', c.error);
+    this.ensureMainBase(who.name, branch);
     const head = this.headOf(branch);
     const main = this.headOf(MAIN);
     if (!head || !main) return this.pe(409, 'no_commit', 'both branches need at least one version');
@@ -534,6 +550,7 @@ export class BoardDO extends DurableObject<Env> {
     const branch = typeof input.branch === 'string' ? input.branch : '';
     if (branch === MAIN) return this.pe(400, 'bad_branch', 'you cannot open a proposal for Main');
     if (!this.branchExists(branch)) return this.pe(404, 'no_branch', 'branch not found');
+    this.ensureMainBase(who.name, branch);
     const head = this.headOf(branch);
     const main = this.headOf(MAIN);
     if (!head || !main) return this.pe(409, 'no_commit', 'both branches need at least one version');

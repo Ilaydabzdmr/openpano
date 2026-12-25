@@ -119,6 +119,18 @@ export class Repo {
     return seen;
   }
 
+  /** İlk ebeveynleri izleyerek en eski atayı (kök commit) bulur. */
+  rootOf(from: string, cap = 5000): string | null {
+    let h = from;
+    for (let i = 0; i < cap; i++) {
+      const c = this.commit(h);
+      if (!c) return null;
+      if (!c.parents.length) return h;
+      h = c.parents[0];
+    }
+    return null;
+  }
+
   /** En yeni ortak ata: ortak atalar içinde, başka bir ortak atanın atası olmayan. Yoksa null. */
   mergeBase(a: string, b: string): string | null {
     const bAnc = this.ancestors(b);

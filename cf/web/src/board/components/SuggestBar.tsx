@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { authedFetch } from '../../auth';
@@ -20,6 +20,9 @@ export const SuggestBar = ({ boardId, projectId, branch, mode }: Props) => {
   const [busy, setBusy] = useState(false);
   const [title, setTitle] = useState('');
   const [msg, setMsg] = useState<string | null>(null);
+  const [sent, setSent] = useState(false);
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
+  useEffect(() => () => clearTimeout(timer.current), []);
 
   const start = async () => {
     setBusy(true);
@@ -33,8 +36,12 @@ export const SuggestBar = ({ boardId, projectId, branch, mode }: Props) => {
     setBusy(true);
     const r = await post(`/api/p/${encodeURIComponent(projectId)}/suggestions`, { title: title.trim() || 'Suggested changes' });
     setBusy(false);
-    if (r.ok) setMsg(r.data?.updated ? 'Your suggestion was updated. The owner will review it.' : 'Sent. The owner will review your suggestion.');
-    else setMsg(r.data?.code === 'up_to_date' ? 'Change something first, then send it.' : String(r.data?.error ?? 'Could not send.'));
+    if (r.ok) {
+      // Başarı: kısa süre "tamamlandı" göster, sonra şerit kapanır ve normal panoya dönülür (Back to board ile aynı).
+      setMsg(null);
+      setSent(true);
+      timer.current = setTimeout(() => navigate(`/pano/${boardId}`), 1800);
+    } else setMsg(r.data?.code === 'up_to_date' ? 'Change something first, then send it.' : String(r.data?.error ?? 'Could not send.'));
   };
 
   if (mode === 'top') {
@@ -56,6 +63,15 @@ export const SuggestBar = ({ boardId, projectId, branch, mode }: Props) => {
         </button>
         {msg ? <span role="alert"> {msg}</span> : null}
       </p>
+    );
+  }
+  if (sent) {
+    return (
+      <div className={styles.branchBanner} role="status" aria-label="Suggestion">
+        <span>
+          <strong>Sent for review.</strong> The owner will review your suggestion.
+        </span>
+      </div>
     );
   }
   return (

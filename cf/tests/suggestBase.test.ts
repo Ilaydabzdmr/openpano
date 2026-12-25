@@ -1,0 +1,58 @@
+import { DatabaseSync } from 'node:sqlite';
+import { describe, expect, it } from 'vitest';
+import { diffContent, emptyContent, type Content } from '../shared/content';
+import { Repo } from '../worker/repo';
+
+const shim = (db: DatabaseSync) => ({
+  exec(q: string, ...b: unknown[]) {
+    const rows = /^\s*(CREATE|PRAGMA)/i.test(q) && b.length === 0 ? (db.exec(q), []) : (db.prepare(q).all(...(b as never[])) as unknown[]);
+    return { toArray: () => rows, one: () => rows[0] };
+  },
+});
+const mk = () => {
+  const repo = new Repo(shim(new DatabaseSync(':memory:')) as never);
+  repo.init();
+  return repo;
+};
+const card = (text: string) => ({ kind: 'note', fields: { text }, stamp: 's' }) as never;
+const withCard = (c: Content, id: string): Content => ({ ...c, cards: { ...c.cards, [id]: card(id) } });
+const commit = (repo: Repo, c: Content, parents: string[], message: string) =>
+  repo.putCommit({ tree: repo.putContent(c, null), parents, author: 'a', message, time: 1, branch: 'x' });
+
+describe('ana dal boşken öneri tabanı', () => {
+  it('rootOf: ilk ebeveynleri izleyip kök commit\'i bulur', () => {
+    const repo = mk();
+    const root = commit(repo, emptyContent(), [], 'Branch: s-1');
+    const c1 = commit(repo, withCard(emptyContent(), 'a'), [root], 'one');
+    const c2 = commit(repo, withCard(emptyContent(), 'b'), [c1], 'two');
+    expect(repo.rootOf(c2)).toBe(root);
+    expect(repo.rootOf(root)).toBe(root);
+    expect(repo.rootOf('0'.repeat(64))).toBeNull();
+  });
+
+  it('eski dal: kök commit ana dalın ucu olunca ortak ata bulunur ve fark yalnız eklenen kart olur', () => {
+    const repo = mk();
+    const base = withCard(emptyContent(), 'old');
+    const root = commit(repo, base, [], 'Branch: s-1');
+    const head = commit(repo, withCard(base, 'added'), [root], 'Suggested changes');
+    expect(repo.ref('heads/main')).toBeNull();
+    expect(repo.mergeBase('x'.repeat(64), head)).toBeNull(); // taban yokken ortak ata yok
+    expect(repo.cas('heads/main', null, repo.rootOf(head)!)).toBe(true);
+    const main = repo.ref('heads/main')!;
+    const mb = repo.mergeBase(main, head);
+    expect(mb).toBe(root);
+    expect(mb).not.toBe(head); // up_to_date değil: gönderilebilir
+    const d = diffContent(repo.content(repo.commit(mb!)!.tree), repo.content(repo.commit(head)!.tree));
+    expect(d.entries).toHaveLength(1);
+    expect(JSON.stringify(d.entries)).toContain('added');
+  });
+
+  it('yeni akış: ana dala başlangıç commit\'i, dal ondan çıkar', () => {
+    const repo = mk();
+    const base = withCard(emptyContent(), 'old');
+    const init = commit(repo, base, [], 'Initial version');
+    repo.cas('heads/main', null, init);
+    const head = commit(repo, withCard(base, 'added'), [init], 'Suggested changes');
+    expect(repo.mergeBase(init, head)).toBe(init);
+  });
+});
