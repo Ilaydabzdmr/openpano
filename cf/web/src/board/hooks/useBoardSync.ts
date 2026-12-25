@@ -216,10 +216,17 @@ export const useBoardSync = ({ initial, nodes, edges, setNodes, setEdges, me, on
             setEdges((current) => {
               const next = docEdges(c.doc);
               const old = new Map(current.map((e) => [e.id, e]));
-              return next.map((e) => {
+              const merged = next.map((e) => {
                 const prev = old.get(e.id);
                 return prev && stableKey(edgeKey(prev)) === stableKey(edgeKey(e)) ? prev : { ...(prev ?? {}), ...e };
               });
+              // Henüz belgeye yazılmamış (350 ms bekleyen) yerel oklar uzak bir op yüzünden silinmesin.
+              // Uzaktan silinen ok belgede mezar taşıyla durur; belgede hiç olmayan ok yereldir.
+              const here = new Set(latest.current.nodes.map((n) => n.id));
+              for (const e of current) {
+                if (!c.doc.edges.has(e.id) && here.has(e.source) && here.has(e.target) && (c.doc.isCardLive(e.source) || !c.doc.cards.has(e.source)) && (c.doc.isCardLive(e.target) || !c.doc.cards.has(e.target))) merged.push(e);
+              }
+              return merged;
             });
           }
           cb.current.onRemoteApplied();
