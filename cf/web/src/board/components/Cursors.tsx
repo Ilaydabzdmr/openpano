@@ -3,17 +3,8 @@ import { ViewportPortal, useViewport } from '@xyflow/react';
 import { strokePath } from '../pen';
 import type { RemoteInk } from '../hooks/useBoardSync';
 import type { BoardCursor } from '../types';
+import { cursorColor, shapeBody } from '../cursorShape';
 import styles from './Board.module.css';
-
-// Okunaklı, birbirinden ayrışan imleç renkleri (beyaz tuvalde koyu yazıyla da, beyaz yazıyla da okunur).
-const CURSOR_COLORS = ['#1a73e8', '#d93025', '#188038', '#e37400', '#9334e6', '#c5221f', '#007b83', '#b06000'];
-
-/** Aynı kişi her zaman aynı rengi alır. */
-const cursorColor = (key: string) => {
-  let hash = 0;
-  for (const ch of key) hash = (hash * 31 + ch.charCodeAt(0)) | 0;
-  return CURSOR_COLORS[Math.abs(hash) % CURSOR_COLORS.length];
-};
 
 type Props = { cursors: (BoardCursor & { x: number; y: number })[] };
 
@@ -35,9 +26,13 @@ export const Cursors = ({ cursors }: Props) => {
             style={{ transform: `translate(${c.x}px, ${c.y}px) scale(${1 / zoom})` }}
             aria-hidden="true"
           >
-            <svg width="18" height="20" viewBox="0 0 18 20">
-              <path d="M1 1l6.5 17 2.6-7.1L17 8.3z" fill={color} stroke="#fff" strokeWidth="1.5" strokeLinejoin="round" />
-            </svg>
+            <svg
+              width="20"
+              height="20"
+              viewBox="0 0 20 20"
+              data-kind={c.k ?? 'arrow'}
+              dangerouslySetInnerHTML={{ __html: shapeBody(c.k ?? 'arrow', color) }}
+            />
             <span className={styles.remoteCursorName} style={{ background: color }}>
               {c.name}
             </span>

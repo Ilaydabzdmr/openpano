@@ -2,6 +2,7 @@ import type { JSONContent } from '@tiptap/react';
 import type { Edge, Node } from '@xyflow/react';
 
 import type { Doc } from '../../../shared/doc';
+import type { CursorKind } from '../../../shared/protocol';
 
 // Kart türleri. Ekrandaki adlar kindLabels'tadır (AGENTS.md: kod değeri ile etiket ayrı).
 export type CardKind =
@@ -163,7 +164,7 @@ export type BoardContent = { meta: BoardMeta; nodes: BoardNode[]; edges: BoardEd
 export type BoardPeer = { key: string; name: string; avatarUrl?: string };
 
 /** Başka birinin imleci, tuval koordinatında. x/y null: imleç tuvalden çıktı. */
-export type BoardCursor = { key: string; name: string; x: number | null; y: number | null };
+export type BoardCursor = { key: string; name: string; x: number | null; y: number | null; k?: CursorKind };
 
 export const kindLabels: Record<CardKind, string> = {
   note: 'Note',

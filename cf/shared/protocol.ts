@@ -3,6 +3,10 @@
 import type { Commit, DocJSON, Op } from './doc';
 import type { ProjectRole } from './roles';
 
+/** İmlecin şekli (uzak imleçte çizilir). Eski istemci göndermezse ok sayılır. */
+export type CursorKind = 'arrow' | 'hand' | 'grabbing' | 'text' | 'pen';
+export const CURSOR_KINDS: readonly CursorKind[] = ['arrow', 'hand', 'grabbing', 'text', 'pen'];
+
 export const PROTOCOL_VERSION = 1;
 /** Alt protokol adı; jeton `bearer.<jwt>` alt protokolüyle gider (URL'ye ve günlüklere sızmasın diye). */
 export const SUBPROTOCOL = 'pano.v1';
@@ -20,7 +24,7 @@ export type InkStroke = { color: string; size: number; points: number[] };
 export type ClientMsg =
   | { t: 'hello'; v: number; client: string; since: number | null }
   | { t: 'txn'; cs: number; ops: Op[] }
-  | { t: 'cursor'; x: number | null; y: number | null }
+  | { t: 'cursor'; x: number | null; y: number | null; k?: CursorKind }
   | { t: 'ink'; scope: string; strokes: InkStroke[] }
   | { t: 'knock' }
   | { t: 'cancel' }
@@ -42,7 +46,7 @@ export type ServerMsg =
   | { t: 'reject'; cs: number; reason: string }
   | { t: 'ack'; cs: number; dup: true }
   | { t: 'presence'; peers: Peer[] }
-  | { t: 'cursor'; key: string; name: string; x: number | null; y: number | null }
+  | { t: 'cursor'; key: string; name: string; x: number | null; y: number | null; k?: CursorKind }
   | { t: 'ink'; key: string; name: string; scope: string; strokes: InkStroke[] }
   | { t: 'door'; state: DoorState; board: { id: string; title: string; ownerName: string | null }; limited?: number }
   | { t: 'knocks'; list: Knock[] }

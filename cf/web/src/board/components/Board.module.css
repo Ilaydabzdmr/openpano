@@ -3350,3 +3350,13 @@ input.cardTitle,
 .infoList b {
   font-weight: 500;
 }
+
+/* ---------- Yerel imleç ----------
+   Boşlukta kullanıcının kendi renginde ok (uzak imleçle aynı); el yalnız tutulabilir kartın üstünde. */
+.canvas :global(.react-flow__pane.draggable)::before {
+  cursor: var(--cursor-arrow, default);
+}
+
+.canvas :global(.react-flow__pane.draggable.dragging)::before {
+  cursor: grabbing;
+}

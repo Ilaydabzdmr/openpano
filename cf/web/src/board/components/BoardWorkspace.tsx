@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type DragEvent, type ReactNode } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type DragEvent, type ReactNode } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { Logo } from '../../ui/Logo';
 import { ProposalHighlight } from './ProposalHighlight';
@@ -67,6 +67,7 @@ import { embedUrl } from './CardBody';
 import { CardInfo, type InfoAt } from './CardInfo';
 import { CardNode } from './CardNode';
 import { BoardInk, Cursors } from './Cursors';
+import { arrowCursorCss, cursorColor, cursorKindAt } from '../cursorShape';
 import { CanvasMenu, type CanvasMenuAt } from './CanvasMenu';
 import { DocumentModal, DrawLayer, StyledEdge } from './Extras';
 import { textToDoc } from './RichText';
@@ -196,6 +197,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
   const [members, setMembers] = useState<BoardPeer[]>([]);
   const [trashHot, setTrashHot] = useState(false);
   const wrapperRef = useRef<HTMLDivElement>(null);
+  const pressedRef = useRef(false);
   const trashRef = useRef<HTMLButtonElement>(null);
   const imageInputRef = useRef<HTMLInputElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
@@ -1006,6 +1008,7 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
         <div
           ref={wrapperRef}
           className={styles.canvas}
+          style={{ '--cursor-arrow': arrowCursorCss(cursorColor(me.key)) } as CSSProperties}
           onDragOver={(e) => {
             if (e.dataTransfer.types.includes(DRAG_MIME) || e.dataTransfer.types.includes('Files')) {
               e.preventDefault();
@@ -1018,13 +1021,17 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
             if ((e.target as HTMLElement).closest('[contenteditable="true"], input, textarea')) return;
             e.preventDefault();
           }}
-          onPointerDownCapture={() => {
+          onPointerDownCapture={(e) => {
+            pressedRef.current = true;
+            const p = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+            sendCursor(Math.round(p.x), Math.round(p.y), cursorKindAt(e.target, { drawMode, pressed: true }));
             // Basılıyken harita/video iframe'leri fareyi yutmasın: bırakma (pointerup) iframe'e
             // düşerse React Flow sürüklemenin bittiğini duymaz ve kart elde kalır.
             const el = wrapperRef.current;
             if (!el) return;
             el.classList.add(styles.pointerActive);
             const release = () => {
+              pressedRef.current = false;
               el.classList.remove(styles.pointerActive);
               window.removeEventListener('pointerup', release, true);
               window.removeEventListener('pointercancel', release, true);
@@ -1037,7 +1044,12 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
           onPointerMove={(e) => {
             if (e.pointerType === 'touch') return;
             const p = screenToFlowPosition({ x: e.clientX, y: e.clientY });
-            sendCursor(Math.round(p.x), Math.round(p.y));
+            sendCursor(Math.round(p.x), Math.round(p.y), cursorKindAt(e.target, { drawMode, pressed: pressedRef.current }));
+          }}
+          onPointerUp={(e) => {
+            if (e.pointerType === 'touch') return;
+            const p = screenToFlowPosition({ x: e.clientX, y: e.clientY });
+            sendCursor(Math.round(p.x), Math.round(p.y), cursorKindAt(e.target, { drawMode, pressed: false }));
           }}
           onPointerLeave={() => sendCursor(null, null)}
           onDoubleClick={(e) => {

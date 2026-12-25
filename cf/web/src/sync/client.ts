@@ -5,7 +5,7 @@
 import * as Y from 'yjs';
 
 import { Doc, type Commit, type Op } from '../../../shared/doc';
-import { PROTOCOL_VERSION, SUBPROTOCOL, type BoardMeta, type ClientMsg, type InkStroke, type Peer, type ServerMsg, type VcEvent } from '../../../shared/protocol';
+import { PROTOCOL_VERSION, SUBPROTOCOL, type BoardMeta, type ClientMsg, type CursorKind, type InkStroke, type Peer, type ServerMsg, type VcEvent } from '../../../shared/protocol';
 import { LIMITS } from '../../../shared/specs';
 import { Clock } from '../../../shared/stamp';
 
@@ -18,7 +18,7 @@ export type ClientEvents = {
   /** Bekleyen (sunucunun henüz onaylamadığı) işlem sayısı değişti. */
   onPending: (count: number) => void;
   onPeers: (peers: Peer[]) => void;
-  onCursor: (c: { key: string; name: string; x: number | null; y: number | null }) => void;
+  onCursor: (c: { key: string; name: string; x: number | null; y: number | null; k?: CursorKind }) => void;
   /** Başkasının çizilmekte olan çizgileri (geçici; boş liste = bitti). */
   onInk?: (i: { key: string; name: string; scope: string; strokes: InkStroke[] }) => void;
   onMeta: (meta: BoardMeta | null) => void;
@@ -224,8 +224,8 @@ export class BoardClient {
     this.ys.delete(id);
   }
 
-  sendCursor(x: number | null, y: number | null) {
-    this.send({ t: 'cursor', x, y });
+  sendCursor(x: number | null, y: number | null, k?: CursorKind) {
+    this.send({ t: 'cursor', x, y, ...(k && k !== 'arrow' ? { k } : {}) });
   }
 
   sendInk(scope: string, strokes: InkStroke[]) {

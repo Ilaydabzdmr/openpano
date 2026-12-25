@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type Dispatch, type SetStateAction } from 'react';
 
-import type { InkStroke, VcEvent } from '../../../../shared/protocol';
+import type { CursorKind, InkStroke, VcEvent } from '../../../../shared/protocol';
 import type { Op } from '../../../../shared/doc';
 import { getToken } from '../../auth';
 import { BoardClient } from '../../sync/client';
@@ -54,8 +54,8 @@ export const useBoardSync = ({ initial, nodes, edges, setNodes, setEdges, me, on
   const inkTimer = useRef<number | null>(null);
   const inkLast = useRef(0);
   const othersHere = useRef(false);
-  const pending = useRef<{ x: number | null; y: number | null } | null>(null);
-  const lastSent = useRef<{ at: number; x: number | null; y: number | null }>({ at: 0, x: null, y: null });
+  const pending = useRef<{ x: number | null; y: number | null; k?: CursorKind } | null>(null);
+  const lastSent = useRef<{ at: number; x: number | null; y: number | null; k?: CursorKind }>({ at: 0, x: null, y: null });
   const timer = useRef<number | null>(null);
   const cb = useRef({ onRemoteApplied, onBoardChange, onVc });
   const [yEpoch, setYEpoch] = useState(0);
@@ -84,9 +84,9 @@ export const useBoardSync = ({ initial, nodes, edges, setNodes, setEdges, me, on
   }, [nodes, edges, flush]);
 
   /** İmleci kısıtlı hızla yayınlar. Panoda başka kimse yoksa hiç göndermez. */
-  const sendCursor = useCallback((x: number | null, y: number | null) => {
+  const sendCursor = useCallback((x: number | null, y: number | null, k?: CursorKind) => {
     if (!othersHere.current || !client.current) return;
-    pending.current = { x, y };
+    pending.current = { x, y, k };
     if (timer.current !== null) return;
     const fire = () => {
       timer.current = null;
@@ -94,9 +94,9 @@ export const useBoardSync = ({ initial, nodes, edges, setNodes, setEdges, me, on
       pending.current = null;
       if (!next || !client.current) return;
       const last = lastSent.current;
-      if (next.x === last.x && next.y === last.y) return;
+      if (next.x === last.x && next.y === last.y && next.k === last.k) return;
       lastSent.current = { at: Date.now(), ...next };
-      client.current.sendCursor(next.x, next.y);
+      client.current.sendCursor(next.x, next.y, next.k);
     };
     const wait = Math.max(0, CURSOR_INTERVAL_MS - (Date.now() - lastSent.current.at));
     timer.current = window.setTimeout(fire, wait);

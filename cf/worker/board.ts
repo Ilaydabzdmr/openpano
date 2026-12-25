@@ -13,7 +13,7 @@ import { DurableObject } from 'cloudflare:workers';
 import { contentOf, emptyContent, diffContent, merge3, nextServerStamp, reconcile, type Conflict, type Content, type DiffEntry, type Pick, type Strategy } from '../shared/content';
 import { Doc, type Commit, type DocJSON, type Op, type Touch } from '../shared/doc';
 import { validInk } from '../shared/ink';
-import { PROTOCOL_VERSION, type BoardMeta, type ClientMsg, type Peer, type ServerMsg, type VcEvent } from '../shared/protocol';
+import { CURSOR_KINDS, PROTOCOL_VERSION, type BoardMeta, type CursorKind, type ClientMsg, type Peer, type ServerMsg, type VcEvent } from '../shared/protocol';
 import { canEdit, isRole, type ProjectRole } from '../shared/roles';
 import { LIMITS } from '../shared/specs';
 import { Bucket } from '../shared/bucket';
@@ -786,7 +786,18 @@ export class BoardDO extends DurableObject<Env> {
         return this.onTxn(ws, session, msg.cs, msg.ops);
       case 'cursor':
         if (msg.x === null || msg.y === null || (Number.isFinite(msg.x) && Number.isFinite(msg.y)))
-          this.broadcast({ t: 'cursor', key: session.user, name: session.name, x: msg.x, y: msg.y }, ws, session.br);
+          this.broadcast(
+            {
+              t: 'cursor',
+              key: session.user,
+              name: session.name,
+              x: msg.x,
+              y: msg.y,
+              ...(CURSOR_KINDS.includes(msg.k as CursorKind) ? { k: msg.k } : {}),
+            },
+            ws,
+            session.br,
+          );
         return;
       case 'ink': {
         // Geçici kalem izi: doğrulanır, aynı daldakilere yayılır, saklanmaz.
