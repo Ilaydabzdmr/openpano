@@ -5,6 +5,7 @@ import { explore, loginUrl, type Project, type Sort } from './api';
 import { Problem, Skeletons } from './Bits';
 import styles from './Home.module.css';
 import { ProjectCard } from './ProjectCard';
+import { ProjectMenu, type MenuAt } from './ProjectMenu';
 
 const SORTS: [Sort, string][] = [
   ['updated', 'Recently updated'],
@@ -51,6 +52,8 @@ export const Explore = ({ loggedIn }: { loggedIn: boolean }) => {
   const [moreFailed, setMoreFailed] = useState(false);
   const [busy, setBusy] = useState(false);
   const seq = useRef(0);
+  const [menu, setMenu] = useState<MenuAt | null>(null);
+  const closeMenu = useCallback(() => setMenu(null), []);
 
   useEffect(() => {
     const t = window.setTimeout(() => setQ(input), 300);
@@ -126,10 +129,18 @@ export const Explore = ({ loggedIn }: { loggedIn: boolean }) => {
         <>
           <div className={styles.grid}>
             {list.map((p) => (
-              <ProjectCard key={p.id} project={p} variant="explore" />
+              <ProjectCard key={p.id} project={p} variant="explore" onMenu={(x, y) => setMenu({ project: p, x, y })} />
             ))}
             {!q.trim() && list.length < 3 ? <Invite loggedIn={loggedIn} /> : null}
           </div>
+          {menu ? (
+            <ProjectMenu
+              at={menu}
+              onClose={closeMenu}
+              onChanged={(id, patch) => setList((l) => l && l.map((x) => (x.id === id ? { ...x, ...patch } : x)))}
+              onDeleted={(id) => setList((l) => l && l.filter((x) => x.id !== id))}
+            />
+          ) : null}
           {moreFailed ? <Problem text="Could not load more." action="Try again" onAction={more} /> : null}
           {cursor && !moreFailed ? (
             <div className={styles.center}>

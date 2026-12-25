@@ -57,7 +57,7 @@ export const updateProject = (id: string, patch: { name?: string; description?: 
 export const deleteProject = (id: string) => send(`/api/p/${encodeURIComponent(id)}`, { method: 'DELETE' });
 
 export type PersonRow = { userId: string; name: string; role: string };
-export const projectMembers = (id: string) => json<{ me: string; role: string; members: PersonRow[] }>(`/api/p/${encodeURIComponent(id)}/members`);
+export const projectMembers = (id: string) => json<{ me: string; role: string | null; members: PersonRow[] }>(`/api/p/${encodeURIComponent(id)}/members`);
 export const leaveProject = (id: string, me: string) => send(`/api/p/${encodeURIComponent(id)}/members/${encodeURIComponent(me)}`, { method: 'DELETE' });
 
 export const projectDetail = (id: string) => json<ProjectDetail>(`/api/p/${encodeURIComponent(id)}`);

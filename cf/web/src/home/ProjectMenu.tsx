@@ -17,7 +17,7 @@ const useEscape = (onClose: () => void) =>
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
 
-/** Sahip ve üyeler: yalnız üyeye görünür (sunucu üye olmayana 403 verir, o zaman liste boş kalır). */
+/** Sahip ve üyeler: açık projede girişli herkese (ad + rol), kapalıda yalnız üyeye; olmazsa liste boş kalır. */
 export const People = ({ projectId, owner }: { projectId: string; owner?: string }) => {
   const [rows, setRows] = useState<PersonRow[] | null>(null);
   useEffect(() => {
@@ -37,7 +37,7 @@ export const People = ({ projectId, owner }: { projectId: string; owner?: string
       {rows?.filter((m) => m.role !== 'owner').map((m) => (
         <div key={m.userId} className={homeStyles.menuPerson}>
           <span>{m.name}</span>
-          <span>{ROLE_LABEL[m.role] ?? m.role}</span>
+          <span>{m.role === 'contributor' ? 'Contributor' : (ROLE_LABEL[m.role] ?? m.role)}</span>
         </div>
       ))}
     </div>

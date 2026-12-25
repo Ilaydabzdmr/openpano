@@ -55,3 +55,30 @@ test('baskasinin projesine sag tik: kendi menu, sahip ve uyeler, Rename/Delete y
   await b.getByRole('menuitem', { name: 'Leave project' }).click();
   await expect(b.locator('a[href^="/p/"]')).toHaveCount(0, { timeout: 10_000 });
 });
+
+test('acik proje: yabanci de sahibi ve uyeleri gorur (yalniz ad + rol), kapali projede gormez; Explore kartinda kendi menu', async ({ browser }) => {
+  const ownerName = `Sahip${uid()}`;
+  const a = await open(browser, ownerName);
+  const name = `Acik${uid()}`;
+  const made = await api<{ id: string }>(a, 'POST', '/api/projects', { name, description: 'x', visibility: 'public' });
+  const priv = await api<{ id: string }>(a, 'POST', '/api/projects', { name: `Kapali${uid()}`, description: 'x', visibility: 'private' });
+  const x = await open(browser, `Yabanci${uid()}`);
+
+  const pub = await api<{ role: string | null; members: Record<string, unknown>[] }>(x, 'GET', `/api/p/${made.body.id}/members`);
+  expect(pub.status).toBe(200);
+  expect(pub.body.members.map((m) => m.name)).toContain(ownerName);
+  // yalniz ad + rol: e-posta, ekleyen vb. yok
+  for (const m of pub.body.members) expect(Object.keys(m).sort()).toEqual(['name', 'role', 'userId']);
+  expect([403, 404]).toContain((await api(x, 'GET', `/api/p/${priv.body.id}/members`)).status);
+
+  // Explore karti: tarayici menusu degil, bizim menu; Rename/Delete yok
+  await x.goto('/');
+  const card = x.getByTestId('project-card').filter({ hasText: name });
+  await expect(card).toBeVisible({ timeout: 10_000 });
+  await card.click({ button: 'right' });
+  const menu = x.getByRole('menu');
+  await expect(menu.getByRole('menuitem', { name: 'Open' })).toBeVisible();
+  await expect(menu.getByTestId('menu-people')).toContainText(ownerName);
+  await expect(menu.getByRole('menuitem', { name: 'Rename' })).toHaveCount(0);
+  await expect(menu.getByRole('menuitem', { name: 'Delete project' })).toHaveCount(0);
+});
