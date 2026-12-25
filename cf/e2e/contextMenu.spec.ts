@@ -137,7 +137,7 @@ test('panodaki karta sag tik: Edit, cift tikla ayni duzenleme kipini acar; izley
   // izleyici: menu acilir (kart bilgisi) ama Edit yok
   const viewer = await joinAs(browser, `Izle${tag}`, owner, id, 'viewer');
   await viewer.goto(`/pano/${id}`);
-  const vc = viewer.locator(`[data-id="n${tag}"]`);
+  const vc = viewer.locator(`[data-id="s${tag}"]`);
   await expect(vc).toBeVisible();
   await vc.click({ button: 'right' });
   await expect(viewer.getByRole('dialog', { name: 'Card details' })).toBeVisible();
