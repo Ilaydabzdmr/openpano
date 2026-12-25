@@ -45,8 +45,9 @@ import { BoardActionsContext, targetKey, type BoardActions, type Target } from '
 import type { VcEvent } from '../../../../shared/protocol';
 import { HistoryPanel } from './HistoryPanel';
 import { BranchDecision } from './BranchDecision';
+import { listProposals } from '../../home/proposalsApi';
 import { SuggestBar } from './SuggestBar';
-import { suggestBranch } from '../../../../shared/roles';
+import { isSuggestBranch, suggestBranch } from '../../../../shared/roles';
 import { SharePanel } from './SharePanel';
 import { useBoardSync, type SaveState } from '../hooks/useBoardSync';
 import { useHistory } from '../hooks/useHistory';
@@ -262,6 +263,16 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
       live = false;
     };
   }, [guest, role, branch, projectId]);
+  // Dal bilgisiz eski bildirimler panoya düşer; sahip/bakımcıya açık önerilere kısayol.
+  const [openSuggestions, setOpenSuggestions] = useState<string[]>([]);
+  useEffect(() => {
+    if (!canManage || guest || branch !== 'main' || path[0]?.id !== boardId) return setOpenSuggestions([]);
+    let live = true;
+    void listProposals(projectId, 'open').then((l) => live && setOpenSuggestions(l.ok ? l.data.proposals.filter((p) => isSuggestBranch(p.branch)).map((p) => p.branch) : []));
+    return () => {
+      live = false;
+    };
+  }, [canManage, guest, branch, boardId, projectId, path]);
   const suggesting = !guest && branch === suggestBranch(me.key);
   useEffect(() => {
     if (!canManage || guest) return;
@@ -979,6 +990,12 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
             ) : null}
             {visitor && role === 'viewer' && branch === 'main' && path[0]?.id === boardId ? <SuggestBar boardId={boardId} projectId={projectId} branch={branch} mode="top" /> : null}
             {guest ? null : <NotificationBell />}
+            {openSuggestions.length > 0 ? (
+              <button type="button" className={styles.textButton} data-testid="open-suggestions" onClick={() => navigate(`/pano/${boardId}?dal=${encodeURIComponent(openSuggestions[0]!)}`)}>
+                {openSuggestions.length} open suggestion{openSuggestions.length > 1 ? 's' : ''}
+              </button>
+            ) : null}
+            {branch !== 'main' && !suggesting && path[0]?.id === boardId ? <BranchDecision boardId={boardId} projectId={projectId} branch={branch} /> : null}
             <button type="button" className={styles.textButton} onClick={() => setHistoryOpen((o) => !o)} aria-pressed={historyOpen} title="Version history and branches">
               History{branch !== 'main' ? ` · ${branch}` : ''}
             </button>
@@ -1004,10 +1021,15 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
       {branch !== 'main' && !suggesting ? (
         <div className={styles.branchBanner} role="status">
           <span>
-            You are on branch <strong>{branch}</strong>. Changes here do not affect Main.
+            {isSuggestBranch(branch) ? (
+              'Reviewing a suggestion. Changes here do not affect Main.'
+            ) : (
+              <>
+                You are on branch <strong>{branch}</strong>. Changes here do not affect Main.
+              </>
+            )}
           </span>
           <span style={{ display: 'flex', gap: 12, alignItems: 'center' }}>
-            {path[0]?.id === boardId ? <BranchDecision boardId={boardId} projectId={projectId} branch={branch} /> : null}
             <button type="button" className={styles.textButton} onClick={() => navigate(`/pano/${boardId}`)}>
               Back to Main
             </button>

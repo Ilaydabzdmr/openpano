@@ -159,7 +159,7 @@ for (const action of ['Merge', 'Reject'] as const) {
     await owner.getByRole('button', { name: /^Notifications/ }).click();
     await owner.getByRole('link', { name: 'Open suggestion' }).first().click();
     await expect(owner).toHaveURL(new RegExp(`dal=${br}`));
-    const bar = owner.getByTestId('branch-decision');
+    const bar = owner.locator('header').getByTestId('branch-decision');
     await expect(bar.getByRole('button', { name: 'Merge' })).toBeVisible();
     await bar.getByRole('button', { name: action }).click();
     await expect(owner).not.toHaveURL(/dal=/);
