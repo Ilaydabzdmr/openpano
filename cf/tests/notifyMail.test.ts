@@ -11,6 +11,22 @@ describe('notifyMail', () => {
     expect(m.html).not.toContain('<b>');
   });
 
+  it('links a suggestion mail straight to its branch and names the author', () => {
+    const m = buildMail({ text: 'suggested changes: New plan', actorName: 'Ali', branch: 's-a b&c', boardId: 'abc', boardTitle: 'Plan\r\nBcc: x', appUrl: 'https://x.dev' });
+    const url = 'https://x.dev/pano/abc?dal=s-a%20b%26c';
+    expect(m.subject).toBe('Suggestion on Plan Bcc: x');
+    expect(m.text).toContain('Ali suggested changes: New plan');
+    expect(m.text).toContain(`View suggestion: ${url}`);
+    expect(m.html).toContain(`href="${url}"`);
+    expect(m.html).toContain(`>${url}</p>`);
+  });
+
+  it('does not repeat the name when the summary already starts with it', () => {
+    const m = buildMail({ text: 'Ali added 2 notes', actorName: 'Ali', boardId: 'abc', boardTitle: 'Plan', appUrl: 'https://x.dev' });
+    expect(m.text.startsWith('Ali added 2 notes')).toBe(true);
+    expect(m.html).toContain('Open board');
+  });
+
   it('caps mails per day and resets on a new day', () => {
     const t = Date.UTC(2026, 11, 25, 10);
     let s: { day: string; n: number } | null = null;

@@ -87,7 +87,7 @@ export class NotifyDO extends DurableObject<Env> {
       }
     })();
     if (!to || !pass || !this.mailOn() || !underCap(sent, s.at)) return 'skipped';
-    const mail = buildMail({ text: s.text, boardId: s.boardId, boardTitle: s.boardTitle, appUrl: this.env.APP_URL ?? 'https://app.openpano.workers.dev' });
+    const mail = buildMail({ text: s.text, boardId: s.boardId, boardTitle: s.boardTitle, branch: s.branch, actorName: s.actorId ? s.actorName : undefined, appUrl: this.env.APP_URL ?? 'https://app.openpano.workers.dev' });
     const mailer = await WorkerMailer.connect({ host: 'smtp.gmail.com', port: 465, secure: true, credentials: { username: user, password: pass }, authType: 'plain' });
     try {
       await mailer.send({ from: { name: 'openpano', email: user }, to: { email: to }, subject: mail.subject, text: mail.text, html: mail.html });
