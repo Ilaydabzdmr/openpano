@@ -167,6 +167,22 @@ test('eskiz kartinda kismi silgi ve tek adimda geri alma', async ({ browser }) =
   await a.mouse.up();
   const count = async () => ((await serverCards(a, id)).find((c) => c.kind === 'sketch')?.fields.strokes as unknown[])?.length;
   await expect.poll(count, { timeout: 10_000 }).toBe(2);
+  // Seçili boy silgide de geçerli: araç değişmez, büyük boy daha geniş siler.
+  const gap = async () => {
+    const strokes = (await serverCards(a, id)).find((c) => c.kind === 'sketch')?.fields.strokes as { points: number[] }[];
+    const xs = strokes.map((s) => s.points.filter((_, i) => i % 2 === 0)).sort((p, q) => p[0] - q[0]);
+    return Math.min(...xs[1]) - Math.max(...xs[0]);
+  };
+  const normal = await gap();
+  await a.keyboard.press('Control+z');
+  await expect.poll(count, { timeout: 10_000 }).toBe(1);
+  await a.getByRole('button', { name: 'Size 12', exact: true }).click();
+  await a.mouse.move(box.x + 80, y - 30);
+  await a.mouse.down();
+  await a.mouse.move(box.x + 80, y + 30, { steps: 6 });
+  await a.mouse.up();
+  await expect.poll(count, { timeout: 10_000 }).toBe(2);
+  expect(await gap()).toBeGreaterThan(normal * 2);
   await a.keyboard.press('Control+z');
   await expect.poll(count, { timeout: 10_000 }).toBe(1);
 });

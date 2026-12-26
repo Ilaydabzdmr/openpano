@@ -827,7 +827,7 @@ const PenPanel = ({ onDone, doneLabel = 'Done' }: { onDone: () => void; doneLabe
       </div>
       <div className={styles.penSizes}>
         {PEN_SIZES.map((s) => (
-          <button key={s} type="button" aria-label={`Size ${s}`} className={pen.size === s && (pen.tool === 'pen' || pen.tool === 'blend') ? styles.penOn : ''} onClick={() => pickSize(s)}>
+          <button key={s} type="button" aria-label={`Size ${s}`} className={pen.size === s && pen.tool !== 'fill' ? styles.penOn : ''} onClick={() => pickSize(s)}>
             <span style={{ width: s + 2, height: s + 2 }} />
           </button>
         ))}
