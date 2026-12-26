@@ -73,6 +73,7 @@ const P = {
   zoomIn: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4M8 11h6M11 8v6',
   zoomOut: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4M8 11h6',
   eraser: 'M8 20l-4-4 10-10 6 6-10 8zM8 20h12',
+  blend: 'M9 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM15 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12z',
   undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
   redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
   check: 'M5 12l5 5 9-10',
@@ -804,15 +805,15 @@ const PenPanel = ({ onDone, doneLabel = 'Done' }: { onDone: () => void; doneLabe
             key={c}
             type="button"
             aria-label={`Kalem rengi ${c}`}
-            className={`${styles.penColor} ${pen.color === c && !pen.eraser ? styles.penOn : ''}`}
+            className={`${styles.penColor} ${pen.color === c && pen.tool === 'pen' ? styles.penOn : ''}`}
             style={{ background: c }}
-            onClick={() => setPen({ color: c, eraser: false })}
+            onClick={() => setPen({ color: c, tool: 'pen' })}
           />
         ))}
         <div className={styles.penCustomWrap}>
           <button
             type="button"
-            className={`${styles.penCustom} ${custom && !pen.eraser ? styles.penOn : ''}`}
+            className={`${styles.penCustom} ${custom && pen.tool === 'pen' ? styles.penOn : ''}`}
             title="Any color"
             aria-label="Any color"
             aria-expanded={full}
@@ -820,17 +821,18 @@ const PenPanel = ({ onDone, doneLabel = 'Done' }: { onDone: () => void; doneLabe
           >
             {custom ? <span style={{ background: pen.color }} /> : null}
           </button>
-          {full ? <FullColorPicker value={pen.color} onPick={(c) => setPen({ color: c, eraser: false })} onClose={() => setFull(false)} /> : null}
+          {full ? <FullColorPicker value={pen.color} onPick={(c) => setPen({ color: c, tool: 'pen' })} onClose={() => setFull(false)} /> : null}
         </div>
       </div>
       <div className={styles.penSizes}>
         {PEN_SIZES.map((s) => (
-          <button key={s} type="button" aria-label={`Size ${s}`} className={pen.size === s && !pen.eraser ? styles.penOn : ''} onClick={() => setPen({ size: s, eraser: false })}>
+          <button key={s} type="button" aria-label={`Size ${s}`} className={pen.size === s && pen.tool === 'pen' ? styles.penOn : ''} onClick={() => setPen({ size: s, tool: 'pen' })}>
             <span style={{ width: s + 2, height: s + 2 }} />
           </button>
         ))}
       </div>
-      <SideButton icon={<Icon d={P.eraser} />} label="Eraser" active={pen.eraser} onClick={() => setPen({ eraser: !pen.eraser })} />
+      <SideButton icon={<Icon d={P.eraser} />} label="Eraser" active={pen.tool === 'eraser'} onClick={() => setPen({ tool: pen.tool === 'eraser' ? 'pen' : 'eraser' })} />
+      <SideButton icon={<Icon d={P.blend} />} label="Blend" ariaLabel="Blend colors" active={pen.tool === 'blend'} onClick={() => setPen({ tool: pen.tool === 'blend' ? 'pen' : 'blend' })} />
       <SideButton icon={<Icon d={P.undo} />} label="Undo" ariaLabel="Undo (Ctrl+Z)" onClick={() => getPenHistory()?.undo()} />
       <SideButton icon={<Icon d={P.redo} />} label="Redo" ariaLabel="Redo (Ctrl+Shift+Z)" onClick={() => getPenHistory()?.redo()} />
       <SideButton icon={<Icon d={P.check} />} label={doneLabel} onClick={onDone} />

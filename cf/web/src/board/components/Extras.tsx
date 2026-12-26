@@ -2,10 +2,12 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent as Reac
 import { BaseEdge, EdgeLabelRenderer, getBezierPath, useReactFlow, type EdgeProps } from '@xyflow/react';
 import type { Editor } from '@tiptap/react';
 
-import { getPen, strokePath, eraseAt } from '../pen';
+import { useBrush } from '../hooks/useBrush';
+import { getPen, penCursor, usePen } from '../pen';
 import type { BoardEdge, DocumentData, Stroke } from '../types';
 import { RichText } from './RichText';
 import { TextStyleMenu } from './Sidebar';
+import { StrokePath } from './StrokePath';
 import styles from './Board.module.css';
 
 /* ---------- Kartlar arası bağlantı ---------- */
@@ -123,18 +125,21 @@ export const DrawLayer = ({
   onInk?: (strokes: Stroke[]) => void;
 }) => {
   const { screenToFlowPosition, getViewport } = useReactFlow();
+  const { tool } = usePen();
+  const brush = useBrush();
   const [live, setLive] = useState<Stroke | null>(null);
   const liveRef = useRef<Stroke | null>(null);
   useLayoutEffect(() => {
     liveRef.current = live;
   }, [live]);
+  const shown = brush.draft ?? strokes;
   const inkRef = useRef(onInk);
   useLayoutEffect(() => {
     inkRef.current = onInk;
   });
   useEffect(() => {
-    inkRef.current?.(live ? [...strokes, live] : strokes);
-  }, [strokes, live]);
+    inkRef.current?.(live ? [...shown, live] : shown);
+  }, [shown, live]);
   useEffect(() => () => inkRef.current?.([]), []);
   const vp = getViewport();
 
@@ -146,13 +151,13 @@ export const DrawLayer = ({
   return (
     <div
       className={styles.drawLayer}
-      style={{ cursor: getPen().eraser ? 'cell' : 'crosshair' }}
+      style={{ cursor: penCursor(tool) }}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         const [x, y] = at(e);
         const pen = getPen();
-        if (pen.eraser) {
-          setStrokes((s) => eraseAt(s, x, y, 10 / vp.zoom));
+        if (pen.tool !== 'pen') {
+          brush.start(strokes, x, y, vp.zoom);
           return;
         }
         setLive({ color: pen.color, size: pen.size, points: [x, y] });
@@ -160,8 +165,8 @@ export const DrawLayer = ({
       onPointerMove={(e) => {
         if (e.buttons !== 1) return;
         const [x, y] = at(e);
-        if (getPen().eraser) {
-          setStrokes((s) => eraseAt(s, x, y, 10 / vp.zoom));
+        if (getPen().tool !== 'pen') {
+          brush.move(x, y, vp.zoom);
           return;
         }
         setLive((s) => (s ? { ...s, points: [...s.points, x, y] } : s));
@@ -169,13 +174,15 @@ export const DrawLayer = ({
       onPointerUp={() => {
         const done = liveRef.current;
         if (done) setStrokes((s) => [...s, done]);
+        const change = brush.end();
+        if (change) setStrokes(() => change.to);
         setLive(null);
       }}
     >
       <svg width="100%" height="100%">
         <g transform={`translate(${vp.x} ${vp.y}) scale(${vp.zoom})`}>
-          {(live ? [...strokes, live] : strokes).map((s, i) => (
-            <path key={i} d={strokePath(s.points)} stroke={s.color} strokeWidth={s.size} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+          {(live ? [...shown, live] : shown).map((s, i) => (
+            <StrokePath key={i} stroke={s} />
           ))}
         </g>
       </svg>

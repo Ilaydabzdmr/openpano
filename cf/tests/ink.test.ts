@@ -24,8 +24,14 @@ describe('validInk', () => {
     expect(validInk('board', [s({ points: [1, '2'] })])).toBeNull();
     expect(validInk('board', 'x')).toBeNull();
   });
+  it('nokta renklerini doğrular', () => {
+    const c = s({ colors: ['#FF0000', '#00FF00'] });
+    expect(validInk('board', [c])).toEqual([c]);
+    expect(validInk('board', [s({ colors: ['#FF0000'] })])).toBeNull();
+    expect(validInk('board', [s({ colors: ['#FF0000', 'url(x)'] })])).toBeNull();
+  });
   it('sınırları uygular', () => {
-    expect(validInk('board', Array.from({ length: 201 }, () => s()))).toBeNull();
+    expect(validInk('board', Array.from({ length: 2001 }, () => s()))).toBeNull();
     expect(validInk('board', [s({ points: new Array(40002).fill(1) })])).toBeNull();
     expect(validInk('board', [s({ points: new Array(40000).fill(1) })])).not.toBeNull();
   });

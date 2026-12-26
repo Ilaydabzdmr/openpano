@@ -19,7 +19,7 @@ export type Peer = { key: string; name: string; avatarUrl?: string };
 export type Knock = { user: string; name: string; at: number };
 
 /** Canlı çizgi: çizilirken başkalarına giden geçici kalem izi (kaydedilmez). */
-export type InkStroke = { color: string; size: number; points: number[] };
+export type InkStroke = { color: string; size: number; points: number[]; colors?: string[] };
 
 export type ClientMsg =
   | { t: 'hello'; v: number; client: string; since: number | null }

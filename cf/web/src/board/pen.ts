@@ -1,9 +1,10 @@
 import { useSyncExternalStore } from 'react';
 
 // Çizim kalemi (Draw aracı ve eskiz kartı ortak kullanır).
-export type Pen = { color: string; size: number; eraser: boolean };
+export type PenTool = 'pen' | 'eraser' | 'blend';
+export type Pen = { color: string; size: number; tool: PenTool };
 
-let pen: Pen = { color: '#4C7CF5', size: 3, eraser: false };
+let pen: Pen = { color: '#4C7CF5', size: 3, tool: 'pen' };
 const listeners = new Set<() => void>();
 
 export const setPen = (patch: Partial<Pen>) => {
@@ -50,11 +51,37 @@ export const strokePath = (points: number[]) => {
   return d;
 };
 
-/** Silgi: noktası yarıçap içinde kalan çizgileri siler. */
-export const eraseAt = <T extends { points: number[] }>(strokes: T[], x: number, y: number, radius: number) =>
-  strokes.filter((s) => {
-    for (let i = 0; i < s.points.length; i += 2) {
-      if ((s.points[i] - x) ** 2 + (s.points[i + 1] - y) ** 2 < radius ** 2) return false;
-    }
-    return true;
-  });
+/** Noktalarına renk işlenmiş çizgiyi (bkz. strokeEdit) aynı renkli parçalara böler; eğri strokePath ile aynıdır. */
+export const colorRuns = (points: number[], colors: string[]) => {
+  const n = points.length / 2;
+  if (n < 2) return [{ color: colors[0], d: strokePath(points) }];
+  const runs: { color: string; d: string }[] = [];
+  let x = points[0];
+  let y = points[1];
+  for (let i = 1; i < n; i += 1) {
+    const last = i === n - 1;
+    const px = points[i * 2];
+    const py = points[i * 2 + 1];
+    const ex = last ? px : (px + points[i * 2 + 2]) / 2;
+    const ey = last ? py : (py + points[i * 2 + 3]) / 2;
+    const part = last ? ` L${ex} ${ey}` : ` Q${px} ${py} ${ex} ${ey}`;
+    const run = runs[runs.length - 1];
+    if (run?.color === colors[i]) run.d += part;
+    else runs.push({ color: colors[i], d: `M${x} ${y}${part}` });
+    x = ex;
+    y = ey;
+  }
+  return runs;
+};
+
+/** Fırça yarıçapı, ekran pikseli. */
+export const BRUSH_RADIUS = { eraser: 10, blend: 18 };
+
+const ring = (r: number) => {
+  const c = r + 2;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${c * 2}" height="${c * 2}" fill="none"><circle cx="${c}" cy="${c}" r="${r}" stroke="#fff" stroke-width="3"/><circle cx="${c}" cy="${c}" r="${r}" stroke="#1E1E1E" stroke-width="1.2"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${c} ${c}, crosshair`;
+};
+const CURSORS: Record<PenTool, string> = { pen: 'crosshair', eraser: ring(BRUSH_RADIUS.eraser), blend: ring(BRUSH_RADIUS.blend) };
+/** İmleç: silgi ve karıştırmada etki alanını gösteren halka. */
+export const penCursor = (tool: PenTool) => CURSORS[tool];

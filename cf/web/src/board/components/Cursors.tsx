@@ -1,6 +1,6 @@
 import { ViewportPortal, useViewport } from '@xyflow/react';
 
-import { strokePath } from '../pen';
+import { StrokePath } from './StrokePath';
 import type { RemoteInk } from '../hooks/useBoardSync';
 import type { BoardCursor } from '../types';
 import { cursorColor, shapeBody } from '../cursorShape';
@@ -52,7 +52,7 @@ export const BoardInk = ({ inks }: { inks: RemoteInk[] }) => {
       <svg className={styles.remoteInk} width="1" height="1" aria-hidden="true">
         {list.flatMap((ink) =>
           ink.strokes.map((s, i) => (
-            <path key={`${ink.key}:${i}`} d={strokePath(s.points)} stroke={s.color} strokeWidth={s.size} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+            <StrokePath key={`${ink.key}:${i}`} stroke={s} />
           )),
         )}
       </svg>

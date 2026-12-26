@@ -91,7 +91,8 @@ export type TableData = CommonData & {
   formats?: Record<string, CellFormat>;
 };
 
-export type Stroke = { color: string; size: number; points: number[] };
+/** `colors`: renkleri karıştırılmış çizgide her noktanın rengi (yoksa tamamı `color`). */
+export type Stroke = { color: string; size: number; points: number[]; colors?: string[] };
 export type SketchData = CommonData & { kind: 'sketch'; strokes: Stroke[] };
 export type DrawingData = CommonData & { kind: 'drawing'; strokes: Stroke[] };
 

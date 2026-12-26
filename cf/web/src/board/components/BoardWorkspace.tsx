@@ -703,13 +703,13 @@ const Canvas = ({ content, initialPath, me, branch }: CanvasProps) => {
       const strokes = drawRef.current;
       resetDraw([]);
       if (strokes.length) {
-        const xs = strokes.flatMap((s) => s.points.filter((_, i) => i % 2 === 0));
-        const ys = strokes.flatMap((s) => s.points.filter((_, i) => i % 2 === 1));
         const pad = 12;
-        const minX = Math.min(...xs) - pad;
-        const minY = Math.min(...ys) - pad;
-        const width = Math.max(40, Math.max(...xs) + pad - minX);
-        const height = Math.max(40, Math.max(...ys) + pad - minY);
+        const edge = (axis: number, pick: (a: number, b: number) => number, start: number) =>
+          strokes.reduce((acc, s) => s.points.reduce((m, v, i) => (i % 2 === axis ? pick(m, v) : m), acc), start);
+        const minX = edge(0, Math.min, Infinity) - pad;
+        const minY = edge(1, Math.min, Infinity) - pad;
+        const width = Math.max(40, edge(0, Math.max, -Infinity) + pad - minX);
+        const height = Math.max(40, edge(1, Math.max, -Infinity) + pad - minY);
         const local = strokes.map((s) => ({ ...s, points: s.points.map((v, i) => Math.round((v - (i % 2 === 0 ? minX : minY)) * 10) / 10) }));
         placeNode('drawing', { kind: 'drawing', color: 'transparent', strokes: local }, { x: minX + width / 2, y: minY + height / 2 }, newId(), { width, height });
       }

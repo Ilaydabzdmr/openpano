@@ -6,7 +6,9 @@ import { targetKey, useBoardActions, type Target } from '../context';
 import { colName, evaluateTable } from '../formula';
 import { hexToRgb, isDark, nearestColorName } from '../palette';
 import { inksAt, useInk } from '../ink';
-import { clearPenHistory, eraseAt, getPen, setPenHistory, strokePath, usePen } from '../pen';
+import { useBrush } from '../hooks/useBrush';
+import { clearPenHistory, getPen, penCursor, setPenHistory, usePen } from '../pen';
+import { applyChange, strokeSig } from '../strokeEdit';
 import type {
   AudioData,
   CommentData,
@@ -28,6 +30,7 @@ import type {
   CellFormat,
 } from '../types';
 import { RichText } from './RichText';
+import { StrokePath } from './StrokePath';
 import styles from './Board.module.css';
 
 type BodyProps<T> = { data: T; target: Target; onChange: (patch: Partial<T>) => void; selected?: boolean };
@@ -701,27 +704,12 @@ const TableBody = ({ data, target, onChange, selected }: BodyProps<TableData>) =
 export const StrokesSvg = ({ strokes, width, height }: { strokes: Stroke[]; width?: number; height?: number }) => (
   <svg className={styles.strokes} width={width} height={height}>
     {strokes.map((s, i) => (
-      <path key={i} d={strokePath(s.points)} stroke={s.color} strokeWidth={s.size} fill="none" strokeLinecap="round" strokeLinejoin="round" />
+      <StrokePath key={i} stroke={s} />
     ))}
   </svg>
 );
 
-/** Çizginin değer imzası (eşitlemeden sonra nesne kimliği değişir, değer aynı kalır). */
-const strokeSig = (s: Stroke) => `${s.color}|${s.size}|${s.points.join(',')}`;
-
-/** İmzası eşleşen çizgileri listeden birer kez çıkarır. */
-const withoutStrokes = (list: Stroke[], gone: Stroke[]) => {
-  const left = new Map<string, number>();
-  for (const g of gone) left.set(strokeSig(g), (left.get(strokeSig(g)) ?? 0) + 1);
-  return list.filter((s) => {
-    const n = left.get(strokeSig(s)) ?? 0;
-    if (!n) return true;
-    left.set(strokeSig(s), n - 1);
-    return false;
-  });
-};
-
-type SketchOp = { add: Stroke } | { remove: Stroke[] };
+type SketchOp = { from: Stroke[]; to: Stroke[] };
 
 /** Kart içinde çizim: düzenleme modunda kalemle çizer. Geri alma yalnız kendi çizgilerine dokunur. */
 const SketchBody = ({ data, target, onChange }: BodyProps<SketchData>) => {
@@ -729,6 +717,7 @@ const SketchBody = ({ data, target, onChange }: BodyProps<SketchData>) => {
   const scope = targetKey(target);
   const isEditing = editing === scope;
   const pen = usePen();
+  const brush = useBrush();
   const { inks, sendInk } = useInk();
   const boxRef = useRef<HTMLDivElement>(null);
   const [live, setLive] = useState<Stroke | null>(null);
@@ -741,26 +730,17 @@ const SketchBody = ({ data, target, onChange }: BodyProps<SketchData>) => {
   const past = useRef<SketchOp[]>([]);
   const future = useRef<SketchOp[]>([]);
 
-  const commit = (next: Stroke[], op: SketchOp) => {
+  const commit = (op: SketchOp) => {
+    const next = applyChange(strokesRef.current, op.from, op.to);
     strokesRef.current = next;
     changeRef.current({ strokes: next });
     past.current.push(op);
     future.current = [];
   };
-  const erase = (x: number, y: number) => {
-    const cur = strokesRef.current;
-    const next = eraseAt(cur, x, y, 10);
-    if (next.length === cur.length) return;
-    const kept = new Set(next);
-    commit(next, { remove: cur.filter((s) => !kept.has(s)) });
-  };
 
   const history = useMemo(() => {
-    const apply = (op: SketchOp, forward: boolean) => {
-      const cur = strokesRef.current;
-      const adds = 'add' in op ? [op.add] : op.remove;
-      const isAdd = 'add' in op === forward;
-      const next = isAdd ? [...cur, ...adds] : withoutStrokes(cur, adds);
+    const apply = (from: Stroke[], to: Stroke[]) => {
+      const next = applyChange(strokesRef.current, from, to);
       strokesRef.current = next;
       changeRef.current({ strokes: next });
     };
@@ -768,13 +748,13 @@ const SketchBody = ({ data, target, onChange }: BodyProps<SketchData>) => {
       undo: () => {
         const op = past.current.pop();
         if (!op) return;
-        apply(op, false);
+        apply(op.to, op.from);
         future.current.push(op);
       },
       redo: () => {
         const op = future.current.pop();
         if (!op) return;
-        apply(op, true);
+        apply(op.from, op.to);
         past.current.push(op);
       },
     };
@@ -806,25 +786,26 @@ const SketchBody = ({ data, target, onChange }: BodyProps<SketchData>) => {
   const have = useMemo(() => new Set(data.strokes.map(strokeSig)), [data.strokes]);
   const remote = inksAt(inks, scope).flatMap((i) => i.strokes.filter((st) => !have.has(strokeSig(st))));
 
+  const zoom = () => boxRef.current!.getBoundingClientRect().width / boxRef.current!.offsetWidth || 1;
   const point = (e: ReactPointerEvent) => {
     const box = boxRef.current!.getBoundingClientRect();
-    const scale = box.width / boxRef.current!.offsetWidth || 1;
+    const scale = zoom();
     return [Math.round(((e.clientX - box.left) / scale) * 10) / 10, Math.round(((e.clientY - box.top) / scale) * 10) / 10];
   };
 
-  const shown = [...data.strokes, ...remote, ...(live ? [live] : [])];
+  const shown = [...(brush.draft ?? data.strokes), ...remote, ...(live ? [live] : [])];
 
   return (
     <div
       ref={boxRef}
       className={`${styles.sketch} ${isEditing ? `${styles.sketchEditing} nodrag nopan` : ''}`}
-      style={{ cursor: isEditing ? (pen.eraser ? 'cell' : 'crosshair') : undefined }}
+      style={{ cursor: isEditing ? penCursor(pen.tool) : undefined }}
       onPointerDown={(e) => {
         if (!isEditing) return;
         e.currentTarget.setPointerCapture(e.pointerId);
         const [x, y] = point(e);
-        if (getPen().eraser) {
-          erase(x, y);
+        if (getPen().tool !== 'pen') {
+          brush.start(strokesRef.current, x, y, zoom());
           return;
         }
         setLive({ color: pen.color, size: pen.size, points: [x, y] });
@@ -832,14 +813,16 @@ const SketchBody = ({ data, target, onChange }: BodyProps<SketchData>) => {
       onPointerMove={(e) => {
         if (!isEditing || e.buttons !== 1) return;
         const [x, y] = point(e);
-        if (getPen().eraser) {
-          erase(x, y);
+        if (getPen().tool !== 'pen') {
+          brush.move(x, y, zoom());
           return;
         }
         setLive((s) => (s ? { ...s, points: [...s.points, x, y] } : s));
       }}
       onPointerUp={() => {
-        if (live) commit([...strokesRef.current, live], { add: live });
+        if (live) commit({ from: strokesRef.current, to: [...strokesRef.current, live] });
+        const change = brush.end();
+        if (change) commit(change);
         setLive(null);
       }}
     >

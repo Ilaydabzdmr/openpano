@@ -86,3 +86,74 @@ test('eskiz karti: canli cizgi ve kendi cizgisini geri alma', async ({ browser }
   await a.getByRole('button', { name: 'Redo (Ctrl+Shift+Z)' }).click();
   await expect(cardA.locator('path')).toHaveCount(2);
 });
+
+test('silgi yalniz gectigi yeri siler, Blend renkleri karistirir', async ({ browser }, info) => {
+  const a = await open(browser, 'Deniz');
+  const id = await homeId(a);
+  const b = await joinAs(browser, 'Efe', a, id);
+  await expect(b.getByText('Saved', { exact: true })).toBeVisible();
+  await a.getByRole('button', { name: 'Draw', exact: true }).first().click();
+  const drag = async (pts: number[][], steps = 8) => {
+    await a.mouse.move(pts[0][0], pts[0][1]);
+    await a.mouse.down();
+    for (const [x, y] of pts.slice(1)) await a.mouse.move(x, y, { steps });
+    await a.mouse.up();
+  };
+  const zigzag = (x0: number, x1: number) => Array.from({ length: 16 }, (_, i) => [i % 2 ? x1 : x0, 350 + i * 8]);
+  const local = a.locator('[class*="drawLayer"] path');
+
+  // İki renkli alan yan yana, sınırı Blend ile karıştırılır.
+  await a.getByRole('button', { name: 'Size 12' }).click();
+  await a.getByRole('button', { name: 'Kalem rengi #F0504F' }).click();
+  await drag(zigzag(500, 600));
+  await a.getByRole('button', { name: 'Kalem rengi #4C7CF5' }).click();
+  await drag(zigzag(606, 706));
+  await a.screenshot({ path: info.outputPath('1-once.png') });
+  await a.getByRole('button', { name: 'Blend colors' }).click();
+  for (let i = 0; i < 4; i += 1) await drag([[603, 345], [603, 475]], 20);
+  const colors = await local.evaluateAll((els) => new Set(els.map((e) => e.getAttribute('stroke'))).size);
+  expect(colors).toBeGreaterThan(10);
+  await a.screenshot({ path: info.outputPath('2-karisik.png') });
+  // Bir hareket = bir geri alma adımı.
+  for (let i = 0; i < 4; i += 1) await a.keyboard.press('Control+z');
+  await expect(local).toHaveCount(2);
+  for (let i = 0; i < 4; i += 1) await a.keyboard.press('Control+Shift+z');
+
+  // Silgi ortadan geçer: iki alan da durur, izi boşalır, karşı taraf canlı görür.
+  await a.getByRole('button', { name: 'Eraser' }).click();
+  await drag([[480, 410], [730, 410]], 20);
+  await a.screenshot({ path: info.outputPath('3-silgi.png') });
+  await expect(b.locator('svg[class*="remoteInk"] path').first()).toBeVisible({ timeout: 10_000 });
+  await expect.poll(async () => b.locator('svg[class*="remoteInk"] path').count(), { timeout: 10_000 }).toBe(await local.count());
+
+  await a.getByRole('button', { name: 'Done' }).click();
+  await expect
+    .poll(async () => ((await serverCards(a, id)).find((c) => c.kind === 'drawing')?.fields.strokes as { colors?: string[] }[] | undefined)?.some((s) => s.colors), { timeout: 10_000 })
+    .toBe(true);
+  await expect(b.locator('[class*="drawing"] path').first()).toBeVisible({ timeout: 10_000 });
+  await b.screenshot({ path: info.outputPath('4-karsi-taraf.png') });
+});
+
+test('eskiz kartinda kismi silgi ve tek adimda geri alma', async ({ browser }) => {
+  const a = await open(browser, 'Gizem');
+  const id = await homeId(a);
+  await a.getByRole('button', { name: 'More cards' }).click();
+  await a.getByRole('button', { name: 'Sketch' }).click();
+  await a.locator('[class*="sketch"]').first().click();
+  await a.getByRole('button', { name: 'Draw', exact: true }).first().click();
+  const box = (await a.locator('[class*="sketchEditing"]').boundingBox())!;
+  const y = box.y + 50;
+  await a.mouse.move(box.x + 20, y);
+  await a.mouse.down();
+  await a.mouse.move(box.x + 140, y, { steps: 5 });
+  await a.mouse.up();
+  await a.getByRole('button', { name: 'Eraser' }).click();
+  await a.mouse.move(box.x + 80, y - 30);
+  await a.mouse.down();
+  await a.mouse.move(box.x + 80, y + 30, { steps: 6 });
+  await a.mouse.up();
+  const count = async () => ((await serverCards(a, id)).find((c) => c.kind === 'sketch')?.fields.strokes as unknown[])?.length;
+  await expect.poll(count, { timeout: 10_000 }).toBe(2);
+  await a.keyboard.press('Control+z');
+  await expect.poll(count, { timeout: 10_000 }).toBe(1);
+});
