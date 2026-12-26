@@ -799,7 +799,7 @@ const SketchBody = ({ data, target, onChange }: BodyProps<SketchData>) => {
     <div
       ref={boxRef}
       className={`${styles.sketch} ${isEditing ? `${styles.sketchEditing} nodrag nopan` : ''}`}
-      style={{ cursor: isEditing ? penCursor(pen.tool) : undefined }}
+      style={{ cursor: isEditing ? penCursor(pen) : undefined }}
       onPointerDown={(e) => {
         if (!isEditing) return;
         e.currentTarget.setPointerCapture(e.pointerId);

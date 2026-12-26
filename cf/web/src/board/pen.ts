@@ -14,6 +14,9 @@ export const setPen = (patch: Partial<Pen>) => {
 
 export const getPen = () => pen;
 
+/** Boy seçimi Blend'de kalır (fırçanın boyu olur), öbürlerinde kaleme döner. */
+export const pickSize = (size: number) => setPen({ size, tool: pen.tool === 'blend' ? 'blend' : 'pen' });
+
 /** Renk seçimi doldurma aracında kalır, öbürlerinde kaleme döner. */
 export const pickColor = (color: string) => setPen({ color, tool: pen.tool === 'fill' ? 'fill' : 'pen' });
 
@@ -77,14 +80,14 @@ export const colorRuns = (points: number[], colors: string[]) => {
   return runs;
 };
 
-/** Fırça yarıçapı, ekran pikseli. */
-export const BRUSH_RADIUS = { eraser: 10, blend: 18 };
+const BLEND_RADIUS: Record<number, number> = { 2: 10, 3: 18, 6: 30, 12: 48 };
+/** Fırça yarıçapı, ekran pikseli. Blend seçili boya uyar; silgi sabit. */
+export const brushRadius = ({ tool, size }: Pick<Pen, 'tool' | 'size'>) => (tool === 'blend' ? (BLEND_RADIUS[size] ?? 18) : 10);
 
 const ring = (r: number) => {
   const c = r + 2;
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${c * 2}" height="${c * 2}" fill="none"><circle cx="${c}" cy="${c}" r="${r}" stroke="#fff" stroke-width="3"/><circle cx="${c}" cy="${c}" r="${r}" stroke="#1E1E1E" stroke-width="1.2"/></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${c} ${c}, crosshair`;
 };
-const CURSORS: Record<PenTool, string> = { pen: 'crosshair', fill: 'crosshair', eraser: ring(BRUSH_RADIUS.eraser), blend: ring(BRUSH_RADIUS.blend) };
 /** İmleç: silgi ve karıştırmada etki alanını gösteren halka. */
-export const penCursor = (tool: PenTool) => CURSORS[tool];
+export const penCursor = (p: Pen) => (p.tool === 'eraser' || p.tool === 'blend' ? ring(brushRadius(p)) : 'crosshair');

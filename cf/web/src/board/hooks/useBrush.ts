@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { BRUSH_RADIUS, getPen } from '../pen';
+import { brushRadius, getPen } from '../pen';
 import { blendAlong, eraseAlong, fillAt } from '../strokeEdit';
 import type { Stroke } from '../types';
 
@@ -17,10 +17,11 @@ export const useBrush = () => {
 
   const move = (x: number, y: number, zoom: number) => {
     const g = run.current;
-    const { tool } = getPen();
+    const pen = getPen();
+    const { tool } = pen;
     if (!g || tool === 'pen' || tool === 'fill') return;
     const sweep = { x0: g.x, y0: g.y, x1: x, y1: y };
-    const next = (tool === 'eraser' ? eraseAlong : blendAlong)(g.cur, sweep, BRUSH_RADIUS[tool] / zoom);
+    const next = (tool === 'eraser' ? eraseAlong : blendAlong)(g.cur, sweep, brushRadius(pen) / zoom);
     run.current = { ...g, cur: next, x, y };
     if (next !== g.cur) setDraft(next);
   };

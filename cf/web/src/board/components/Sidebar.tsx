@@ -4,7 +4,7 @@ import type { Editor } from '@tiptap/react';
 import { newId } from '../api';
 import { targetKey, useBoardActions, type Target } from '../context';
 import { HIGHLIGHTS, LABEL_COLORS, TEXT_COLORS, resolveColor } from '../palette';
-import { PEN_COLORS, PEN_SIZES, getPenHistory, pickColor, setPen, usePen } from '../pen';
+import { PEN_COLORS, PEN_SIZES, getPenHistory, pickColor, pickSize, setPen, usePen } from '../pen';
 import type { BoardEdge, BoardLinkData, BoardNode, CardData, CardKind, CellType, EdgeStyle, LineData, MapData, TableData, TodoData } from '../types';
 import { BoardIconPicker } from './BoardIconPicker';
 import { CommentThread, Icon, MapSearch, timeAgo } from './CardBody';
@@ -827,7 +827,7 @@ const PenPanel = ({ onDone, doneLabel = 'Done' }: { onDone: () => void; doneLabe
       </div>
       <div className={styles.penSizes}>
         {PEN_SIZES.map((s) => (
-          <button key={s} type="button" aria-label={`Size ${s}`} className={pen.size === s && pen.tool === 'pen' ? styles.penOn : ''} onClick={() => setPen({ size: s, tool: 'pen' })}>
+          <button key={s} type="button" aria-label={`Size ${s}`} className={pen.size === s && (pen.tool === 'pen' || pen.tool === 'blend') ? styles.penOn : ''} onClick={() => pickSize(s)}>
             <span style={{ width: s + 2, height: s + 2 }} />
           </button>
         ))}

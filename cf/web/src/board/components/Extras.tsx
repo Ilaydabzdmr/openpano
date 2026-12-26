@@ -125,7 +125,7 @@ export const DrawLayer = ({
   onInk?: (strokes: Stroke[]) => void;
 }) => {
   const { screenToFlowPosition, getViewport } = useReactFlow();
-  const { tool } = usePen();
+  const pen = usePen();
   const brush = useBrush();
   const [live, setLive] = useState<Stroke | null>(null);
   const liveRef = useRef<Stroke | null>(null);
@@ -151,11 +151,10 @@ export const DrawLayer = ({
   return (
     <div
       className={styles.drawLayer}
-      style={{ cursor: penCursor(tool) }}
+      style={{ cursor: penCursor(pen) }}
       onPointerDown={(e) => {
         e.currentTarget.setPointerCapture(e.pointerId);
         const [x, y] = at(e);
-        const pen = getPen();
         if (pen.tool !== 'pen') {
           brush.start(strokes, x, y, vp.zoom);
           return;

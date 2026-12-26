@@ -110,6 +110,19 @@ test('silgi yalniz gectigi yeri siler, Blend renkleri karistirir', async ({ brow
   await drag(zigzag(606, 706));
   await a.screenshot({ path: info.outputPath('1-once.png') });
   await a.getByRole('button', { name: 'Blend colors' }).click();
+  // Seçili boy Blend'de de geçerli: araç değişmez, büyük boy daha geniş alanı karıştırır.
+  const tones = async (size: number) => {
+    await a.getByRole('button', { name: `Size ${size}`, exact: true }).click();
+    await drag([[603, 345], [603, 475]], 20);
+    await expect(a.locator('[class*="drawLayer"] > svg > g > g')).toHaveCount(2);
+    const n = await local.count();
+    await a.keyboard.press('Control+z');
+    await expect(local).toHaveCount(2);
+    return n;
+  };
+  const small = await tones(2);
+  expect(await tones(12)).toBeGreaterThan(small * 1.5);
+  await a.getByRole('button', { name: 'Size 3', exact: true }).click();
   for (let i = 0; i < 4; i += 1) await drag([[603, 345], [603, 475]], 20);
   const colors = await local.evaluateAll((els) => new Set(els.map((e) => e.getAttribute('stroke'))).size);
   expect(colors).toBeGreaterThan(10);
