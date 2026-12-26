@@ -19,6 +19,9 @@ describe('notifyMail', () => {
     expect(m.text).toContain(`View suggestion: ${url}`);
     expect(m.html).toContain(`href="${url}"`);
     expect(m.html).toContain(`>${url}</p>`);
+    // Logo herkese aynı adres: alıcıya özel parametre (izleme) taşımaz.
+    expect(m.html.match(/<img[^>]*src="([^"]*)"/g)).toHaveLength(1);
+    expect(m.html).toContain('src="https://x.dev/mail-logo.png"');
   });
 
   it('does not repeat the name when the summary already starts with it', () => {

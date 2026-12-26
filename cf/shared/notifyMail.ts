@@ -15,7 +15,8 @@ const FONT = "font-family:'Inter Tight',-apple-system,'Segoe UI',Roboto,Helvetic
 
 /**
  * Dal varsa (öneri, rework) bağlantı doğrudan o dalı açar, zildeki "Open suggestion" ile aynı adres.
- * Düğmenin altında adres açık yazılır: alıcı tıklamadan nereye gideceğini görür. Görsel ve izleme bağlantısı yok.
+ * Düğmenin altında adres açık yazılır: alıcı tıklamadan nereye gideceğini görür. Tek görsel logo: herkese aynı
+ * sabit adres (mail istemcileri SVG göstermez, PNG), izleme yok. Görseller kapalıysa yanındaki ad kalır.
  */
 export const buildMail = (m: MailInput): Mail => {
   const app = m.appUrl.replace(/\/$/, '');
@@ -33,7 +34,7 @@ export const buildMail = (m: MailInput): Mail => {
 <html lang="en"><body style="margin:0;padding:0;background:#F3F5F8">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#F3F5F8"><tr><td align="center" style="padding:32px 16px">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#ffffff;border:1px solid #DDE2EA;border-radius:12px"><tr><td style="padding:28px;${FONT};color:#12151C">
-<p style="margin:0 0 24px;font-size:17px;font-weight:700">openpano</p>
+<table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 24px"><tr><td style="padding:0 10px 0 0;line-height:0"><img src="${esc(app)}/mail-logo.png" width="32" height="32" alt="" style="display:block;border:0;border-radius:8px"></td><td style="${FONT};font-size:17px;font-weight:700;color:#12151C">openpano</td></tr></table>
 <p style="margin:0 0 4px;font-size:13px;color:#4F596B">${esc(title)}</p>
 <p style="margin:0 0 24px;font-size:16px;line-height:1.5">${esc(body)}</p>
 <p style="margin:0 0 16px"><a href="${esc(link)}" style="display:inline-block;padding:11px 18px;border-radius:8px;background:#12151C;color:#ffffff;font-size:15px;font-weight:600;text-decoration:none">${label}</a></p>
