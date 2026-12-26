@@ -827,7 +827,8 @@ const SketchBody = ({ data, target, onChange }: BodyProps<SketchData>) => {
       }}
     >
       <StrokesSvg strokes={shown} />
-      {shown.length === 0 ? <span className={styles.sketchHint}>{isEditing ? 'Draw' : 'Double-click to draw'}</span> : null}
+      {brush.missed ? <span className={styles.sketchHint}>No closed shape here</span> : null}
+      {shown.length === 0 && !brush.missed ? <span className={styles.sketchHint}>{isEditing ? 'Draw' : 'Double-click to draw'}</span> : null}
     </div>
   );
 };

@@ -186,7 +186,7 @@ export const DrawLayer = ({
           ))}
         </g>
       </svg>
-      <p className={styles.drawHint}>Drawing mode: press “Done” on the left when finished</p>
+      <p className={styles.drawHint}>{brush.missed ? 'No closed shape here. Close the outline, then click inside it' : 'Drawing mode: press “Done” on the left when finished'}</p>
     </div>
   );
 };

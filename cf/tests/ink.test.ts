@@ -30,6 +30,11 @@ describe('validInk', () => {
     expect(validInk('board', [s({ colors: ['#FF0000'] })])).toBeNull();
     expect(validInk('board', [s({ colors: ['#FF0000', 'url(x)'] })])).toBeNull();
   });
+  it('dolgu halkalarını doğrular', () => {
+    const f = s({ points: [0, 0, 9, 0, 9, 9], fill: [3] });
+    expect(validInk('board', [f])).toEqual([f]);
+    for (const fill of [[], [2], [4], [1.5, 1.5], ['3'], 3]) expect(validInk('board', [{ ...f, fill }])).toBeNull();
+  });
   it('sınırları uygular', () => {
     expect(validInk('board', Array.from({ length: 2001 }, () => s()))).toBeNull();
     expect(validInk('board', [s({ points: new Array(40002).fill(1) })])).toBeNull();

@@ -4,7 +4,7 @@ import type { Editor } from '@tiptap/react';
 import { newId } from '../api';
 import { targetKey, useBoardActions, type Target } from '../context';
 import { HIGHLIGHTS, LABEL_COLORS, TEXT_COLORS, resolveColor } from '../palette';
-import { PEN_COLORS, PEN_SIZES, getPenHistory, setPen, usePen } from '../pen';
+import { PEN_COLORS, PEN_SIZES, getPenHistory, pickColor, setPen, usePen } from '../pen';
 import type { BoardEdge, BoardLinkData, BoardNode, CardData, CardKind, CellType, EdgeStyle, LineData, MapData, TableData, TodoData } from '../types';
 import { BoardIconPicker } from './BoardIconPicker';
 import { CommentThread, Icon, MapSearch, timeAgo } from './CardBody';
@@ -73,6 +73,7 @@ const P = {
   zoomIn: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4M8 11h6M11 8v6',
   zoomOut: 'M11 18a7 7 0 1 0 0-14 7 7 0 0 0 0 14zM20 20l-4-4M8 11h6',
   eraser: 'M8 20l-4-4 10-10 6 6-10 8zM8 20h12',
+  fill: 'M10 3l9 9-7.5 7.5a2 2 0 0 1-2.8 0L3.5 14.300a2 2 0 0 1 0-2.800L11 4M4 13h14M20.500 16s-1.500 2-1.500 3a1.500 1.500 0 0 0 3 0c0-1-1.500-3-1.500-3z',
   blend: 'M9 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12zM15 18a6 6 0 1 0 0-12 6 6 0 0 0 0 12z',
   undo: 'M9 14L4 9l5-5M4 9h10a6 6 0 0 1 0 12h-3',
   redo: 'M15 14l5-5-5-5M20 9H10a6 6 0 0 0 0 12h3',
@@ -805,15 +806,15 @@ const PenPanel = ({ onDone, doneLabel = 'Done' }: { onDone: () => void; doneLabe
             key={c}
             type="button"
             aria-label={`Kalem rengi ${c}`}
-            className={`${styles.penColor} ${pen.color === c && pen.tool === 'pen' ? styles.penOn : ''}`}
+            className={`${styles.penColor} ${pen.color === c && (pen.tool === 'pen' || pen.tool === 'fill') ? styles.penOn : ''}`}
             style={{ background: c }}
-            onClick={() => setPen({ color: c, tool: 'pen' })}
+            onClick={() => pickColor(c)}
           />
         ))}
         <div className={styles.penCustomWrap}>
           <button
             type="button"
-            className={`${styles.penCustom} ${custom && pen.tool === 'pen' ? styles.penOn : ''}`}
+            className={`${styles.penCustom} ${custom && (pen.tool === 'pen' || pen.tool === 'fill') ? styles.penOn : ''}`}
             title="Any color"
             aria-label="Any color"
             aria-expanded={full}
@@ -821,7 +822,7 @@ const PenPanel = ({ onDone, doneLabel = 'Done' }: { onDone: () => void; doneLabe
           >
             {custom ? <span style={{ background: pen.color }} /> : null}
           </button>
-          {full ? <FullColorPicker value={pen.color} onPick={(c) => setPen({ color: c, tool: 'pen' })} onClose={() => setFull(false)} /> : null}
+          {full ? <FullColorPicker value={pen.color} onPick={(c) => pickColor(c)} onClose={() => setFull(false)} /> : null}
         </div>
       </div>
       <div className={styles.penSizes}>
@@ -831,6 +832,7 @@ const PenPanel = ({ onDone, doneLabel = 'Done' }: { onDone: () => void; doneLabe
           </button>
         ))}
       </div>
+      <SideButton icon={<Icon d={P.fill} />} label="Fill" ariaLabel="Fill shape" active={pen.tool === 'fill'} onClick={() => setPen({ tool: pen.tool === 'fill' ? 'pen' : 'fill' })} />
       <SideButton icon={<Icon d={P.eraser} />} label="Eraser" active={pen.tool === 'eraser'} onClick={() => setPen({ tool: pen.tool === 'eraser' ? 'pen' : 'eraser' })} />
       <SideButton icon={<Icon d={P.blend} />} label="Blend" ariaLabel="Blend colors" active={pen.tool === 'blend'} onClick={() => setPen({ tool: pen.tool === 'blend' ? 'pen' : 'blend' })} />
       <SideButton icon={<Icon d={P.undo} />} label="Undo" ariaLabel="Undo (Ctrl+Z)" onClick={() => getPenHistory()?.undo()} />

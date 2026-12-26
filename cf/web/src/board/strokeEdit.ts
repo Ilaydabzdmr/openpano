@@ -1,3 +1,4 @@
+import { eraseFill, findRegion, placeFill } from './strokeFill';
 import type { Stroke } from './types';
 
 // Silgi ve renk karıştırma. Saf işlevler: değişmeyen çizginin (hiçbiri değişmediyse listenin) kimliği korunur.
@@ -68,6 +69,12 @@ export const eraseAlong = (strokes: Stroke[], sweep: Sweep, radius: number): Str
     // Kalan parçanın yuvarlak ucu silinen alana taşmasın diye çizginin yarı kalınlığı eklenir.
     const r = radius + stroke.size / 2;
     if (!mayTouch(stroke.points, sweep, r)) return [stroke];
+    if (stroke.fill) {
+      const left = eraseFill(stroke, sweep, r);
+      if (!left) return [stroke];
+      changed = true;
+      return left;
+    }
     const s = densify(stroke, Math.min(3, r / 2));
     const inside = (x: number, y: number) => distToSegment(x, y, sweep) < r;
     const n = s.points.length / 2;
@@ -117,6 +124,13 @@ export const eraseAlong = (strokes: Stroke[], sweep: Sweep, radius: number): Str
   return changed ? next : strokes;
 };
 
+/** Tıklanan kapalı alanı doldurur. Çevresi kapalı değilse `null`. */
+export const fillAt = (strokes: Stroke[], x: number, y: number, color: string, zoom: number): Stroke[] | null => {
+  const lines = strokes.filter((s) => !s.fill).map((s) => densify(s, 4 / zoom));
+  const region = findRegion(lines, x, y, zoom);
+  return region && placeFill(strokes, region, color);
+};
+
 /* ---------- Renk karıştırma ---------- */
 
 type Lab = [number, number, number];
@@ -152,7 +166,7 @@ const dab = (strokes: Stroke[], x: number, y: number, radius: number): Stroke[] 
   const sum: Lab = [0, 0, 0];
   let total = 0;
   strokes.forEach((raw, index) => {
-    if (!mayTouch(raw.points, at, radius)) return;
+    if (raw.fill || !mayTouch(raw.points, at, radius)) return;
     const stroke = densify(raw, Math.min(3, radius / 4));
     const hits: (typeof found)[number]['hits'] = [];
     for (let i = 0; i < stroke.points.length / 2; i += 1) {
@@ -199,7 +213,7 @@ export const blendAlong = (strokes: Stroke[], s: Sweep, radius: number): Stroke[
 /* ---------- Değer karşılaştırma ve geri alma (eskiz kartı) ---------- */
 
 /** Çizginin değer imzası (eşitlemeden sonra nesne kimliği değişir, değer aynı kalır). */
-export const strokeSig = (s: Stroke) => `${s.color}|${s.size}|${s.points.join(',')}|${s.colors?.join(',') ?? ''}`;
+export const strokeSig = (s: Stroke) => `${s.color}|${s.size}|${s.points.join(',')}|${s.colors?.join(',') ?? ''}|${s.fill?.join(',') ?? ''}`;
 
 const without = (list: Stroke[], gone: Stroke[]) => {
   const left = new Map<string, number>();
@@ -219,6 +233,8 @@ export const applyChange = (cur: Stroke[], from: Stroke[], to: Stroke[]): Stroke
   const added = without(to, from);
   const rest = without(cur, removed);
   const first = cur.findIndex((s, i) => rest[i] !== s);
-  const at = removed.length && first >= 0 ? first : rest.length;
+  // Dolgu hep çizgilerin altında kalır.
+  const end = added.length && added.every((s) => s.fill) ? rest.findLastIndex((s) => s.fill) + 1 : rest.length;
+  const at = removed.length && first >= 0 ? first : end;
   return [...rest.slice(0, at), ...added, ...rest.slice(at)];
 };

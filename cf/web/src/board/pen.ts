@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from 'react';
 
 // Çizim kalemi (Draw aracı ve eskiz kartı ortak kullanır).
-export type PenTool = 'pen' | 'eraser' | 'blend';
+export type PenTool = 'pen' | 'fill' | 'eraser' | 'blend';
 export type Pen = { color: string; size: number; tool: PenTool };
 
 let pen: Pen = { color: '#4C7CF5', size: 3, tool: 'pen' };
@@ -13,6 +13,9 @@ export const setPen = (patch: Partial<Pen>) => {
 };
 
 export const getPen = () => pen;
+
+/** Renk seçimi doldurma aracında kalır, öbürlerinde kaleme döner. */
+export const pickColor = (color: string) => setPen({ color, tool: pen.tool === 'fill' ? 'fill' : 'pen' });
 
 export const usePen = () =>
   useSyncExternalStore(
@@ -82,6 +85,6 @@ const ring = (r: number) => {
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${c * 2}" height="${c * 2}" fill="none"><circle cx="${c}" cy="${c}" r="${r}" stroke="#fff" stroke-width="3"/><circle cx="${c}" cy="${c}" r="${r}" stroke="#1E1E1E" stroke-width="1.2"/></svg>`;
   return `url("data:image/svg+xml,${encodeURIComponent(svg)}") ${c} ${c}, crosshair`;
 };
-const CURSORS: Record<PenTool, string> = { pen: 'crosshair', eraser: ring(BRUSH_RADIUS.eraser), blend: ring(BRUSH_RADIUS.blend) };
+const CURSORS: Record<PenTool, string> = { pen: 'crosshair', fill: 'crosshair', eraser: ring(BRUSH_RADIUS.eraser), blend: ring(BRUSH_RADIUS.blend) };
 /** İmleç: silgi ve karıştırmada etki alanını gösteren halka. */
 export const penCursor = (tool: PenTool) => CURSORS[tool];

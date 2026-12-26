@@ -157,3 +157,51 @@ test('eskiz kartinda kismi silgi ve tek adimda geri alma', async ({ browser }) =
   await a.keyboard.press('Control+z');
   await expect.poll(count, { timeout: 10_000 }).toBe(1);
 });
+
+test('Fill kapali sekli doldurur, silgi dolguyu keser, acik alanda uyarir', async ({ browser }, info) => {
+  const a = await open(browser, 'Hale');
+  const id = await homeId(a);
+  const b = await joinAs(browser, 'Irmak', a, id);
+  await expect(b.getByText('Saved', { exact: true })).toBeVisible();
+  await a.getByRole('button', { name: 'Draw', exact: true }).first().click();
+  const circle = async (cx: number, cy: number, r: number, end = 2 * Math.PI) => {
+    for (let i = 0; i <= 40; i += 1) {
+      const t = (end * i) / 40;
+      await a.mouse.move(cx + r * Math.cos(t), cy + r * Math.sin(t));
+      if (!i) await a.mouse.down();
+    }
+    await a.mouse.up();
+  };
+  const fills = a.locator('[class*="drawLayer"] path[fill-rule="evenodd"]');
+  await circle(520, 430, 80);
+  // Ucu tam kapanmamış daire de dolar.
+  await circle(720, 430, 80, 2 * Math.PI - 0.12);
+  await a.getByRole('button', { name: 'Fill shape' }).click();
+  await a.getByRole('button', { name: 'Kalem rengi #FFC93C' }).click();
+  await a.mouse.click(520, 430);
+  await expect(fills).toHaveCount(1);
+  await a.getByRole('button', { name: 'Kalem rengi #F25CB8' }).click();
+  await a.mouse.click(720, 430);
+  await expect(fills).toHaveCount(2);
+  await a.keyboard.press('Control+z');
+  await expect(fills).toHaveCount(1);
+  await a.keyboard.press('Control+Shift+z');
+  await expect(fills).toHaveCount(2);
+  // Aynı yeri yeniden boyamak dolguyu biriktirmez.
+  await a.mouse.click(520, 430);
+  await expect(fills).toHaveCount(2);
+  await a.mouse.click(620, 300);
+  await expect(a.getByText(/No closed shape here/)).toBeVisible();
+  await expect(fills).toHaveCount(2);
+  await a.screenshot({ path: info.outputPath('1-dolu.png') });
+  await a.getByRole('button', { name: 'Eraser' }).click();
+  await a.mouse.move(420, 430);
+  await a.mouse.down();
+  await a.mouse.move(820, 430, { steps: 20 });
+  await a.mouse.up();
+  await expect(fills).toHaveCount(4);
+  await a.screenshot({ path: info.outputPath('2-silgi.png') });
+  await a.getByRole('button', { name: 'Done' }).click();
+  await expect(b.locator('[class*="drawing"] path[fill-rule="evenodd"]')).toHaveCount(4, { timeout: 10_000 });
+  await b.screenshot({ path: info.outputPath('3-karsi-taraf.png') });
+});

@@ -1,18 +1,24 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 
 import { BRUSH_RADIUS, getPen } from '../pen';
-import { blendAlong, eraseAlong } from '../strokeEdit';
+import { blendAlong, eraseAlong, fillAt } from '../strokeEdit';
 import type { Stroke } from '../types';
 
-/** Silgi / karıştırma hareketi. Parmak kalkana dek taslakta kalır: tek kayıt, tek geri alma adımı. */
+/** Silgi / karıştırma hareketi ve doldurma tıklaması. Parmak kalkana dek taslakta kalır: tek kayıt, tek geri alma adımı. */
 export const useBrush = () => {
   const [draft, setDraft] = useState<Stroke[] | null>(null);
+  const [missed, setMissed] = useState(0);
+  useEffect(() => {
+    if (!missed) return;
+    const t = window.setTimeout(() => setMissed(0), 3000);
+    return () => window.clearTimeout(t);
+  }, [missed]);
   const run = useRef<{ base: Stroke[]; cur: Stroke[]; x: number; y: number } | null>(null);
 
   const move = (x: number, y: number, zoom: number) => {
     const g = run.current;
     const { tool } = getPen();
-    if (!g || tool === 'pen') return;
+    if (!g || tool === 'pen' || tool === 'fill') return;
     const sweep = { x0: g.x, y0: g.y, x1: x, y1: y };
     const next = (tool === 'eraser' ? eraseAlong : blendAlong)(g.cur, sweep, BRUSH_RADIUS[tool] / zoom);
     run.current = { ...g, cur: next, x, y };
@@ -21,9 +27,20 @@ export const useBrush = () => {
 
   return {
     draft,
+    /** Son doldurma tıklaması kapalı bir alana denk gelmedi. */
+    missed: missed > 0,
     start: (strokes: Stroke[], x: number, y: number, zoom: number) => {
       run.current = { base: strokes, cur: strokes, x, y };
-      move(x, y, zoom);
+      const { tool, color } = getPen();
+      if (tool !== 'fill') {
+        move(x, y, zoom);
+        return;
+      }
+      const next = fillAt(strokes, x, y, color, zoom);
+      setMissed((n) => (next ? 0 : n + 1));
+      if (!next) return;
+      run.current.cur = next;
+      setDraft(next);
     },
     move,
     /** Bir şey değiştiyse önceki ve sonraki hâli döner. */
